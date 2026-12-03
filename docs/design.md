@@ -1,0 +1,71 @@
+# Binding specification
+
+The upstream contract is [`BUI_kit.h` at v0.6.0](https://github.com/ppmpreetham/BUI/blob/v0.6.0/kit/include/BUI_kit.h).
+Use the C kit for widgets. Do not use the lower-level render sink API, which receives drawing
+commands but does not implement kit widgets.
+
+## Elements, state, and messages
+
+A model holds application state. A message describes an action from the user. An element is a
+first-class module, which is a module you can pass as a value. `('model, 'msg) Bui.element` packages
+`Bui.Element` with those two types. Children of a container share the root model and message types.
+
+Each element holds a description, not a native object. You can create it before you start an
+application. You can also place the same element twice. Each use then makes a separate native
+widget. Use `Bui.spec` to define an `Element` from existing widgets. See [the composable
+example](examples.md#compose-a-dashboard).
+
+`App.run` takes the initial model, an update function, and the root element. It mounts the tree
+once. To mount a tree is to create its native widgets. For each message, the update function
+receives the current model and returns `App.Continue model` or `App.Quit`. On `Quit`, the
+application stops and drops any remaining input for the session.
+
+`Value.const` sets a property at mount. `Value.from_model` reads a property at mount and after an
+input batch, unless the batch ends in `Quit`. A batch contains the messages that BUI provides before
+it returns control to OCaml. If the model value differs from the native value, the binding sets it
+without sending another message. Model projections must not change state. Keep application state in
+the model that `update` returns.
+
+## Native ownership and thread rules
+
+The module uses one UI thread. Load `Bui` on the main thread and call `App` and `Offscreen` from
+that thread. The binding rejects calls from another thread or domain. A domain is an OCaml unit of
+parallel execution. Do not run another BUI binding or nest sessions in the same process.
+
+A session owns the root widget, a BUI context, and a native window or a software raster. The context
+holds layout and input state. A raster is a buffer of pixels. The binding frees the window first,
+then the context, then any offscreen raster, then the tree. The OCaml garbage collector does not
+free BUI objects.
+
+The C code passes no pointers or string property keys to callers. Its listener records attach to
+native nodes and store only an index, never an OCaml value. The binding clears these records before
+it frees the tree. This matters because BUI treats a non-null node reference as a mark of host
+ownership.
+
+`Offscreen.with_view` limits a raster session to a function call. Calls on the view fail after that
+function returns. Calls also fail during input dispatch, or after an input handler raises an
+exception. An exception exits `App.run` after it frees the window and tree.
+
+## Rendering and input costs
+
+BUI handles layout, rendering, and window events in C. It draws only regions that need it. The
+native loop waits without the OCaml runtime lock. No OCaml callback runs during drawing or inside a
+BUI event. The C stubs queue only subscribed events, in a buffer that they reuse. They stop the
+window loop at the next boundary BUI provides and return to OCaml to deliver messages in order.
+
+The binding reads only model-dependent properties after each batch. It skips native writes for
+values that did not change. It does not mount the tree again, or unpack modules on each frame. A
+call to `Offscreen.rgb` copies one frame into an OCaml byte buffer. A window does not copy its
+frames through OCaml. These rules describe costs, not measured speed.
+
+## Scope and next steps
+
+The current API mounts one fixed tree per session. It does not yet add, remove, or reorder mounted
+widgets. `App.run` uses BUI's native window host and `Offscreen` uses the same widgets with the CPU
+renderer. If you request a GPU, BUI can fall back to software rendering. Linux X11 is the tested
+window host.
+
+Add text input, dropdowns, and more layouts after their property and event rules have tests. Specify
+widget identity and focus before adding changes to the tree structure. Keep these additions separate
+from the raw C API. Multiple windows, accessibility extensions, and support for other platforms are
+outside the first slice.

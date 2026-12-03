@@ -1,0 +1,8 @@
+# ignore files
+
+/.bui/
+
+/_build/
+*.install
+
+*.ppm

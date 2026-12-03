@@ -1,0 +1,11 @@
+(test
+ (name test_bui)
+ (libraries bui threads)
+ (modes exe byte)
+ (deps ../lib/dllbui_stubs.so (env_var LD_LIBRARY_PATH))
+ (action
+  (setenv CAML_LD_LIBRARY_PATH ../lib
+   (setenv BUI_WINDOW_BACKEND x11
+    (setenv DISPLAY ""
+     (setenv WAYLAND_DISPLAY ""
+      (run %{test})))))))

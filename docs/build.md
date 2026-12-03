@@ -1,0 +1,72 @@
+# Build on Linux
+
+Run these commands from the root of this repository. The build uses the [BUI v0.6.0
+release](https://github.com/ppmpreetham/BUI/releases/tag/v0.6.0). The tests passed on Linux x86-64
+with OCaml 5.5.2 and Dune 3.25.0.
+
+## Build the C kit first
+
+Install Git, CMake 3.24 or later, Ninja, a C11 compiler, a C++20 compiler, and `pkg-config`. If you
+want native windows, install the X11 headers, for example `libx11-dev` on Debian. For an X11 window,
+you also need an X11 display or XWayland. XWayland lets X11 programs run in a Wayland session.
+
+BUI calls its public widget library the C kit. The upstream [C API guide](https://github.com/ppmpreetham/BUI/blob/v0.6.0/docs/c-api.md)
+uses `BUI_kit.h` and links the CMake target `bui::kit`.
+The upstream [build guide](https://github.com/ppmpreetham/BUI/blob/v0.6.0/docs/getting-started.md)
+lists the source build options.
+The [shared kit target](https://github.com/ppmpreetham/BUI/blob/v0.6.0/bindings/csharp/CMakeLists.txt)
+uses CMake 3.24 or later and exports the C API that Dune links.
+
+```sh
+./scripts/build-bui.sh
+```
+
+The script fetches the tag into `.bui/source` and makes sure that the checkout matches
+`88c27fd6e0eb347d5a59495d3326cbc7e88b92f2`. It sets `BUI_BUILD_CSHARP_BINDINGS=ON` to build
+`bui_kit_shared`. This target builds only the native library. It does not need .NET. The script
+disables the Python and ImGui bindings. Set `BUI_JOBS` to change the number of build jobs.
+
+CMake writes `libbui_kit.so` in `.bui/build/bindings/csharp/`. The script copies it and its headers
+into `.bui/prefix/`. It also writes `bui-kit.pc`, which gives `pkg-config` the header path, library
+path, and version. The script does not install files outside this checkout.
+
+## Build with opam and Dune
+
+Select an opam switch with OCaml 5. Install the dependencies from `bui.opam`. Set the two paths in
+the shell that runs Dune. The first path lets Dune find metadata at build time. The second lets
+Linux find the shared library at run time.
+
+```sh
+opam install . --deps-only
+export PKG_CONFIG_PATH="$PWD/.bui/prefix/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+export LD_LIBRARY_PATH="$PWD/.bui/prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+
+pkg-config --modversion bui-kit  # 0.6.0
+opam exec -- dune build @all
+opam exec -- dune runtest
+```
+
+Dune builds both the OCaml library `bui` and the C stubs, which connect OCaml to BUI. Version checks
+reject other kit versions. If you replace the C kit at the same path, run `opam exec -- dune clean`
+before you rebuild. To install `bui` in the switch, keep these paths set and run `opam install
+.`. Keep the runtime library path set when you run programs from that switch.
+
+## Run the native checks
+
+The script also builds the upstream C example and four C tests. If you have an X11 display, run the
+following tests. Window tests can skip when no display or GPU backend is available.
+
+```sh
+BUI_WINDOW_BACKEND=x11 ctest --test-dir .bui/build --output-on-failure \
+  -R '^(bui_window_smoke|bui_gpu_start_test|bui_damage_test|bui_ime_test)$'
+```
+
+If you only want to draw to an image, run the upstream C example with both display variables
+unset. It exits after one frame.
+
+```sh
+env -u DISPLAY -u WAYLAND_DISPLAY .bui/build/examples/bui_kit_hello
+```
+
+`dune runtest` does not need a display. It runs the OCaml tests in both native code and
+bytecode. See [the examples](examples.md) to open a window or save an image after the build.

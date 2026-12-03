@@ -1,0 +1,59 @@
+open Bui
+
+module W = Widget
+module V = Value
+
+type state = { clicks : int; enabled : bool; amount : float }
+type message = Increment | Reset | Enable of bool | Set_amount of float | Close
+
+let init = { clicks = 0; enabled = true; amount = 35. }
+
+let update model = function
+  | Increment -> App.Continue { model with clicks = model.clicks + 1 }
+  | Reset -> App.Continue init
+  | Enable enabled -> App.Continue { model with enabled }
+  | Set_amount amount -> App.Continue { model with amount }
+  | Close -> App.Quit
+
+module Controls : Element with type model = state and type msg = message = struct
+  type model = state
+  type msg = message
+
+  let spec =
+    spec
+      (W.box ~padding:10 ~spacing:6
+         [ W.checkbox ~label:"Enable slider" ~value:(V.from_model (fun m -> m.enabled))
+             ~on_change:(fun enabled -> Enable enabled) ();
+           W.slider ~label:"Amount" ~min:0. ~max:100.
+             ~value:(V.from_model (fun m -> m.amount))
+             ~enabled:(V.from_model (fun m -> m.enabled))
+             ~on_change:(fun amount -> Set_amount amount) ();
+           W.progress (V.from_model (fun m -> m.amount /. 100.)) ])
+end
+
+let view : (state, message) element =
+  W.column ~padding:12 ~spacing:8
+    [ W.label (V.from_model (fun m -> Printf.sprintf "Clicks: %d" m.clicks));
+      W.row ~spacing:8
+        [ W.button ~text:"Add one" ~on_click:Increment ();
+          W.button ~text:"Reset" ~on_click:Reset () ];
+      W.separator ();
+      (module Controls);
+      W.button ~text:"Close" ~on_click:Close () ]
+
+let width, height = (360, 240)
+
+let snapshot path =
+  Offscreen.with_view ~width ~height ~init ~update view (fun t ->
+    let pixels = Offscreen.rgb t in
+    Out_channel.with_open_bin path (fun out ->
+      Printf.fprintf out "P6\n%d %d\n255\n" width height;
+      output_bytes out pixels))
+
+let () =
+  match Array.to_list Sys.argv with
+  | [_] -> App.run ~gpu:true ~title:"BUI dashboard" ~width ~height ~init ~update view
+  | [_; "--ppm"; path] -> snapshot path
+  | _ ->
+      prerr_endline "Usage: dashboard [--ppm FILE]";
+      exit 2

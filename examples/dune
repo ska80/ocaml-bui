@@ -1,0 +1,4 @@
+(executables
+ (names hello dashboard)
+ (libraries bui)
+ (modes exe byte))
