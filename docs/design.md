@@ -69,7 +69,7 @@ widgets. `App.run` uses BUI's native window host and `Offscreen` uses the same w
 renderer. If you request a GPU, BUI can fall back to software rendering. Linux X11 is the tested
 window host.
 
-Add more layouts and multiline text after their property and event rules have tests. Specify how
-updates identify widgets and preserve focus before adding changes to the tree structure. Keep these
-additions separate from the raw C API. Multiple windows, accessibility extensions, and support for
-other platforms are outside the current scope.
+Add scrolling containers after their size and input rules have tests. Specify how updates identify
+widgets and preserve focus before adding changes to the tree structure. Keep these additions
+separate from the raw C API. Multiple windows, accessibility extensions, and support for other
+platforms are outside the current scope.

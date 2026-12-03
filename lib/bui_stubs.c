@@ -157,16 +157,25 @@ CAMLprim value ocaml_bui_set_text(value node, value key, value text)
 
 CAMLprim value ocaml_bui_set_text_value(value handle, value node, value text)
 {
+  /* The native editors store byte offsets and reserve 64 extra bytes. */
+  if (caml_string_length(text) > INT_MAX - 64) {
+    caml_invalid_argument("Bui: The editor text is too long.");
+  }
   BKNode *n = Node_val(node);
   BKContext *ctx = Session_val(handle)->context;
   if (!BK_set_str(n, "value", String_val(text))) {
     caml_failwith("Bui: The C kit refused a text value.");
   }
+  const bool multiline = strcmp(BK_node_type(n), "textarea") == 0;
   if (ctx && BK_focus(ctx) == n) {
     /* BUI keeps the old byte offset after replacing text. It can now lie
-       inside a UTF-8 character. Place the caret at the end instead. */
-    BK_key(ctx, "", "End", 0);
-    BK_key_release(ctx, "End", 0);
+       inside a UTF-8 character. Move to the document end, not the line end. */
+    const int mods = multiline ? BK_CTRL : 0;
+    BK_key(ctx, "", "End", mods);
+    BK_key_release(ctx, "End", mods);
+  }
+  else if (multiline) {
+    BK_textarea_set_caret(n, 0);
   }
   return Val_unit;
 }

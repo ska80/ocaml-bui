@@ -15,7 +15,7 @@ let check_equal context print expected actual =
     Test.fail_reportf "%s\nExpected: %s\nObserved: %s" context (print expected)
       (print actual)
 
-type edit = Insert of string list | Erase_last
+type edit = Insert of string list | Erase_last | Break_line | Indent
 
 type text_message = Edited of string | Submitted of string
 
@@ -31,24 +31,41 @@ let edit_gen =
 
 let render_characters reversed = String.concat "" (List.rev reversed)
 
-let expected_text_messages edits =
+let expected_edits edits =
+  let changed letters messages =
+    (letters, Edited (render_characters letters) :: messages)
+  in
   let step (letters, messages) = function
-    | Insert inserted ->
-        let letters = List.rev_append inserted letters in
-        (letters, Edited (render_characters letters) :: messages)
+    | Insert inserted -> changed (List.rev_append inserted letters) messages
+    | Break_line -> changed ("\n" :: letters) messages
+    | Indent -> changed (" " :: " " :: " " :: " " :: letters) messages
     | Erase_last -> (
         match letters with
         | [] -> ([], messages)
-        | _ :: remaining ->
-            (remaining, Edited (render_characters remaining) :: messages))
+        | _ :: remaining -> changed remaining messages)
   in
   let letters, messages = List.fold_left step ([], []) edits in
-  List.rev (Submitted (render_characters letters) :: messages)
+  (render_characters letters, List.rev messages)
 
 let show_edit = function
   | Insert characters ->
       Printf.sprintf "Insert %S" (String.concat "" characters)
   | Erase_last -> "Backspace"
+  | Break_line -> "Enter"
+  | Indent -> "Tab"
+
+let key_of_edit = function
+  | Insert characters -> Offscreen.Text (String.concat "" characters)
+  | Erase_last -> Offscreen.Backspace
+  | Break_line -> Offscreen.Enter
+  | Indent -> Offscreen.Tab
+
+let text_message_trace view keys =
+  let update messages message = App.Continue (message :: messages) in
+  with_view [] update view (fun t ->
+      click t;
+      Offscreen.keys t keys;
+      List.rev (Offscreen.model t))
 
 let show_text_message = function
   | Edited text -> Printf.sprintf "Edited %S" text
@@ -64,21 +81,33 @@ let text_events =
           ~on_submit:(fun s -> Submitted s)
           ()
       in
-      let key = function
-        | Insert characters -> Offscreen.Text (String.concat "" characters)
-        | Erase_last -> Offscreen.Backspace
-      in
-      let update messages message = App.Continue (message :: messages) in
+      let final_text, edits_expected = expected_edits edits in
       let actual =
-        with_view [] update view (fun t ->
-            click t;
-            Offscreen.keys t (List.map key edits @ [ Enter ]);
-            List.rev (Offscreen.model t))
+        text_message_trace view (List.map key_of_edit edits @ [ Enter ])
       in
       check_equal "Text event trace"
         (Print.list show_text_message)
-        (expected_text_messages edits)
+        (edits_expected @ [ Submitted final_text ])
         actual;
+      true)
+
+let text_area_events =
+  let edit =
+    Gen.oneof [ edit_gen; edit_gen; Gen.return Break_line; Gen.return Indent ]
+  in
+  let input = Gen.list_size (Gen.int_range 0 48) edit in
+  Test.make ~name:"Text area edits preserve line breaks and indentation"
+    ~count:120 ~print:(Print.list show_edit) input (fun edits ->
+      let view =
+        Widget.text_area ~rows:4 ~value:(Value.const "")
+          ~on_change:(fun s -> Edited s)
+          ()
+      in
+      let _, expected = expected_edits edits in
+      let actual = text_message_trace view (List.map key_of_edit edits) in
+      check_equal "Text area event trace"
+        (Print.list show_text_message)
+        expected actual;
       true)
 
 type format = Png | Jpeg | Webp
@@ -169,4 +198,6 @@ let dropdown_events =
         (List.concat_map (fun x -> [ x; x ]) attempts);
       true)
 
-let () = QCheck_base_runner.run_tests_main [ text_events; dropdown_events ]
+let () =
+  QCheck_base_runner.run_tests_main
+    [ text_events; text_area_events; dropdown_events ]

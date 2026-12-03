@@ -74,6 +74,19 @@ let test_slider () =
     let v = Offscreen.model t in
     assert (0.25 < v && v <= 1.))
 
+let test_grid () =
+  let button i = Widget.button ~text:(string_of_int i) ~on_click:i () in
+  let view = Widget.grid ~columns:2 [ button 1; button 2; button 3 ] in
+  let update model msg = App.Continue (msg :: model) in
+  with_view [] update view (fun t ->
+    Offscreen.click t ~x:10 ~y:10;
+    Offscreen.click t ~x:110 ~y:10;
+    Offscreen.click t ~x:110 ~y:34; (* Empty cell in the last row. *)
+    Offscreen.click t ~x:10 ~y:34;
+    assert (List.rev (Offscreen.model t) = [ 1; 2; 3 ]));
+  expect_invalid (fun () -> Widget.grid ~columns:0 []);
+  expect_invalid (fun () -> Widget.grid ~columns:4097 [])
+
 let test_enabled () =
   let view =
     Widget.column ~spacing:0
@@ -138,6 +151,7 @@ let () =
   test_messages_and_refresh ();
   test_checkbox ();
   test_slider ();
+  test_grid ();
   test_enabled ();
   test_lifetime ();
   test_validation_and_cleanup ();

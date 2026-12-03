@@ -52,9 +52,12 @@ let invalid what = invalid_arg ("Bui: " ^ what)
 let no_nul text =
   if String.contains text '\000' then invalid "Text must not contain NUL bytes."
 
-let text_line text =
+let utf8_text text =
   no_nul text;
-  if not (String.is_valid_utf_8 text) then invalid "Use valid UTF-8 text.";
+  if not (String.is_valid_utf_8 text) then invalid "Use valid UTF-8 text."
+
+let text_line text =
+  utf8_text text;
   if String.contains text '\n' || String.contains text '\r' then
     invalid "Text must not contain line breaks."
 
@@ -154,6 +157,13 @@ module Widget = struct
   let column ?padding ?spacing children = layout "column" ?padding ?spacing children
   let row ?padding ?spacing children = layout "row" ?padding ?spacing children
   let box ?padding ?spacing children = layout "box" ?padding ?spacing children
+
+  let grid ~columns children =
+    if columns < 1 || columns > max_dimension then
+      invalid "Grid columns must be in 1 to 4096.";
+    let install _ node = Native.set_number node "columns" (float_of_int columns) in
+    element { kind = "grid"; install; children = List.map spec children }
+
   let leaf kind install = element { kind; install; children = [] }
   let label text = leaf "label" (fun m n -> property m text (set_text n "text"))
   let separator () = leaf "separator" (fun _ _ -> ())
@@ -198,6 +208,15 @@ module Widget = struct
         edited number;
         on_change number))
 
+  let bind_text m n validate value on_change =
+    let edited = bind m value (fun text ->
+      validate text;
+      Native.set_text_value m.native n text)
+    in
+    listen m n Native.Text_change (fun text ->
+      edited text;
+      on_change text)
+
   let text_input ?(enabled = Value.const true) ?(placeholder = "") ?on_submit
       ~value ~on_change () =
     text_line placeholder;
@@ -205,16 +224,18 @@ module Widget = struct
       Native.set_text n "placeholder" placeholder;
       Native.set_number n "live" 1.;
       property m enabled (set_bool n "enabled");
-      let edited = bind m value (fun text ->
-        text_line text;
-        Native.set_text_value m.native n text)
-      in
-      listen m n Native.Text_change (fun text ->
-        edited text;
-        on_change text);
+      bind_text m n text_line value on_change;
       Option.iter (fun submit ->
         Native.set_number n "events" 1.;
         listen m n Native.Submit submit) on_submit)
+
+  let text_area ?(enabled = Value.const true) ?(rows = 8) ~value ~on_change () =
+    if rows < 1 || rows > max_dimension then
+      invalid "Text area rows must be in 1 to 4096.";
+    leaf "textarea" (fun m n ->
+      Native.set_number n "rows" (float_of_int rows);
+      property m enabled (set_bool n "enabled");
+      bind_text m n utf8_text value on_change)
 
   let dropdown ?(enabled = Value.const true) ~label ~equal ~choices ~value
       ~on_change () =

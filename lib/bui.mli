@@ -43,8 +43,12 @@ module Widget : sig
   val box :
     ?padding:int -> ?spacing:int -> ('model, 'msg) element list ->
     ('model, 'msg) element
-  (** A column with a background and a border. The layout functions accept
-      padding and spacing from 0 to 4096 pixels. Omit them for BUI defaults. *)
+  (** A column with a background and a border. [column], [row], and [box]
+      accept padding and spacing from 0 to 4096 pixels. Omit them for BUI defaults. *)
+
+  val grid : columns:int -> ('model, 'msg) element list -> ('model, 'msg) element
+  (** Lay out children left to right, then top to bottom, in equal-width
+      columns. [columns] must be in 1 to 4096. BUI sets the gaps. *)
 
   val label : ('model, string) Value.t -> ('model, 'msg) element
   val separator : unit -> ('model, 'msg) element
@@ -73,6 +77,15 @@ module Widget : sig
       edit. [on_submit] receives the text when the user presses Enter, even
       if it did not change. Use UTF-8 with no NUL or line breaks. If the model
       replaces the text during an edit, the caret moves to the end. *)
+
+  val text_area :
+    ?enabled:('model, bool) Value.t -> ?rows:int -> value:('model, string) Value.t ->
+    on_change:(string -> 'msg) -> unit -> ('model, 'msg) element
+  (** A multiline input. [rows] sets the natural height and defaults to 8.
+      It must be in 1 to 4096. Use UTF-8 without NUL bytes, with ['\n'] for
+      line breaks. [on_change] receives the full text. Enter inserts a line
+      break instead of submitting. A model replacement during an edit moves
+      the caret to the end of the text. *)
 
   val dropdown :
     ?enabled:('model, bool) Value.t -> label:string ->

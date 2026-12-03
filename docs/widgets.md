@@ -8,18 +8,24 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | `column` | Children in top-to-bottom order | `column` |
 | `row` | Children in left-to-right order | `row` |
 | `box` | Children in a column with a background and border | `box` |
+| `grid` | Children arranged in a fixed number of equal-width columns | `grid` |
 | `label` | A string `Value.t` | `label` |
 | `separator` | No parameters apart from `()` | `separator` |
 | `button` | Text, a message to send on click, and optional enabled state | `button` |
 | `checkbox` | Label, `bool` value, `bool`-to-message function, and optional enabled state | `checkbox` |
 | `slider` | Label, limits, `float` value, `float`-to-message function, and optional enabled state | `slider` |
 | `text_input` | Text value and edit handler, plus optional placeholder, submit handler, and enabled state | `text` |
+| `text_area` | Multiline text value and edit handler, plus optional row count and enabled state | `textarea` |
 | `dropdown` | Label, fixed choices, equality function, selected value, change message, and optional enabled state | `dropdown` |
 | `progress` | A fraction between `0.` and `1.` | `progress` |
 
 `column`, `row`, and `box` take optional `~padding` and `~spacing`. Padding is the space inside a
 container around its children. Spacing is the gap between children. Both use integer pixels from 0
 to 4096. Omit them for BUI defaults. BUI calculates the sizes of child widgets.
+
+A `grid` places its children in list order, from left to right across each row. Set `~columns` from
+1 to 4096. BUI uses the same width for every column and its own gaps between cells. A partial final
+row leaves the unused cells empty. To add padding, place the grid inside a `box` or a `column`.
 
 Use UTF-8 for text. Do not put a NUL byte (`'\000'`) inside a string. An invalid parameter raises
 `Invalid_argument` at construction or when the binding reads it. A slider requires finite limits
@@ -45,6 +51,16 @@ The optional `on_submit` receives the line when the user presses Enter (`BK_EV_S
 even when the line did not change. Escape ends editing without a submit and keeps the edits.  When
 the model replaces the line during an edit, the binding moves the caret to the end. The caret marks
 where BUI inserts the next character. Accepting the native value does not move it.
+
+## Multiline text
+
+`text_area` edits more than one line. Use UTF-8 without NUL bytes. Use `\n` to separate lines.
+`~rows` sets the height that the widget requests, not a limit on the text. It takes a number from 1
+to 4096 and defaults to eight.
+
+Enter inserts a line break. Tab inserts four spaces. Each edit sends the entire text to
+`on_change`. The area does not send a submit message. If the model replaces the text during an edit,
+the caret moves to the end of the document.
 
 ## Dropdowns
 

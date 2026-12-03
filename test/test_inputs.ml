@@ -69,6 +69,25 @@ let test_text_queue () =
     Offscreen.keys t keys;
     expect_invalid (fun () -> Offscreen.keys t [Enter]))
 
+let test_text_area () =
+  let edits = ref [] in
+  let update _ text =
+    edits := text :: !edits;
+    App.Continue (if String.equal text "xy" then "heading\n🙂" else text)
+  in
+  let view = Widget.text_area ~rows:3 ~value:(Value.from_model Fun.id)
+    ~on_change:Fun.id ()
+  in
+  with_view "x" update view (fun t ->
+    click t;
+    Offscreen.keys t [ End; Text "y" ];
+    assert (Offscreen.model t = "heading\n🙂");
+    Offscreen.keys t [ Text "z"; Enter; Tab; Text "é"; Backspace ];
+    assert (Offscreen.model t = "heading\n🙂z\n    ");
+    assert (List.rev !edits =
+      [ "xy"; "heading\n🙂z"; "heading\n🙂z\n"; "heading\n🙂z\n    ";
+        "heading\n🙂z\n    é"; "heading\n🙂z\n    " ]))
+
 let test_dropdown () =
   let first = (1, fun () -> "PNG") and second = (2, fun () -> "WebP") in
   let equal (i, _) (j, _) = i = j in
@@ -106,12 +125,17 @@ let test_invalid_inputs () =
   expect_invalid (fun () -> dropdown [1, "-"] (Value.const 1));
   expect_invalid (fun () -> with_view () keep (dropdown [1, "PNG"] (Value.const 2)) ignore);
   expect_invalid (fun () -> with_view () keep (edit_text (Value.const "two\nlines")) ignore);
-  with_view () keep (edit_text (Value.const "")) (fun t -> assert (Offscreen.render t > 0))
+  let area ?rows text = Widget.text_area ?rows ~value:(Value.const text) ~on_change:Fun.id () in
+  expect_invalid (fun () -> area ~rows:0 "");
+  expect_invalid (fun () -> area ~rows:4097 "");
+  expect_invalid (fun () -> with_view () keep (area "line\n\000") ignore);
+  with_view () keep (area "one\ntwo") (fun t -> assert (Offscreen.render t > 0))
 
 let () =
   test_text_messages ();
   test_text_replacement ();
   test_text_queue ();
+  test_text_area ();
   test_dropdown ();
   test_invalid_inputs ();
   print_endline "BUI text and dropdown tests passed"

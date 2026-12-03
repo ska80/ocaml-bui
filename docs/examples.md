@@ -90,6 +90,30 @@ W.box ~padding:10 ~spacing:6
       ~on_change:(fun format -> Format format) () ]
 ```
 
+## Edit notes below a grid
+
+Run [`examples/notes.ml`](../examples/notes.ml). The toolbar places the line count and three buttons
+in a two-column grid. Click the text area to edit the notes. Press Enter to add a line and Tab to
+insert four spaces. Use Reset to restore the example text.
+
+```sh
+BUI_WINDOW_BACKEND=x11 opam exec -- dune exec ./examples/notes.exe
+```
+
+The model is a string. `Edit text` replaces that string when the user changes the notes. The line
+count reads the same model. The toolbar and text area keep their places when text changes.
+
+```ocaml
+Widget.column ~padding:12 ~spacing:8
+  [ Widget.grid ~columns:2
+      [ Widget.label (Value.from_model line_count);
+        Widget.button ~text:"Clear" ~on_click:Clear ();
+        Widget.button ~text:"Reset" ~on_click:Reset ();
+        Widget.button ~text:"Close" ~on_click:Close () ];
+    Widget.text_area ~rows:8 ~value:(Value.from_model Fun.id)
+      ~on_change:(fun text -> Edit text) () ]
+```
+
 ## Draw without a display
 
 The dashboard also writes a PPM image, a file that holds raw color pixels. This mode uses
@@ -100,7 +124,7 @@ opam exec -- dune exec ./examples/dashboard.exe -- --ppm dashboard.ppm
 ```
 
 `Offscreen.rgb` returns red, green, and blue bytes for each pixel. The example writes a PPM header
-before the bytes. For pointer tests, use `Offscreen.click` or `Offscreen.drag`. Click the text
-field before sending `Offscreen.keys t [Text "flower"; Enter]`. Open a dropdown with a click, then
-send `[Down; Enter]` to pick the next choice. See [`test/test_inputs.ml`](../test/test_inputs.ml)
-for complete tests that read the model after input.
+before the bytes. For pointer tests, use `Offscreen.click` or `Offscreen.drag`. Click the text field
+before sending `Offscreen.keys t [Text "flower"; Enter]`. Open a dropdown with a click, then send
+`[Down; Enter]` to pick the next choice. See [`test/test_inputs.ml`](../test/test_inputs.ml) for
+complete tests that read the model after input.
