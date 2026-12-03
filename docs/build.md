@@ -37,7 +37,7 @@ the shell that runs Dune. The first path lets Dune find metadata at build time. 
 Linux find the shared library at run time.
 
 ```sh
-opam install . --deps-only
+opam install . --deps-only --with-test
 export PKG_CONFIG_PATH="$PWD/.bui/prefix/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
 export LD_LIBRARY_PATH="$PWD/.bui/prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 
@@ -70,3 +70,17 @@ env -u DISPLAY -u WAYLAND_DISPLAY .bui/build/examples/bui_kit_hello
 
 `dune runtest` does not need a display. It runs the OCaml tests in both native code and
 bytecode. See [the examples](examples.md) to open a window or save an image after the build.
+
+## Replay a property test
+
+QCheck2 generates input sequences and makes sure that their results match a small model.  [The
+property tests](../test/test_properties.ml) cover text event order and dropdown navigation.  They
+compare messages and choices, not pixels. `qcheck-core` is only a test dependency. If you only want
+to build the library, omit `--with-test` and build `@install` instead of `@all`.
+
+On failure, QCheck prints the seed and reduces the input to a smaller case. A seed is the number
+that starts the random generator. To replay a run, use the number from its output in place of `42`.
+
+```sh
+opam exec -- dune exec ./test/test_properties.exe -- --seed 42
+```

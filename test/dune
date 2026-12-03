@@ -1,5 +1,6 @@
 (tests
  (names test_bui test_inputs)
+ (modules test_bui test_inputs)
  (libraries bui threads)
  (modes exe byte)
  (deps ../lib/dllbui_stubs.so (env_var LD_LIBRARY_PATH))
@@ -9,3 +10,13 @@
     (setenv DISPLAY ""
      (setenv WAYLAND_DISPLAY ""
       (run %{test})))))))
+
+(test
+ (name test_properties)
+ (modules test_properties)
+ (libraries bui qcheck-core qcheck-core.runner)
+ (modes exe byte)
+ (deps ../lib/dllbui_stubs.so (env_var LD_LIBRARY_PATH))
+ (action
+  (setenv CAML_LD_LIBRARY_PATH ../lib
+   (run %{test}))))
