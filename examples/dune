@@ -1,4 +1,4 @@
 (executables
- (names hello dashboard)
+ (names hello dashboard form)
  (libraries bui)
  (modes exe byte))

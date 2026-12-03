@@ -65,6 +65,26 @@ module Widget : sig
   (** The limits and their difference must be finite. [min] must be less than
       [max]. The initial and model values must be within these limits. *)
 
+  val text_input :
+    ?enabled:('model, bool) Value.t -> ?placeholder:string ->
+    ?on_submit:(string -> 'msg) -> value:('model, string) Value.t ->
+    on_change:(string -> 'msg) -> unit -> ('model, 'msg) element
+  (** A single-line input. [on_change] receives the full text after each
+      edit. [on_submit] receives the text when the user presses Enter, even
+      if it did not change. Use UTF-8 with no NUL or line breaks. If the model
+      replaces the text during an edit, the caret moves to the end. *)
+
+  val dropdown :
+    ?enabled:('model, bool) Value.t -> label:string ->
+    equal:('choice -> 'choice -> bool) -> choices:('choice * string) list ->
+    value:('model, 'choice) Value.t -> on_change:('choice -> 'msg) -> unit ->
+    ('model, 'msg) element
+  (** Choose from a fixed, nonempty list of values and their display labels.
+      [equal] must be a pure equality test. Values must be distinct under
+      [equal] and their display labels must also be distinct. A display
+      label cannot be empty or a single hyphen. The selected value must
+      match one of the choices. [on_change] receives the value, not an index. *)
+
   val progress : ('model, float) Value.t -> ('model, 'msg) element
   (** The fraction must be finite and between 0 and 1, inclusive. *)
 end
@@ -83,6 +103,11 @@ end
 
 module Offscreen : sig
   type ('model, 'msg) t
+
+  type key =
+    | Text of string
+    | Enter | Escape | Tab | Backspace | Delete
+    | Left | Right | Up | Down | Home | End
 
   val with_view :
     width:int -> height:int -> init:'model ->
@@ -105,4 +130,10 @@ module Offscreen : sig
   (** Send input in raster pixels, with the origin at the top left. Each
       point must be inside the raster. After [Quit], no more input is allowed.
       If input handling raises an exception, the view becomes unusable. *)
+
+  val keys : ('model, 'msg) t -> key list -> unit
+  (** Send keyboard input without modifiers. Use [click] to focus a text
+      field or open a dropdown first. [Text] takes UTF-8 with no NUL or line
+      breaks. The view processes the keys in order, then delivers the
+      messages as one batch. The same rules for [Quit] and exceptions apply. *)
 end

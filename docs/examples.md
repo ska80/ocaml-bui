@@ -65,6 +65,31 @@ The update branch for `Set_amount` returns `App.Continue { model with amount }`.
 the slider value and the progress fraction. `~gpu:true` requests a GPU for the window. If BUI cannot
 use one, it still draws on the CPU.
 
+## Add a text field and a dropdown
+
+Run [`examples/form.ml`](../examples/form.ml) to preview an image file name. Type a name and pick
+PNG, JPEG, or WebP. Press Enter in the text field or select Preview to see the full name. This
+example does not write a file.
+
+```sh
+BUI_WINDOW_BACKEND=x11 opam exec -- dune exec ./examples/form.exe
+```
+
+`Fields` groups the two inputs. `Name` and `Submit` carry strings. `Format` carries an OCaml value
+of type `format`, such as `Png`. The update function stores the draft name and format in the
+model. The preview uses the current format.
+
+```ocaml
+W.box ~padding:10 ~spacing:6
+  [ W.text_input ~placeholder:"File name"
+      ~value:(V.from_model (fun m -> m.name)) ~on_change:(fun name -> Name name)
+      ~on_submit:(fun name -> Submit name) ();
+    W.dropdown ~label:"Format" ~equal:( = )
+      ~choices:[Png, "PNG"; Jpeg, "JPEG"; Webp, "WebP"]
+      ~value:(V.from_model (fun m -> m.format))
+      ~on_change:(fun format -> Format format) () ]
+```
+
 ## Draw without a display
 
 The dashboard also writes a PPM image, a file that holds raw color pixels. This mode uses
@@ -75,5 +100,7 @@ opam exec -- dune exec ./examples/dashboard.exe -- --ppm dashboard.ppm
 ```
 
 `Offscreen.rgb` returns red, green, and blue bytes for each pixel. The example writes a PPM header
-before the bytes. For input tests on a raster, use `Offscreen.click` or `Offscreen.drag`. See
-[`test/test_bui.ml`](../test/test_bui.ml) for tests that read the new model after input.
+before the bytes. For pointer tests, use `Offscreen.click` or `Offscreen.drag`. Click the text
+field before sending `Offscreen.keys t [Text "flower"; Enter]`. Open a dropdown with a click, then
+send `[Down; Enter]` to pick the next choice. See [`test/test_inputs.ml`](../test/test_inputs.ml)
+for complete tests that read the model after input.

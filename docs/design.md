@@ -37,10 +37,10 @@ holds layout and input state. A raster is a buffer of pixels. The binding frees 
 then the context, then any offscreen raster, then the tree. The OCaml garbage collector does not
 free BUI objects.
 
-The C code passes no pointers or string property keys to callers. Its listener records attach to
-native nodes and store only an index, never an OCaml value. The binding clears these records before
-it frees the tree. This matters because BUI treats a non-null node reference as a mark of host
-ownership.
+The C code passes no pointers or string property keys to callers. A listener is a record of the
+events that a widget sends to OCaml. Each record attaches to a native node and stores indices, not
+OCaml values. The binding clears these records before it frees the tree. BUI treats a non-null node
+reference as a mark of host ownership.
 
 `Offscreen.with_view` limits a raster session to a function call. Calls on the view fail after that
 function returns. Calls also fail during input dispatch, or after an input handler raises an
@@ -52,6 +52,10 @@ BUI handles layout, rendering, and window events in C. It draws only regions tha
 native loop waits without the OCaml runtime lock. No OCaml callback runs during drawing or inside a
 BUI event. The C stubs queue only subscribed events, in a buffer that they reuse. They stop the
 window loop at the next boundary BUI provides and return to OCaml to deliver messages in order.
+
+For text edits and submits, the stubs copy the text into a reusable buffer at the time of the native
+event. A later edit cannot change a message that is already queued. Dispatch copies the text into an
+OCaml string. Buttons and numeric events do not use the text buffer.
 
 The binding reads only model-dependent properties after each batch. It skips native writes for
 values that did not change. It does not mount the tree again, or unpack modules on each frame. A
@@ -65,7 +69,7 @@ widgets. `App.run` uses BUI's native window host and `Offscreen` uses the same w
 renderer. If you request a GPU, BUI can fall back to software rendering. Linux X11 is the tested
 window host.
 
-Add text input, dropdowns, and more layouts after their property and event rules have tests. Specify
-widget identity and focus before adding changes to the tree structure. Keep these additions separate
-from the raw C API. Multiple windows, accessibility extensions, and support for other platforms are
-outside the first slice.
+Add more layouts and multiline text after their property and event rules have tests. Specify how
+updates identify widgets and preserve focus before adding changes to the tree structure. Keep these
+additions separate from the raw C API. Multiple windows, accessibility extensions, and support for
+other platforms are outside the current scope.

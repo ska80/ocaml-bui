@@ -1,5 +1,5 @@
-(test
- (name test_bui)
+(tests
+ (names test_bui test_inputs)
  (libraries bui threads)
  (modes exe byte)
  (deps ../lib/dllbui_stubs.so (env_var LD_LIBRARY_PATH))

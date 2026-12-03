@@ -1,7 +1,9 @@
 /* Private OCaml stubs for the BUI 0.6.0 C kit. */
+#include <limits.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include <caml/alloc.h>
 #include <caml/custom.h>
@@ -16,16 +18,24 @@
 #error "Build these bindings with the BUI v0.6.0 headers."
 #endif
 
+/* Match the constructor order in Native.event_kind and the block tags in
+   Native.event. Empty is an immediate value, not a block. */
+enum subscription { ON_CLICK, ON_NUMBER, ON_TEXT_CHANGE, ON_TEXT_SUBMIT, SUBSCRIPTION_COUNT };
+enum event_tag { EVENT_CLICKED, EVENT_NUMBER, EVENT_TEXT };
+
 struct listener {
   BKNode *node;
-  int kind;
-  intnat id;
+  intnat ids[SUBSCRIPTION_COUNT];
   struct listener *next;
 };
 
 struct event {
   intnat id;
-  double number;
+  enum event_tag tag;
+  union {
+    double number;
+    struct { size_t offset, length; } text;
+  } payload;
 };
 
 struct session {
@@ -37,6 +47,8 @@ struct session {
   struct listener *listeners;
   struct event *events;
   size_t capacity, count, read;
+  char *event_text;
+  size_t text_capacity, text_used;
   bool event_oom;
 };
 
@@ -95,6 +107,7 @@ CAMLprim value ocaml_bui_destroy(value handle)
   }
   BK_node_free(s->root);
   free(s->events);
+  free(s->event_text);
   free(s);
   Session_val(handle) = NULL;
   return Val_unit;
@@ -142,19 +155,120 @@ CAMLprim value ocaml_bui_set_text(value node, value key, value text)
   return Val_unit;
 }
 
+CAMLprim value ocaml_bui_set_text_value(value handle, value node, value text)
+{
+  BKNode *n = Node_val(node);
+  BKContext *ctx = Session_val(handle)->context;
+  if (!BK_set_str(n, "value", String_val(text))) {
+    caml_failwith("Bui: The C kit refused a text value.");
+  }
+  if (ctx && BK_focus(ctx) == n) {
+    /* BUI keeps the old byte offset after replacing text. It can now lie
+       inside a UTF-8 character. Place the caret at the end instead. */
+    BK_key(ctx, "", "End", 0);
+    BK_key_release(ctx, "End", 0);
+  }
+  return Val_unit;
+}
+
+CAMLprim value ocaml_bui_set_items(value node, value strings)
+{
+  const mlsize_t count = Wosize_val(strings);
+  if (count == 0 || count > INT_MAX || count > SIZE_MAX / sizeof(const char *)) {
+    caml_invalid_argument("Bui: Invalid number of dropdown choices.");
+  }
+  const char **items = malloc(count * sizeof(*items));
+  if (!items) {
+    caml_raise_out_of_memory();
+  }
+  for (mlsize_t i = 0; i < count; ++i) {
+    items[i] = String_val(Field(strings, i));
+  }
+  /* BUI copies the strings. No OCaml allocation can move them here. */
+  const int ok = BK_set_strs(Node_val(node), "items", items, (int)count);
+  free(items);
+  if (!ok) {
+    caml_failwith("Bui: The C kit refused the dropdown choices.");
+  }
+  return Val_unit;
+}
+
 CAMLprim value ocaml_bui_listen(value handle, value node, value event_kind, value id)
 {
   struct session *s = Session_val(handle);
-  struct listener *l = malloc(sizeof(*l));
-  if (!l) {
-    caml_raise_out_of_memory();
+  BKNode *n = Node_val(node);
+  const int slot = Int_val(event_kind);
+  if (slot < 0 || slot >= SUBSCRIPTION_COUNT) {
+    caml_failwith("Bui: Invalid native event subscription.");
   }
-  /* Native.event_kind has two constant constructors: Click, then Change. */
-  *l = (struct listener){Node_val(node), Int_val(event_kind) == 0 ? BK_EV_CLICK : BK_EV_CHANGE,
-                         Long_val(id), s->listeners};
-  s->listeners = l;
-  BK_node_set_ref(l->node, l);
+  struct listener *l = BK_node_ref(n);
+  if (!l) {
+    l = malloc(sizeof(*l));
+    if (!l) {
+      caml_raise_out_of_memory();
+    }
+    l->node = n;
+    for (int i = 0; i < SUBSCRIPTION_COUNT; ++i) {
+      l->ids[i] = -1;
+    }
+    l->next = s->listeners;
+    s->listeners = l;
+    BK_node_set_ref(n, l);
+  }
+  if (l->ids[slot] >= 0) {
+    caml_failwith("Bui: A widget already listens for this event.");
+  }
+  l->ids[slot] = Long_val(id);
   return Val_unit;
+}
+
+static bool reserve_event(struct session *s)
+{
+  if (s->count < s->capacity) {
+    return true;
+  }
+  if (s->capacity > SIZE_MAX / sizeof(*s->events) / 2) {
+    return false;
+  }
+  const size_t capacity = s->capacity ? 2 * s->capacity : 16;
+  struct event *events = realloc(s->events, capacity * sizeof(*events));
+  if (!events) {
+    return false;
+  }
+  s->events = events;
+  s->capacity = capacity;
+  return true;
+}
+
+static bool snapshot_text(struct session *s, struct event *event, const char *text)
+{
+  const size_t length = strlen(text);
+  if (length > SIZE_MAX - s->text_used) {
+    return false;
+  }
+  const size_t end = s->text_used + length;
+  if (end > s->text_capacity) {
+    size_t capacity = s->text_capacity ? s->text_capacity : 256;
+    while (capacity < end && capacity <= SIZE_MAX / 2) {
+      capacity *= 2;
+    }
+    if (capacity < end) {
+      capacity = end;
+    }
+    char *bytes = realloc(s->event_text, capacity);
+    if (!bytes) {
+      return false;
+    }
+    s->event_text = bytes;
+    s->text_capacity = capacity;
+  }
+  event->payload.text.offset = s->text_used;
+  event->payload.text.length = length;
+  if (length != 0) {
+    memcpy(s->event_text + s->text_used, text, length);
+  }
+  s->text_used = end;
+  return true;
 }
 
 /* Runs inside the C kit. It must not touch the OCaml runtime. */
@@ -163,28 +277,44 @@ static void emit(void *data, BKNode *node, int kind, void *ref, double a, double
   (void)ref;
   (void)b;
   struct session *s = data;
-  if (!node || (kind != BK_EV_CLICK && kind != BK_EV_CHANGE) || s->event_oom) {
+  if (!node || s->event_oom ||
+      (kind != BK_EV_CLICK && kind != BK_EV_CHANGE && kind != BK_EV_SUBMIT)) {
     return;
   }
   const struct listener *l = BK_node_ref(node);
-  if (!l || l->kind != kind) {
+  if (!l) {
     return;
   }
-  if (s->count == s->capacity) {
-    if (s->capacity > SIZE_MAX / sizeof(*s->events) / 2) {
-      s->event_oom = true;
-      return;
-    }
-    const size_t capacity = s->capacity ? 2 * s->capacity : 16;
-    struct event *events = realloc(s->events, capacity * sizeof(*events));
-    if (!events) {
-      s->event_oom = true;
-      return;
-    }
-    s->events = events;
-    s->capacity = capacity;
+
+  struct event event = {0};
+  const char *text_key = NULL;
+  if (kind == BK_EV_CLICK) {
+    event.tag = EVENT_CLICKED;
+    event.id = l->ids[ON_CLICK];
   }
-  s->events[s->count++] = (struct event){l->id, a};
+  else if (kind == BK_EV_SUBMIT) {
+    event.tag = EVENT_TEXT;
+    event.id = l->ids[ON_TEXT_SUBMIT];
+    text_key = "edit"; /* Return emits before BUI closes the editing buffer. */
+  }
+  else if (l->ids[ON_TEXT_CHANGE] >= 0) {
+    event.tag = EVENT_TEXT;
+    event.id = l->ids[ON_TEXT_CHANGE];
+    text_key = "value";
+  }
+  else {
+    event.tag = EVENT_NUMBER;
+    event.id = l->ids[ON_NUMBER];
+    event.payload.number = a;
+  }
+  if (event.id < 0) {
+    return;
+  }
+  if (!reserve_event(s) || (text_key && !snapshot_text(s, &event, BK_get_str(node, text_key)))) {
+    s->event_oom = true;
+    return;
+  }
+  s->events[s->count++] = event;
 }
 
 CAMLprim value ocaml_bui_next_event(value handle)
@@ -196,20 +326,30 @@ CAMLprim value ocaml_bui_next_event(value handle)
   if (!s->count) {
     return Val_int(0);
   }
-  const struct event event = s->events[s->read++];
-  if (s->read == s->count) {
-    s->read = s->count = 0;
-  }
+  const struct event event = s->events[s->read];
 
   CAMLparam0();
-  CAMLlocal3(number, pair, some);
-  number = caml_copy_double(event.number);
-  pair = caml_alloc_small(2, 0);
-  Field(pair, 0) = Val_long(event.id);
-  Field(pair, 1) = number;
-  some = caml_alloc_small(1, 0);
-  Field(some, 0) = pair;
-  CAMLreturn(some);
+  CAMLlocal2(payload, block);
+  if (event.tag == EVENT_CLICKED) {
+    block = caml_alloc_small(1, EVENT_CLICKED);
+  }
+  else {
+    if (event.tag == EVENT_TEXT) {
+      const size_t length = event.payload.text.length;
+      const char *text = length ? s->event_text + event.payload.text.offset : "";
+      payload = caml_alloc_initialized_string(length, text);
+    }
+    else {
+      payload = caml_copy_double(event.payload.number);
+    }
+    block = caml_alloc_small(2, event.tag);
+    Field(block, 1) = payload;
+  }
+  Field(block, 0) = Val_long(event.id);
+  if (++s->read == s->count) {
+    s->read = s->count = s->text_used = 0;
+  }
+  CAMLreturn(block);
 }
 
 CAMLprim value ocaml_bui_context(value handle)
@@ -322,5 +462,16 @@ CAMLprim value ocaml_bui_gesture(value handle, value x0, value y0, value x1, val
     BK_motion(s->context, Int_val(x1), Int_val(y1), BK_BUTTON1);
   }
   BK_release(s->context, Int_val(x1), Int_val(y1), 0);
+  return Val_unit;
+}
+
+CAMLprim value ocaml_bui_key(value handle, value text, value keysym)
+{
+  BKContext *ctx = Session_val(handle)->context;
+  const char *key = String_val(keysym);
+  BK_key(ctx, String_val(text), key, 0);
+  if (key[0]) {
+    BK_key_release(ctx, key, 0);
+  }
   return Val_unit;
 }

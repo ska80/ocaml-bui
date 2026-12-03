@@ -1,7 +1,15 @@
 module Native = struct
   type session
   type node
-  type event_kind = Click | Change
+  type _ event_kind =
+    | Click : unit event_kind
+    | Number_change : float event_kind
+    | Text_change : string event_kind
+    | Submit : string event_kind
+
+  (* Only the C stubs construct these events. *)
+  type event = Empty | Clicked of int | Number of int * float | Text of int * string
+  [@@warning "-37"]
 
   external version : unit -> string = "ocaml_bui_version"
   external create : unit -> session = "ocaml_bui_create"
@@ -9,8 +17,13 @@ module Native = struct
   external node : session -> node option -> string -> node = "ocaml_bui_node"
   external set_number : node -> string -> float -> unit = "ocaml_bui_set_number"
   external set_text : node -> string -> string -> unit = "ocaml_bui_set_text"
-  external listen : session -> node -> event_kind -> int -> unit = "ocaml_bui_listen"
-  external next_event : session -> (int * float) option = "ocaml_bui_next_event"
+
+  external set_text_value : session -> node -> string -> unit
+    = "ocaml_bui_set_text_value"
+
+  external set_items : node -> string array -> unit = "ocaml_bui_set_items"
+  external listen : session -> node -> 'a event_kind -> int -> unit = "ocaml_bui_listen"
+  external next_event : session -> event = "ocaml_bui_next_event"
   external context : session -> unit = "ocaml_bui_context"
 
   external open_window : session -> string -> int -> int -> bool option -> unit
@@ -22,6 +35,7 @@ module Native = struct
   external render : session -> int = "ocaml_bui_render"
   external rgb : session -> bytes = "ocaml_bui_rgb"
   external gesture : session -> int -> int -> int -> int -> unit = "ocaml_bui_gesture"
+  external key : session -> string -> string -> unit = "ocaml_bui_key"
 end
 
 let version = Native.version
@@ -38,6 +52,12 @@ let invalid what = invalid_arg ("Bui: " ^ what)
 let no_nul text =
   if String.contains text '\000' then invalid "Text must not contain NUL bytes."
 
+let text_line text =
+  no_nul text;
+  if not (String.is_valid_utf_8 text) then invalid "Use valid UTF-8 text.";
+  if String.contains text '\n' || String.contains text '\r' then
+    invalid "Text must not contain line breaks."
+
 let max_dimension = 4096
 
 let dimensions width height =
@@ -51,11 +71,13 @@ let set_text node key text =
   no_nul text;
   Native.set_text node key text
 
+type 'msg listener = Listen : 'a Native.event_kind * ('a -> 'msg) -> 'msg listener
+
 type ('model, 'msg) mounting = {
   native : Native.session;
   initial : 'model;
   mutable refresh : ('model -> unit) list;
-  mutable listeners : (float -> 'msg) list;
+  mutable listeners : 'msg listener list;
   mutable next_id : int;
 }
 
@@ -87,8 +109,8 @@ let element (type model msg) (s : (model, msg) spec) : (model, msg) element =
   end)
 
 (* Return a function that records a native edit before the next refresh.
-   Only scalar properties use this function. *)
-let bind mounting expr write =
+   A property with a user-defined type supplies its own equality test. *)
+let bind ?(equal = ( = )) mounting expr write =
   match expr with
   | Value.Const value ->
       write value;
@@ -98,7 +120,7 @@ let bind mounting expr write =
       write !last;
       let refresh model =
         let value = project model in
-        if value <> !last then (
+        if not (equal value !last) then (
           write value;
           last := value)
       in
@@ -113,7 +135,7 @@ let listen mounting node kind to_message =
   let id = mounting.next_id in
   Native.listen mounting.native node kind id;
   mounting.next_id <- id + 1;
-  mounting.listeners <- to_message :: mounting.listeners
+  mounting.listeners <- Listen (kind, to_message) :: mounting.listeners
 
 module Widget = struct
   let layout kind ?padding ?spacing children =
@@ -141,7 +163,7 @@ module Widget = struct
     leaf "button" (fun m n ->
       Native.set_text n "text" text;
       property m enabled (set_bool n "enabled");
-      listen m n Native.Click (fun _ -> on_click))
+      listen m n Native.Click (fun () -> on_click))
 
   let checkbox ?(enabled = Value.const true) ~label ~value ~on_change () =
     no_nul label;
@@ -149,7 +171,7 @@ module Widget = struct
       Native.set_text n "label" label;
       property m enabled (set_bool n "enabled");
       let edited = bind m value (set_bool n "value") in
-      listen m n Native.Change (fun number ->
+      listen m n Native.Number_change (fun number ->
         let checked = number <> 0. in
         edited checked;
         on_change checked))
@@ -172,9 +194,62 @@ module Widget = struct
             invalid "A slider value must be finite and within its limits.";
           Native.set_number n "value" x)
       in
-      listen m n Native.Change (fun number ->
+      listen m n Native.Number_change (fun number ->
         edited number;
         on_change number))
+
+  let text_input ?(enabled = Value.const true) ?(placeholder = "") ?on_submit
+      ~value ~on_change () =
+    text_line placeholder;
+    leaf "text" (fun m n ->
+      Native.set_text n "placeholder" placeholder;
+      Native.set_number n "live" 1.;
+      property m enabled (set_bool n "enabled");
+      let edited = bind m value (fun text ->
+        text_line text;
+        Native.set_text_value m.native n text)
+      in
+      listen m n Native.Text_change (fun text ->
+        edited text;
+        on_change text);
+      Option.iter (fun submit ->
+        Native.set_number n "events" 1.;
+        listen m n Native.Submit submit) on_submit)
+
+  let dropdown ?(enabled = Value.const true) ~label ~equal ~choices ~value
+      ~on_change () =
+    text_line label;
+    let choices = Array.of_list choices in
+    let count = Array.length choices in
+    if count = 0 then invalid "A dropdown needs at least one choice.";
+    Array.iteri (fun i (choice, text) ->
+      text_line text;
+      if text = "" || text = "-" then
+        invalid "A dropdown label must not be empty or a single hyphen.";
+      for j = 0 to i - 1 do
+        let other, other_text = choices.(j) in
+        if equal choice other || String.equal text other_text then
+          invalid "Dropdown choices and their labels must be distinct."
+      done) choices;
+    let labels = Array.map snd choices in
+    let rec index choice i =
+      if i = count then invalid "A dropdown value must match one of its choices.";
+      if equal choice (fst choices.(i)) then i else index choice (i + 1)
+    in
+    leaf "dropdown" (fun m n ->
+      Native.set_text n "label" label;
+      Native.set_items n labels;
+      Native.set_number n "max" (float_of_int (count - 1));
+      property m enabled (set_bool n "enabled");
+      let edited = bind ~equal m value (fun choice ->
+        Native.set_number n "value" (float_of_int (index choice 0)))
+      in
+      listen m n Native.Number_change (fun i ->
+        if not (0. <= i && i < float_of_int count && Float.is_integer i) then
+          failwith "Bui: The C kit returned an invalid dropdown index.";
+        let choice = fst choices.(int_of_float i) in
+        edited choice;
+        on_change choice))
 
   let progress fraction =
     leaf "progress" (fun m n ->
@@ -190,7 +265,7 @@ type ('model, 'msg) state = {
   session : Native.session;
   update : 'model -> 'msg -> 'model action;
   refresh : ('model -> unit) list;
-  listeners : (float -> 'msg) array;
+  listeners : 'msg listener array;
   mutable model : 'model;
   mutable stopped : bool;
 }
@@ -209,12 +284,21 @@ let mount session initial update view =
   { session; update; refresh = List.rev m.refresh;
     listeners = Array.of_list (List.rev m.listeners); model = initial; stopped = false }
 
+let to_message : type msg. msg listener -> Native.event -> msg =
+  fun (Listen (kind, f)) event ->
+    match kind, event with
+    | Native.Click, Native.Clicked _ -> f ()
+    | Native.Number_change, Native.Number (_, number) -> f number
+    | Native.Text_change, Native.Text (_, text) -> f text
+    | Native.Submit, Native.Text (_, text) -> f text
+    | _ -> failwith "Bui: The C kit returned an unexpected event payload."
+
 let dispatch state =
   let rec drain changed =
     match Native.next_event state.session with
-    | None -> if changed then List.iter (fun f -> f state.model) state.refresh
-    | Some (id, number) ->
-        let msg = state.listeners.(id) number in
+    | Native.Empty -> if changed then List.iter (fun f -> f state.model) state.refresh
+    | (Native.Clicked id | Native.Number (id, _) | Native.Text (id, _)) as event ->
+        let msg = to_message state.listeners.(id) event in
         match state.update state.model msg with
         | Quit -> state.stopped <- true
         | Continue model ->
@@ -256,6 +340,11 @@ module App = struct
 end
 
 module Offscreen = struct
+  type key =
+    | Text of string
+    | Enter | Escape | Tab | Backspace | Delete
+    | Left | Right | Up | Down | Home | End
+
   type ('model, 'msg) t = {
     state : ('model, 'msg) state;
     width : int;
@@ -287,21 +376,44 @@ module Offscreen = struct
       ignore (Native.render t.state.session);
       Native.rgb t.state.session)
 
-  let drag t ~from:(x0, y0) ~to_:(x1, y1) =
+  let input t prepare send =
     access t (fun () ->
       if t.state.stopped then invalid "This view quit.";
-      let point x y =
-        if x < 0 || x >= t.width || y < 0 || y >= t.height then
-          invalid "The pointer must be inside the raster."
-      in
-      point x0 y0;
-      point x1 y1;
+      prepare ();
       try
-        Native.gesture t.state.session x0 y0 x1 y1;
+        send t.state.session;
         dispatch t.state
       with exn ->
         t.live <- false;
         raise exn)
 
+  let drag t ~from:(x0, y0) ~to_:(x1, y1) =
+    let point x y =
+      if x < 0 || x >= t.width || y < 0 || y >= t.height then
+        invalid "The pointer must be inside the raster."
+    in
+    input t (fun () -> point x0 y0; point x1 y1)
+      (fun session -> Native.gesture session x0 y0 x1 y1)
+
   let click t ~x ~y = drag t ~from:(x, y) ~to_:(x, y)
+
+  let keys t keys =
+    let prepare () = List.iter (function Text text -> text_line text | _ -> ()) keys in
+    let send session = function
+      | Text text -> Native.key session text ""
+      | Enter -> Native.key session "" "Return"
+      | Escape -> Native.key session "" "Escape"
+      | Tab -> Native.key session "" "Tab"
+      | Backspace -> Native.key session "" "BackSpace"
+      | Delete -> Native.key session "" "Delete"
+      | Left -> Native.key session "" "Left"
+      | Right -> Native.key session "" "Right"
+      | Up -> Native.key session "" "Up"
+      | Down -> Native.key session "" "Down"
+      | Home -> Native.key session "" "Home"
+      | End -> Native.key session "" "End"
+    in
+    input t prepare (fun session ->
+      if keys <> [] then ignore (Native.render session);
+      List.iter (send session) keys)
 end
