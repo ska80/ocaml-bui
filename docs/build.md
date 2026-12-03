@@ -32,24 +32,37 @@ path, and version. The script does not install files outside this checkout.
 
 ## Build with opam and Dune
 
-Select an opam switch with OCaml 5. Install the dependencies from `bui.opam`. Set the two paths in
-the shell that runs Dune. The first path lets Dune find metadata at build time. The second lets
-Linux find the shared library at run time.
+Select an opam switch with OCaml 5. After you build the C kit, Dune finds `.bui/prefix/` in the
+checkout and records its library directory in the build. You do not need to export any paths to run
+the examples from this checkout.
 
 ```sh
 opam install . --deps-only --with-test
-export PKG_CONFIG_PATH="$PWD/.bui/prefix/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
-export LD_LIBRARY_PATH="$PWD/.bui/prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-
-pkg-config --modversion bui-kit  # 0.6.0
 opam exec -- dune build @all
 opam exec -- dune runtest
+opam exec -- dune exec ./examples/hello.exe
 ```
 
 Dune builds both the OCaml library `bui` and the C stubs, which connect OCaml to BUI. Version checks
-reject other kit versions. If you replace the C kit at the same path, run `opam exec -- dune clean`
-before you rebuild. To install `bui` in the switch, keep these paths set and run `opam install
-.`. Keep the runtime library path set when you run programs from that switch.
+reject other kit versions. If you move the checkout or replace the C kit, run `opam exec -- dune
+clean` before you rebuild. If you run a bytecode (`.bc`) example, build `@install` first so Dune can
+find its C stubs.
+
+## Install `bui` in a switch
+
+The opam build can use a separate copy of the sources without `.bui/prefix/`. If you install from
+this checkout, set these paths from its root. Keep the library path set when you run programs that
+use the installed bindings.
+
+```sh
+export PKG_CONFIG_PATH="$PWD/.bui/prefix/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+export LD_LIBRARY_PATH="$PWD/.bui/prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+opam install .
+```
+
+If you use a separate BUI installation, set `PKG_CONFIG_PATH` to the directory with its
+`bui-kit.pc`. If Linux cannot find its shared library, add the library directory to
+`LD_LIBRARY_PATH`. Dune uses `pkg-config` when the checkout does not contain the local kit.
 
 ## Run the native checks
 

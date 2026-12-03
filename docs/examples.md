@@ -1,8 +1,8 @@
 # Examples
 
-Follow the [build guide](build.md) before you run an example. Use the same repository root and the
-same shell paths. If you run inside a Wayland session and use XWayland, set `BUI_WINDOW_BACKEND=x11`
-to select the tested window host.
+Follow the [build guide](build.md) before you run an example. Run the commands from the repository
+root. Dune finds the local kit without extra shell variables. If you run inside a Wayland session
+and use XWayland, set `BUI_WINDOW_BACKEND=x11` to select the tested window host.
 
 ## Create a label and button
 

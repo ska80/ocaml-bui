@@ -17,6 +17,7 @@
 (rule
  (targets c_flags.sexp c_library_flags.sexp)
  (deps
+  (env_var DUNE_SOURCEROOT)
   (env_var PKG_CONFIG)
   (env_var PKG_CONFIG_ARGN)
   (env_var PKG_CONFIG_PATH)
