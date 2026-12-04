@@ -337,9 +337,10 @@ Widget.list_view ~rows:6 ~equal:( = ) ~items
 
 ## Expand a scene tree
 
-Run [`examples/outliner.ml`](../examples/outliner.ml). Open Collection to see Cube and Sphere.
-Click an item, then press F2 to rename it. The status line shows the same item ID after the
-rename. Use Clear selection to remove the highlight.
+Run [`examples/outliner.ml`](../examples/outliner.ml). Open Collection to see Cube and Sphere.  The
+second status line shows when you open or close a branch. Click an item, then press F2 to rename
+it. The first status line shows the same item ID after the rename. Use Clear selection to remove the
+highlight.
 
 ```sh
 BUI_WINDOW_BACKEND=x11 opam exec -- dune exec ./examples/outliner.exe
@@ -356,8 +357,12 @@ in
 Widget.tree_view ~rows:7 ~key ~roots:[collection]
   ~selected:(Value.from_model (fun m -> m.selected))
   ~on_change:(fun item -> Select item)
-  ~on_rename:(fun item title -> Rename (item, title)) ()
+  ~on_rename:(fun item title -> Rename (item, title))
+  ~on_expansion_change:(fun branch open_ -> Expansion (branch, open_)) ()
 ```
+
+`Expansion` carries the branch and a boolean that tells you whether the branch is open. See [Tree
+views](widgets.md#tree-views) for how BUI reports recursive changes.
 
 ## Preview image fits
 

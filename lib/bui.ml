@@ -20,6 +20,7 @@ module Native = struct
     | Row_rename : (int * string) event_kind
     | Tree_select : int event_kind
     | Grid_activate : float event_kind
+    | Tree_expansion : (int * bool) event_kind
 
   (* Only the C stubs construct these events. *)
   type event =
@@ -27,6 +28,7 @@ module Native = struct
     | Color of int * Float.Array.t
     | Rename of int * int * string
     | Index of int * int
+    | Expanded of int * int * bool
   [@@warning "-37"]
 
   external version : unit -> string = "ocaml_bui_version"
@@ -661,7 +663,7 @@ module Widget = struct
         on_activate)
 
   let tree_view ?(enabled = Value.const true) ?(rows = 8) ?on_rename
-      ~key ~roots ~selected ~on_change () =
+      ?on_expansion_change ~key ~roots ~selected ~on_change () =
     if rows < 1 || rows > max_dimension then invalid "Tree rows must be in 1 to 4096.";
     let indexes = Hashtbl.create 16 in
     let entries = ref [] in
@@ -695,7 +697,10 @@ module Widget = struct
         edited (Some item);
         on_change item);
       Option.iter (fun rename ->
-        listen m n Native.Row_rename (fun (i, label) -> rename items.(i) label)) on_rename)
+        listen m n Native.Row_rename (fun (i, label) -> rename items.(i) label)) on_rename;
+      Option.iter (fun change ->
+        listen m n Native.Tree_expansion (fun (i, expanded) -> change items.(i) expanded))
+        on_expansion_change)
 
   let tabs ~equal ~pages ~selected ~on_change () =
     let name = "Tab set" in
@@ -895,6 +900,7 @@ let to_message : type msg. msg listener -> Native.event -> msg =
     | Native.Row_rename, Native.Rename (_, row, title) -> f (row, title)
     | Native.Tree_select, Native.Index (_, index) -> f index
     | Native.Grid_activate, Native.Number (_, index) -> f index
+    | Native.Tree_expansion, Native.Expanded (_, index, expanded) -> f (index, expanded)
     | _ -> failwith "Bui: The C kit returned an unexpected event payload."
 
 module Inbox = struct
@@ -965,7 +971,8 @@ let dispatch ?inbox state =
     match Native.next_event state.session with
     | Native.Empty -> (match posted with None -> finish changed | Some batch -> drain_posted batch changed)
     | (Native.Clicked id | Native.Number (id, _) | Native.Text (id, _)
-      | Native.Color (id, _) | Native.Rename (id, _, _) | Native.Index (id, _)) as event ->
+      | Native.Color (id, _) | Native.Rename (id, _, _) | Native.Index (id, _)
+      | Native.Expanded (id, _, _)) as event ->
         match Hashtbl.find state.listeners id with
         | exception Not_found -> drain_native changed
         | listener ->

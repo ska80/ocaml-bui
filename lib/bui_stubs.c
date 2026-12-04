@@ -31,9 +31,12 @@ enum subscription {
   ON_ROW_RENAME,
   ON_TREE_SELECT,
   ON_GRID_ACTIVATE,
+  ON_TREE_EXPANSION,
   SUBSCRIPTION_COUNT
 };
-enum event_tag { EVENT_CLICKED, EVENT_NUMBER, EVENT_TEXT, EVENT_COLOR, EVENT_RENAME, EVENT_INDEX };
+enum event_tag {
+  EVENT_CLICKED, EVENT_NUMBER, EVENT_TEXT, EVENT_COLOR, EVENT_RENAME, EVENT_INDEX, EVENT_EXPANDED
+};
 
 struct tree_entry {
   BKTreeItem *item;
@@ -64,6 +67,7 @@ struct event {
   int row;
   union {
     double number;
+    bool expanded;
     struct { size_t offset, length; } text;
     float rgba[4];
   } payload;
@@ -890,7 +894,6 @@ static intnat registered_call_id(const intnat *ids, size_t count, const void *re
 /* Runs inside the C kit. It must not touch the OCaml runtime. */
 static void emit(void *data, BKNode *node, int kind, void *ref, double a, double b)
 {
-  (void)b;
   struct session *s = data;
   if (s->event_oom) {
     return;
@@ -911,7 +914,7 @@ static void emit(void *data, BKNode *node, int kind, void *ref, double a, double
     return;
   }
   if (!node || (kind != BK_EV_CLICK && kind != BK_EV_CHANGE && kind != BK_EV_SUBMIT &&
-                kind != BK_EV_RENAME && kind != BK_EV_ACTIVATE)) {
+                kind != BK_EV_RENAME && kind != BK_EV_ACTIVATE && kind != BK_EV_TOGGLE)) {
     return;
   }
   struct listener *l = BK_node_ref(node);
@@ -934,6 +937,18 @@ static void emit(void *data, BKNode *node, int kind, void *ref, double a, double
     event.tag = EVENT_TEXT;
     event.id = l->ids[ON_TEXT_SUBMIT];
     text = BK_get_str(node, "edit"); /* Return emits before BUI closes the editing buffer. */
+  }
+  else if (kind == BK_EV_TOGGLE) {
+    /* v0.6.0 uses column -1 for a branch toggle. Its ref is the tree item
+       reference that we registered, not the item's current visible row. */
+    if (a != -1 || l->ids[ON_TREE_EXPANSION] < 0 || !l->tree || !ref) {
+      return;
+    }
+    const struct tree_entry *entry = ref;
+    event.tag = EVENT_EXPANDED;
+    event.id = l->ids[ON_TREE_EXPANSION];
+    event.row = entry->index;
+    event.payload.expanded = b != 0;
   }
   else if (kind == BK_EV_RENAME) {
     const int count = l->tree ? l->tree->count : BK_strs_count(node, "items");
@@ -1020,6 +1035,11 @@ CAMLprim value ocaml_bui_next_event(value handle)
   else if (event.tag == EVENT_INDEX) {
     block = caml_alloc_small(2, EVENT_INDEX);
     Field(block, 1) = Val_int(event.row);
+  }
+  else if (event.tag == EVENT_EXPANDED) {
+    block = caml_alloc_small(3, EVENT_EXPANDED);
+    Field(block, 1) = Val_int(event.row);
+    Field(block, 2) = Val_bool(event.payload.expanded);
   }
   else {
     if (event.tag == EVENT_TEXT || event.tag == EVENT_RENAME) {

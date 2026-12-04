@@ -31,7 +31,7 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | `segmented` | Label, fixed choices, equality function, selected value, change handler, and optional orientation and enabled state | `enum` |
 | `list_view` | Fixed rows, a selected value, selection and rename handlers, and an optional row count | `list` |
 | `grid_view` | Fixed tiles, a selected value, selection and activation handlers, and optional preview colors | `gridview` |
-| `tree_view` | Tree items, a key function, an optional selection, and selection and rename handlers | `tree` |
+| `tree_view` | Tree items, a key function, an optional selection, and handlers for selection, rename, and expansion | `tree` |
 | `progress` | A fraction between `0.` and `1.` | `progress` |
 
 `column`, `keyed_column`, `row`, and `box` take optional `~padding` and `~spacing`. Padding is the
@@ -266,6 +266,11 @@ Click the arrow on a branch to open or close it. With the pointer over the tree,
 on a selected branch. BUI keeps the items when a branch closes. Selection messages give the item's
 OCaml value, not its visible row number. F2 and double-click edit a label as in a list view. If you
 set `on_rename`, it receives the item value and new label.
+
+If you set `on_expansion_change`, it receives a branch's value and its new open state. It does not
+run at mount. For a recursive operation, BUI v0.6.0 reports only the branch you act on. If that
+branch stays open or stays closed, BUI sends no message, even when its descendants change.  Do not
+use these notifications to track the state of every branch.
 
 Use `None` in `selected` to clear the selection. Use `Some item` to select an item in the model.  A
 selection change from the model does not open a branch or scroll to the item. The tree can be

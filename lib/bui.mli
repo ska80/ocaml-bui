@@ -291,14 +291,18 @@ module Widget : sig
 
   val tree_view :
     ?enabled:('model, bool) Value.t -> ?rows:int ->
-    ?on_rename:('item -> string -> 'msg) -> key:('item -> string) ->
+    ?on_rename:('item -> string -> 'msg) ->
+    ?on_expansion_change:('item -> bool -> 'msg) -> key:('item -> string) ->
     roots:'item Tree.t list -> selected:('model, 'item option) Value.t ->
     on_change:('item -> 'msg) -> unit -> ('model, 'msg) element
   (** A tree with fixed items and native expansion. [key] must give each
       item a distinct, stable string. The requested height is [rows]
       (1 to 4096, default 8). [selected] can be [None] or match an item key.
       A model selection does not expand a branch or scroll the view.
-      Selection and rename messages refer to the item, not its visible row. *)
+      Selection and rename messages refer to the item, not its visible row.
+      [on_expansion_change] receives the branch and its new open state when
+      BUI reports a change. A recursive operation reports only the branch
+      acted on, and only if that branch's state changed. *)
 
   val tabs :
     equal:('page -> 'page -> bool) ->

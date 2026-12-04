@@ -4,7 +4,10 @@ module V = Value
 
 type item = Root | Red | Blue | Outside | Missing
 
-type message = Select of item | Rename of item * string
+type message =
+  | Select of item
+  | Rename of item * string
+  | Expansion of item * bool
 
 let key = function
   | Root -> "root"
@@ -20,8 +23,8 @@ let roots =
     Tree.item ~label:"Outside" Outside [];
   ]
 
-let tree ?(roots = roots) selected =
-  W.tree_view ~rows:4 ~key ~roots ~selected
+let tree ?(roots = roots) ?on_expansion_change selected =
+  W.tree_view ~rows:4 ~key ~roots ~selected ?on_expansion_change
     ~on_change:(fun item -> Select item)
     ~on_rename:(fun item label -> Rename (item, label))
     ()
@@ -68,6 +71,53 @@ let test_identity_across_collapse () =
             Select Outside;
             Rename (Outside, "Field");
           ]))
+
+let notify item open_ = Expansion (item, open_)
+
+let test_expansion_snapshots () =
+  let roots =
+    [
+      Tree.item ~label:"Root" Root
+        [
+          Tree.item ~label:"Red" ~expanded:false Red
+            [ Tree.item ~label:"Blue" Blue [] ];
+        ];
+      Tree.item ~label:"Outside" Outside [];
+    ]
+  in
+  with_view (Some Red, []) update
+    (tree ~roots ~on_expansion_change:notify (V.from_model fst))
+    (fun t ->
+      Offscreen.click t ~x:12 ~y:1;
+      (* The entire sequence runs in BUI before OCaml reads the queued states. *)
+      Offscreen.keys t
+        [ Right; Right; Down; Left; Left; Left; Left; Right; Down; Right ];
+      let selected, events = Offscreen.model t in
+      assert (selected = Some Red);
+      assert (
+        List.rev events
+        = [
+            Expansion (Red, true);
+            Select Blue;
+            Select Red;
+            Expansion (Red, false);
+            Select Root;
+            Expansion (Root, false);
+            Expansion (Root, true);
+            Select Red;
+            Expansion (Red, true);
+          ]))
+
+let test_disclosure_click () =
+  with_view (None, []) update
+    (tree ~on_expansion_change:notify (V.from_model fst))
+    (fun t ->
+      Offscreen.click t ~x:10 ~y:12;
+      assert (Offscreen.model t = (None, [ Expansion (Root, false) ]));
+      Offscreen.click t ~x:16 ~y:12;
+      assert (
+        Offscreen.model t
+        = (None, [ Expansion (Root, true); Expansion (Root, false) ])))
 
 let test_none_and_rejection () =
   let reject (selected, events) event =
@@ -120,6 +170,8 @@ let test_validation () =
 
 let () =
   test_identity_across_collapse ();
+  test_expansion_snapshots ();
+  test_disclosure_click ();
   test_none_and_rejection ();
   test_remove_tree ();
   test_validation ();

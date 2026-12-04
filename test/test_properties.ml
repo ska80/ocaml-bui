@@ -714,7 +714,11 @@ let tree_navigation =
     | End -> "End"
     | _ -> assert false
   in
-  Test.make ~name:"Tree selections keep stable keys as branches open and close"
+  let show_event = function
+    | `Select item -> Printf.sprintf "Select %d" item
+    | `Expansion (item, open_) -> Printf.sprintf "Expansion %d %b" item open_
+  in
+  Test.make ~name:"Tree updates keep stable item keys and expansion snapshots"
     ~count:100
     ~print:(Print.pair Print.int (Print.pair Print.bool (Print.list show)))
     input
@@ -733,7 +737,10 @@ let tree_navigation =
         Widget.column
           [
             Widget.tree_view ~rows:4 ~roots ~key:string_of_int
-              ~selected:(Value.const (Some 0)) ~on_change:Fun.id ();
+              ~selected:(Value.const (Some 0))
+              ~on_change:(fun item -> `Select item)
+              ~on_expansion_change:(fun item open_ -> `Expansion (item, open_))
+              ();
           ]
       in
       let step (open_branch, item, events) key =
@@ -751,7 +758,11 @@ let tree_navigation =
           | End -> (open_branch, outside)
           | _ -> assert false
         in
-        let events = if item = next then events else next :: events in
+        let events =
+          if open_branch = open_branch' then events
+          else `Expansion (0, open_branch') :: events
+        in
+        let events = if item = next then events else `Select next :: events in
         (open_branch', next, events)
       in
       let _, _, expected = List.fold_left step (expanded, 0, []) keys in
@@ -764,8 +775,8 @@ let tree_navigation =
             Offscreen.keys t keys;
             Offscreen.model t)
       in
-      check_equal "Tree selection trace"
-        (fun ids -> Print.list Print.int (List.rev ids))
+      check_equal "Tree event trace"
+        (fun events -> Print.list show_event (List.rev events))
         expected actual;
       true)
 

@@ -115,9 +115,10 @@ rename records the row index and copies the new label before BUI can change it a
 A grid selection or activation records the tile index at the time of input. If several keys change
 or activate the selection in one native batch, each message keeps its own tile value.
 
-A tree selection or rename records the fixed item index, not its visible row. A branch can open or
-close before OCaml reads the event without changing the item it refers to. The binding clears its
-references from the items first, then the native tree frees them.
+A tree event for selection, rename, or expansion records the fixed item index, not its visible
+row. An expansion event also records the open state at the time of input. Later input in the same
+batch cannot change the item or state that a message describes. The binding clears its references
+from the items first, then the native tree frees them.
 
 If native input changes tabs, the C stubs clear focus in the old page before they queue the
 selection. A key that arrives in the same native batch cannot edit the hidden page.
