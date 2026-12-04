@@ -95,7 +95,12 @@ through OCaml.
 
 An image is an immutable buffer of decoded pixels. BUI copies a new buffer into the widget and owns
 that copy. The binding skips that copy when the model returns the same image value. It does not
-compare all the pixels on each update. These rules describe costs, not measured speed.
+compare all the pixels on each update.
+
+The image decoder runs synchronously on its calling thread. It copies encoded bytes to native memory
+and releases the OCaml runtime lock while BUI decodes the first frame. It frees the native image
+before it returns an `Image.t`. To avoid blocking the window, decode before `App.run` or on another
+domain. These rules describe costs, not measured speed.
 
 ## Scope and next steps
 

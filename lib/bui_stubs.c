@@ -363,6 +363,119 @@ CAMLprim value ocaml_bui_set_swatch(value node, value color)
   return Val_unit;
 }
 
+/* Only malloc buffers, not kit images, survive a return to the runtime.
+   The guard also frees them if a signal or an OCaml allocation raises. */
+struct decode_buffers {
+  unsigned char *input;
+  unsigned char *pixels;
+};
+#define Decode_buffers_val(v) (*(struct decode_buffers **)Data_custom_val(v))
+
+static void free_decode_buffers(value guard)
+{
+  struct decode_buffers *buffers = Decode_buffers_val(guard);
+  if (buffers) {
+    free(buffers->input);
+    free(buffers->pixels);
+    free(buffers);
+    Decode_buffers_val(guard) = NULL;
+  }
+}
+
+static struct custom_operations decode_ops = {
+  .identifier = "ocaml_bui.decode_buffers",
+  .finalize = free_decode_buffers
+};
+
+enum decode_status { DECODE_INVALID, DECODE_LIMIT, DECODE_GIF, DECODE_OK, DECODE_OOM };
+enum { MAX_ENCODED_IMAGE_BYTES = 32u * 1024u * 1024u, MAX_IMAGE_SOURCE_PIXELS = 32u * 1024u * 1024u };
+
+static enum decode_status decode_pixels(struct decode_buffers *buffers, size_t length,
+                                        int max_width, int max_height, int *width, int *height)
+{
+  BKImageInfo info;
+  if (!BK_image_probe(buffers->input, length, &info)) {
+    return DECODE_INVALID;
+  }
+  /* Valid GIFs hit uninitialized reads in the pinned kit's GIF decoder. */
+  if (info.format == BK_IMAGE_GIF) {
+    return DECODE_GIF;
+  }
+  if ((size_t)info.width * (size_t)info.height > MAX_IMAGE_SOURCE_PIXELS) {
+    return DECODE_LIMIT;
+  }
+  /* Do not decode every frame of an animated image. */
+  BKImBuf *image = BK_imbuf_decode_frame(buffers->input, length, 0, max_width, max_height);
+  if (!image) {
+    return DECODE_INVALID;
+  }
+  enum decode_status status = DECODE_INVALID;
+  if (BK_imbuf_size(image, width, height) > 0 &&
+      *width > 0 && *width <= max_width && *height > 0 && *height <= max_height) {
+    buffers->pixels = malloc(4u * (size_t)*width * (size_t)*height);
+    if (!buffers->pixels) {
+      status = DECODE_OOM;
+    }
+    else if (BK_imbuf_rgba(image, 0, buffers->pixels)) {
+      status = DECODE_OK;
+    }
+  }
+  BK_imbuf_free(image);
+  return status;
+}
+
+CAMLprim value ocaml_bui_decode_image(value data, value max_width, value max_height)
+{
+  CAMLparam3(data, max_width, max_height);
+  CAMLlocal3(guard, pixels, decoded);
+  const intnat mw = Long_val(max_width), mh = Long_val(max_height);
+  if (mw < 1 || mw > 4096 || mh < 1 || mh > 4096) {
+    caml_invalid_argument("Bui: Invalid image decode dimensions.");
+  }
+  const size_t length = caml_string_length(data);
+  if (length == 0) {
+    CAMLreturn(Val_int(DECODE_INVALID));
+  }
+  if (length > MAX_ENCODED_IMAGE_BYTES) {
+    CAMLreturn(Val_int(DECODE_LIMIT));
+  }
+  guard = caml_alloc_custom(&decode_ops, sizeof(struct decode_buffers *), 0, 1);
+  struct decode_buffers *buffers = calloc(1, sizeof(*buffers));
+  Decode_buffers_val(guard) = buffers;
+  if (!buffers) {
+    caml_raise_out_of_memory();
+  }
+  buffers->input = malloc(length);
+  if (!buffers->input) {
+    free_decode_buffers(guard);
+    caml_raise_out_of_memory();
+  }
+  /* OCaml can move the input string while the domain lock is released. */
+  memcpy(buffers->input, String_val(data), length);
+  int width, height;
+  caml_enter_blocking_section();
+  const enum decode_status status = decode_pixels(buffers, length, (int)mw, (int)mh, &width, &height);
+  free(buffers->input);
+  buffers->input = NULL;
+  caml_leave_blocking_section();
+  if (status != DECODE_OK) {
+    free_decode_buffers(guard);
+    if (status == DECODE_OOM) {
+      caml_raise_out_of_memory();
+    }
+    CAMLreturn(Val_int(status));
+  }
+  pixels = caml_alloc_initialized_string(4u * (size_t)width * (size_t)height,
+                                         (const char *)buffers->pixels);
+  free_decode_buffers(guard);
+  /* Match Native.image_decode: constant errors and a Decoded block. */
+  decoded = caml_alloc_small(3, 0);
+  Field(decoded, 0) = Val_int(width);
+  Field(decoded, 1) = Val_int(height);
+  Field(decoded, 2) = pixels;
+  CAMLreturn(decoded);
+}
+
 CAMLprim value ocaml_bui_image_layout(value node, value fit, value width, value height)
 {
   /* Match Native.image_fit. The empty source sets the fit without reading a

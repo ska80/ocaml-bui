@@ -57,7 +57,21 @@ module Image : sig
   (** The same format as {!rgba8}. The image takes a copy of the bytes. *)
 
   val size : t -> int * int
-  (** The width and height in source pixels. *)
+  (** The width and height of the stored pixels. *)
+
+  type decode_error = Invalid_image | Too_large | Unsupported_format of string | Read_error of string
+
+  val decode : ?max_width:int -> ?max_height:int -> string -> (t, decode_error) result
+  (** Decode the first frame of an encoded image that BUI reads. It fits
+      within the given dimensions without enlarging it. Each limit defaults
+      to 4096 and must be in 1 to 4096. Input is limited to 32 MiB and the
+      source to 32 Mi pixels. GIF decoding is disabled with BUI v0.6.0.
+      This call can run on another domain. *)
+
+  val load_file : ?max_width:int -> ?max_height:int -> string -> (t, decode_error) result
+  (** Read a regular file and apply {!decode}'s limits. *)
+
+  val error_message : decode_error -> string
 end
 
 module Tree : sig

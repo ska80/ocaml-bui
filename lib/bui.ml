@@ -2,6 +2,9 @@ module Native = struct
   type session
   type node
   type image_fit = Contain | Cover | Fill | Center | Scale_down
+  type image_decode = Invalid_data | Image_limit | Disabled_gif | Decoded of int * int * string
+  [@@warning "-37"]
+
   type _ event_kind =
     | Click : unit event_kind
     | Number_change : float event_kind
@@ -37,6 +40,7 @@ module Native = struct
   external set_swatch : node -> Float.Array.t -> unit = "ocaml_bui_set_swatch"
   external image_layout : node -> image_fit -> int -> int -> unit = "ocaml_bui_image_layout"
   external set_image : node -> int -> int -> string -> unit = "ocaml_bui_set_image"
+  external decode_image : string -> int -> int -> image_decode = "ocaml_bui_decode_image"
   external select_tab : node -> int -> unit = "ocaml_bui_select_tab"
   external select_list_row : node -> int -> unit = "ocaml_bui_select_list_row"
   external tree_items : node -> (string * bool * int) array -> unit = "ocaml_bui_tree_items"
@@ -130,6 +134,7 @@ let dimensions width height =
 module Image = struct
   type fit = Native.image_fit = Contain | Cover | Fill | Center | Scale_down
   type t = { width : int; height : int; pixels : string }
+  type decode_error = Invalid_image | Too_large | Unsupported_format of string | Read_error of string
 
   let check width height length =
     dimensions width height;
@@ -145,6 +150,44 @@ module Image = struct
     { width; height; pixels = Bytes.to_string pixels }
 
   let size image = (image.width, image.height)
+
+  let decode_within width height data =
+    match Native.decode_image data width height with
+    | Native.Invalid_data -> Error Invalid_image
+    | Native.Image_limit -> Error Too_large
+    | Native.Disabled_gif -> Error (Unsupported_format "GIF")
+    | Native.Decoded (width, height, pixels) -> Ok { width; height; pixels }
+
+  let decode ?(max_width = max_dimension) ?(max_height = max_dimension) data =
+    dimensions max_width max_height;
+    decode_within max_width max_height data
+
+  (* Match the native decoder's encoded byte limit. *)
+  let max_file_bytes = Int64.of_int (32 * 1024 * 1024)
+
+  let load_file ?(max_width = max_dimension) ?(max_height = max_dimension) path =
+    dimensions max_width max_height;
+    if String.contains path '\000' then invalid "An image path must not contain NUL bytes.";
+    let encoded =
+      try In_channel.with_open_bin path (fun channel ->
+        let length = In_channel.length channel in
+        if length < 0L then Error (Read_error "Could not read the image file size.")
+        else if length > max_file_bytes then Error Too_large
+        else
+          match In_channel.really_input_string channel (Int64.to_int length) with
+          | Some data when In_channel.input_char channel = None -> Ok data
+          | _ -> Error (Read_error "The image file size changed while reading it."))
+      with Sys_error message -> Error (Read_error message)
+    in
+    match encoded with
+    | Ok data -> decode_within max_width max_height data
+    | Error _ as error -> error
+
+  let error_message = function
+    | Invalid_image -> "BUI could not decode this image."
+    | Too_large -> "The image exceeds the encoded size or pixel limit."
+    | Unsupported_format format -> Printf.sprintf "%s decoding is disabled with BUI v0.6.0." format
+    | Read_error message -> message
 end
 
 let finite what v = if not (Float.is_finite v) then invalid what

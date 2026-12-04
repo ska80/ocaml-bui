@@ -1,6 +1,6 @@
 (tests
- (names test_bui test_inputs test_keyed test_tabs test_panel test_color test_list_view test_tree_view test_image)
- (modules test_bui test_inputs test_keyed test_tabs test_panel test_color test_list_view test_tree_view test_image)
+ (names test_bui test_inputs test_keyed test_tabs test_panel test_color test_list_view test_tree_view test_image test_image_decode)
+ (modules test_bui test_inputs test_keyed test_tabs test_panel test_color test_list_view test_tree_view test_image test_image_decode)
  (libraries bui threads)
  (modes exe byte)
  (deps ../lib/dllbui_stubs.so (env_var LD_LIBRARY_PATH))

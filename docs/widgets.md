@@ -128,6 +128,15 @@ request a different size in pixels. The parent still decides the space that the 
 Reuse the same `Image.t` when the pixels do not change. BUI copies the pixels when the widget gets a
 new image, not on each frame.
 
+Use `Image.decode` for encoded data, such as a PNG or JPEG string. Use `Image.load_file` to read a
+regular file. Both return the first frame as an `Image.t`. BUI reads the formats that its build
+turns on. The decoded image fits within `~max_width` and `~max_height` without growing. Each limit
+defaults to 4096 pixels.
+
+The decoder accepts at most 32 MiB of encoded input and 32 Mi pixels at the source size. GIF returns
+`Unsupported_format` because the pinned BUI decoder reads uninitialized memory. Both calls return
+`Error` if they cannot produce an image. Use `Image.error_message` for a diagnostic.
+
 ## Text input
 
 `text_input` edits one line. Use valid UTF-8 with no NUL bytes or line breaks for the value and

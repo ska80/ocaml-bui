@@ -293,6 +293,28 @@ Widget.row ~spacing:8
 `selected` is a `Value.from_model` expression that returns the image for the current choice.  See
 [Images](widgets.md#images) for the pixel format and fit modes.
 
+## Open an image file
+
+Run [`examples/image_file.ml`](../examples/image_file.ml) with a path to a PNG, JPEG, or another
+image that BUI reads. The example decodes the file before it opens a window. It shows the first
+frame and limits the decoded size to 768 by 512 pixels. GIF decoding is disabled with BUI v0.6.0.
+
+```sh
+opam exec -- dune exec ./examples/image_file.exe -- /path/to/image.png
+```
+
+The following commands make a two-by-two test image if you do not have a file to hand:
+
+```sh
+sample=$(mktemp)
+printf 'P6\n2 2\n255\n\377\000\000\000\377\000\000\000\377\377\377\377' > "$sample"
+opam exec -- dune exec ./examples/image_file.exe -- "$sample"
+rm "$sample"
+```
+
+Call `Image.decode` instead if you already have the encoded bytes in a string. Both functions return
+the same `Image.t` that `Widget.image` accepts.
+
 ## Draw without a display
 
 The dashboard also writes a PPM image, a file that holds raw color pixels. This mode uses

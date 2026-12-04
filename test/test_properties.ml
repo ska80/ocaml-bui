@@ -687,6 +687,39 @@ let image_pixels =
         expected actual;
       true)
 
+let decoded_pixels =
+  let side = Gen.int_range 1 8 in
+  let input =
+    Gen.bind (Gen.pair side side) (fun (width, height) ->
+        Gen.map
+          (fun rgb -> ((width, height), rgb))
+          (Gen.list_size
+             (Gen.return (3 * width * height))
+             (Gen.int_range 0 255)))
+  in
+  Test.make ~name:"Decoding PPM data preserves all RGB pixels" ~count:100
+    ~print:(Print.pair (Print.pair Print.int Print.int) (Print.list Print.int))
+    input
+    (fun ((width, height), pixels) ->
+      let rgb = String.of_seq (List.to_seq (List.map Char.chr pixels)) in
+      let encoded = Printf.sprintf "P6\n%d %d\n255\n%s" width height rgb in
+      let image =
+        match Image.decode encoded with
+        | Ok image -> image
+        | Error error -> Test.fail_report (Image.error_message error)
+      in
+      check_equal "Decoded size"
+        (Print.pair Print.int Print.int)
+        (width, height) (Image.size image);
+      let actual =
+        Offscreen.with_view ~width ~height ~init:()
+          ~update:(fun () _ -> App.Continue ())
+          (Widget.image ~fit:Image.Fill (Value.const image))
+          Offscreen.rgb
+      in
+      check_equal "Decoded pixels" Print.string rgb (Bytes.to_string actual);
+      true)
+
 let () =
   QCheck_base_runner.run_tests_main
     [
@@ -702,4 +735,5 @@ let () =
       list_navigation;
       tree_navigation;
       image_pixels;
+      decoded_pixels;
     ]
