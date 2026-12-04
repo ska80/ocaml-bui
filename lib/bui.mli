@@ -37,6 +37,29 @@ module Color : sig
   val equal : t -> t -> bool
 end
 
+module Image : sig
+  type t
+  (** An immutable array of pixels. *)
+
+  type fit = Contain | Cover | Fill | Center | Scale_down
+  (** [Contain] fits the whole image without changing its proportions.
+      [Cover] keeps proportions but crops to fill the box. [Fill] stretches
+      to fill the box. [Center] uses the original size and clips to the box.
+      [Scale_down] contains the image without enlarging it. *)
+
+  val rgba8 : width:int -> height:int -> string -> t
+  (** Read four bytes per pixel, in red, green, blue, alpha order. The rows
+      run from top to bottom. The color bytes must not already be multiplied
+      by alpha. Dimensions must be in 1 to 4096 and the length must match.
+      The image keeps the immutable string without copying it. *)
+
+  val rgba8_of_bytes : width:int -> height:int -> bytes -> t
+  (** The same format as {!rgba8}. The image takes a copy of the bytes. *)
+
+  val size : t -> int * int
+  (** The width and height in source pixels. *)
+end
+
 module Tree : sig
   type 'item t
   (** A tree item description with no native resources. *)
@@ -187,6 +210,14 @@ module Widget : sig
   (** A color sample that opens BUI's picker. [on_change] receives the
       color at each edit. Accepting an edit can leave the picker open.
       Replacing the color from the model closes its picker. *)
+
+  val image :
+    ?fit:Image.fit -> ?width:int -> ?height:int -> ('model, Image.t) Value.t ->
+    ('model, 'msg) element
+  (** Display pixels in the box assigned by BUI. The default fit is
+      {!Image.Contain}. Optional dimensions request a layout size from 1
+      to 4096 pixels. If omitted, the request comes from the source size.
+      Reuse an image value to skip the native copy on model updates. *)
 
   val panel :
     title:string -> expanded:('model -> bool) -> on_toggle:'msg ->

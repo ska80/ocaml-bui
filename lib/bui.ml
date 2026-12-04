@@ -1,6 +1,7 @@
 module Native = struct
   type session
   type node
+  type image_fit = Contain | Cover | Fill | Center | Scale_down
   type _ event_kind =
     | Click : unit event_kind
     | Number_change : float event_kind
@@ -34,6 +35,8 @@ module Native = struct
 
   external set_items : node -> string array -> unit = "ocaml_bui_set_items"
   external set_swatch : node -> Float.Array.t -> unit = "ocaml_bui_set_swatch"
+  external image_layout : node -> image_fit -> int -> int -> unit = "ocaml_bui_image_layout"
+  external set_image : node -> int -> int -> string -> unit = "ocaml_bui_set_image"
   external select_tab : node -> int -> unit = "ocaml_bui_select_tab"
   external select_list_row : node -> int -> unit = "ocaml_bui_select_list_row"
   external tree_items : node -> (string * bool * int) array -> unit = "ocaml_bui_tree_items"
@@ -124,6 +127,26 @@ let dimensions width height =
   if min width height < 1 || max width height > max_dimension then
     invalid "Width and height must be in 1 to 4096."
 
+module Image = struct
+  type fit = Native.image_fit = Contain | Cover | Fill | Center | Scale_down
+  type t = { width : int; height : int; pixels : string }
+
+  let check width height length =
+    dimensions width height;
+    if length <> width * height * 4 then
+      invalid "An RGBA image needs exactly four bytes per pixel."
+
+  let rgba8 ~width ~height pixels =
+    check width height (String.length pixels);
+    { width; height; pixels }
+
+  let rgba8_of_bytes ~width ~height pixels =
+    check width height (Bytes.length pixels);
+    { width; height; pixels = Bytes.to_string pixels }
+
+  let size image = (image.width, image.height)
+end
+
 let finite what v = if not (Float.is_finite v) then invalid what
 let set_bool node key value = Native.set_number node key (if value then 1. else 0.)
 
@@ -196,8 +219,8 @@ let bind ?(equal = ( = )) mounting expr write =
       mounting.refresh <- refresh :: mounting.refresh;
       fun value -> last := value
 
-let property mounting expr write =
-  let _record_edit = bind mounting expr write in
+let property ?equal mounting expr write =
+  let _record_edit = bind ?equal mounting expr write in
   ()
 
 let listen mounting node kind to_message =
@@ -440,6 +463,19 @@ module Widget = struct
         let color = Color.of_native channels in
         edited color;
         on_change color))
+
+  let image ?(fit = Image.Contain) ?width ?height value =
+    let requested = function
+      | None -> 0
+      | Some n when n >= 1 && n <= max_dimension -> n
+      | Some _ -> invalid "An image size request must be in 1 to 4096 pixels."
+    in
+    let width = requested width and height = requested height in
+    leaf "image" (fun m n ->
+      Native.image_layout n fit width height;
+      (* A retained immutable buffer does not need to cross into BUI again. *)
+      property ~equal:( == ) m value (fun Image.{ width; height; pixels } ->
+        Native.set_image n width height pixels))
 
   let panel ~title ~expanded ~on_toggle child =
     text_line title;

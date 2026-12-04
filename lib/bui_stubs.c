@@ -363,6 +363,41 @@ CAMLprim value ocaml_bui_set_swatch(value node, value color)
   return Val_unit;
 }
 
+CAMLprim value ocaml_bui_image_layout(value node, value fit, value width, value height)
+{
+  /* Match Native.image_fit. The empty source sets the fit without reading a
+     file. Subsequent BK_node_set_image calls keep that fit. */
+  static const int modes[] = {BK_FIT_CONTAIN, BK_FIT_COVER, BK_FIT_FILL, BK_FIT_NONE, BK_FIT_SCALE_DOWN};
+  const int mode = Int_val(fit);
+  if (mode < 0 || mode >= (int)(sizeof(modes) / sizeof(modes[0]))) {
+    caml_invalid_argument("Bui: Invalid image fit.");
+  }
+  const intnat w = Long_val(width), h = Long_val(height);
+  if (w < 0 || w > 4096 || h < 0 || h > 4096) {
+    caml_invalid_argument("Bui: Invalid image size request.");
+  }
+  BKNode *n = Node_val(node);
+  BK_node_set_image_source(n, "", modes[mode]);
+  if (w) {
+    BK_geom_set(n, "reqwidth", (double)w);
+  }
+  if (h) {
+    BK_geom_set(n, "reqheight", (double)h);
+  }
+  return Val_unit;
+}
+
+CAMLprim value ocaml_bui_set_image(value node, value width, value height, value pixels)
+{
+  const intnat w = Long_val(width), h = Long_val(height);
+  if (w < 1 || w > 4096 || h < 1 || h > 4096 ||
+      caml_string_length(pixels) != 4 * (size_t)w * (size_t)h) {
+    caml_invalid_argument("Bui: Invalid RGBA image dimensions or length.");
+  }
+  BK_node_set_image(Node_val(node), (const unsigned char *)String_val(pixels), (int)w, (int)h);
+  return Val_unit;
+}
+
 static void hide_tab_page(BKNode *tabs, int previous)
 {
   BKNode *page = BK_node_child(tabs, previous);

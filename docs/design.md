@@ -91,7 +91,11 @@ the binding reads the body's visibility from the final model of the batch.
 The binding reads model-dependent properties and child keys after each batch. It skips native writes
 for values that did not change. It does not rebuild the root or unpack modules on each frame. A call
 to `Offscreen.rgb` copies one frame into an OCaml byte buffer. A window does not copy its frames
-through OCaml. These rules describe costs, not measured speed.
+through OCaml.
+
+An image is an immutable buffer of decoded pixels. BUI copies a new buffer into the widget and owns
+that copy. The binding skips that copy when the model returns the same image value. It does not
+compare all the pixels on each update. These rules describe costs, not measured speed.
 
 ## Scope and next steps
 

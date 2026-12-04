@@ -643,6 +643,50 @@ let tree_navigation =
         expected actual;
       true)
 
+let image_pixels =
+  let side = Gen.int_range 1 8 and channel = Gen.int_range 0 255 in
+  let pixel = Gen.pair (Gen.pair channel channel) (Gen.pair channel Gen.bool) in
+  let input =
+    Gen.bind (Gen.pair side side) (fun (width, height) ->
+        Gen.map
+          (fun pixels -> ((width, height), pixels))
+          (Gen.list_size (Gen.return (width * height)) pixel))
+  in
+  let show ((r, g), (b, opaque)) =
+    Printf.sprintf "(%d,%d,%d,%b)" r g b opaque
+  in
+  Test.make ~name:"RGBA images preserve row order and fully transparent pixels"
+    ~count:100
+    ~print:(Print.pair (Print.pair Print.int Print.int) (Print.list show))
+    input
+    (fun ((width, height), pixels) ->
+      let snapshot view =
+        Offscreen.with_view ~width ~height ~init:()
+          ~update:(fun () _ -> App.Continue ())
+          view Offscreen.rgb
+      in
+      let source = Bytes.create (width * height * 4) in
+      let expected = snapshot (Widget.column []) in
+      let put buffer offset r g b =
+        Bytes.set buffer offset (Char.chr r);
+        Bytes.set buffer (offset + 1) (Char.chr g);
+        Bytes.set buffer (offset + 2) (Char.chr b)
+      in
+      List.iteri
+        (fun i ((r, g), (b, opaque)) ->
+          put source (4 * i) r g b;
+          Bytes.set source ((4 * i) + 3) (if opaque then '\255' else '\000');
+          if opaque then put expected (3 * i) r g b)
+        pixels;
+      let image = Image.rgba8_of_bytes ~width ~height source in
+      let actual =
+        snapshot (Widget.image ~fit:Image.Fill (Value.const image))
+      in
+      check_equal "Rendered pixels"
+        (fun bytes -> Print.string (Bytes.to_string bytes))
+        expected actual;
+      true)
+
 let () =
   QCheck_base_runner.run_tests_main
     [
@@ -657,4 +701,5 @@ let () =
       swatch_events;
       list_navigation;
       tree_navigation;
+      image_pixels;
     ]

@@ -19,6 +19,7 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | `checkbox` | Label, `bool` value, `bool`-to-message function, and optional enabled state | `checkbox` |
 | `slider` | Label, limits, `float` value, `float`-to-message function, and optional enabled state | `slider` |
 | `swatch` | Label, `Color.t` value, color change handler, and optional enabled state | `swatch` |
+| `image` | An `Image.t` value, optional fit mode, and optional size request | `image` |
 | `text_input` | Text value and edit handler, plus optional placeholder, submit handler, and enabled state | `text` |
 | `text_area` | Multiline text value and edit handler, plus optional row count and enabled state | `textarea` |
 | `dropdown` | Label, fixed choices, equality function, selected value, change message, and optional enabled state | `dropdown` |
@@ -104,6 +105,28 @@ the new color.
 
 The eyedropper reads a color from a pixel in the window. If the picker closes while the eyedropper
 waits for a click, the binding cancels the sample.
+
+## Images
+
+`Image.rgba8` takes raw pixels from memory. A pixel has four bytes: red, green, blue, and alpha.
+Alpha is opacity. Do not multiply the colors by alpha before you pass them to BUI. Put the rows in
+top-to-bottom order. Width and height must be in 1 to 4096, and the buffer length must equal `4 *
+width * height`.
+
+`Image.rgba8` keeps an immutable string. Use `Image.rgba8_of_bytes` to make a copy of mutable
+bytes. `Widget.image` uses the source size as its layout request. Set `~width` or `~height` to
+request a different size in pixels. The parent still decides the space that the widget gets.
+
+| Fit | Result |
+| --- | --- |
+| `Contain` | Scales the whole image to fit without stretching. This is the default. |
+| `Cover` | Scales without stretching and crops to fill the box. |
+| `Fill` | Stretches to fill the box. |
+| `Center` | Keeps the original size and clips to the box. |
+| `Scale_down` | Fits the whole image without enlarging it. |
+
+Reuse the same `Image.t` when the pixels do not change. BUI copies the pixels when the widget gets a
+new image, not on each frame.
 
 ## Text input
 

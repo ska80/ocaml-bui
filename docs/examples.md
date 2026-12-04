@@ -270,6 +270,29 @@ Widget.tree_view ~rows:7 ~key ~roots:[collection]
   ~on_rename:(fun item title -> Rename (item, title)) ()
 ```
 
+## Preview image fits
+
+Run [`examples/image_preview.ml`](../examples/image_preview.ml). Choose Landscape or Portrait to
+display the same source image in two ways. Contain shows the whole image. Cover crops the image to
+fill the box.
+
+```sh
+BUI_WINDOW_BACKEND=x11 opam exec -- dune exec ./examples/image_preview.exe
+```
+
+The example builds each image from a string of raw pixels. Each pixel stores red, green, blue, and
+alpha in four bytes. The model picks one of those two image values. The widgets reuse the values
+instead of building new buffers on each update.
+
+```ocaml
+Widget.row ~spacing:8
+  [ Widget.image ~fit:Image.Contain ~height:128 selected;
+    Widget.image ~fit:Image.Cover ~height:128 selected ]
+```
+
+`selected` is a `Value.from_model` expression that returns the image for the current choice.  See
+[Images](widgets.md#images) for the pixel format and fit modes.
+
 ## Draw without a display
 
 The dashboard also writes a PPM image, a file that holds raw color pixels. This mode uses
