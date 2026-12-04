@@ -179,6 +179,25 @@ Widget.tabs ~equal:( = )
   ~on_change:(fun page -> Choose page) ()
 ```
 
+## Collapse inspector sections
+
+Run [`examples/inspector.ml`](../examples/inspector.ml). Open Notes and type into the editor.  Close
+and reopen Notes to see the same text. The Appearance header controls a separate panel.
+
+```sh
+BUI_WINDOW_BACKEND=x11 opam exec -- dune exec ./examples/inspector.exe
+```
+
+The `Toggle_notes` message flips the `notes_open` field. The panel reads that field to decide
+whether to show the editor. It hides the editor without removing it.
+
+```ocaml
+Widget.panel ~title:"Notes" ~expanded:(fun m -> m.notes_open)
+  ~on_toggle:Toggle_notes
+  (Widget.text_area ~rows:4 ~value:(Value.from_model (fun m -> m.notes))
+     ~on_change:(fun text -> Notes text) ())
+```
+
 ## Draw without a display
 
 The dashboard also writes a PPM image, a file that holds raw color pixels. This mode uses

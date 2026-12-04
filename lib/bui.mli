@@ -126,6 +126,14 @@ module Widget : sig
       [on_change] receives the page value when native input selects a new
       page. Hidden pages stay mounted, but leaving a page ends its edit. *)
 
+  val panel :
+    title:string -> expanded:('model -> bool) -> on_toggle:'msg ->
+    ('model, 'msg) element -> ('model, 'msg) element
+  (** A collapsible panel with one body. Clicking the header sends
+      [on_toggle]. The model decides whether the body opens or closes.
+      Closing hides the body and clears its keyboard focus without removing
+      it. The body keeps its values when it opens again. *)
+
   val progress : ('model, float) Value.t -> ('model, 'msg) element
   (** The fraction must be finite and between 0 and 1, inclusive. *)
 end

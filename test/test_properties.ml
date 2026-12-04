@@ -365,6 +365,55 @@ let tab_selection =
           ignore (List.fold_left step (initial, []) attempts));
       true)
 
+type panel_message = Toggle_panel | Visit_body | Visit_footer
+
+let panel_visibility =
+  let clicks = Gen.list_size (Gen.int_range 1 25) Gen.bool in
+  let input = Gen.pair Gen.bool (Gen.pair Gen.bool clicks) in
+  let show_action header = if header then "header" else "below header" in
+  let show_message = function
+    | Toggle_panel -> "Toggle"
+    | Visit_body -> "Body"
+    | Visit_footer -> "Footer"
+  in
+  Test.make ~name:"Panels hide their body when the model is collapsed"
+    ~count:100
+    ~print:
+      (Print.pair Print.bool (Print.pair Print.bool (Print.list show_action)))
+    input
+    (fun (accept, (initial, clicks)) ->
+      let panel =
+        Widget.panel ~title:"Panel" ~expanded:fst ~on_toggle:Toggle_panel
+          (Widget.button ~text:"Body" ~on_click:Visit_body ())
+      in
+      let view =
+        Widget.column ~spacing:0
+          [ panel; Widget.button ~text:"Footer" ~on_click:Visit_footer () ]
+      in
+      let update (expanded, events) event =
+        let expanded =
+          if accept && event = Toggle_panel then not expanded else expanded
+        in
+        App.Continue (expanded, event :: events)
+      in
+      with_view (initial, []) update view (fun t ->
+          let step (expanded, events) header =
+            Offscreen.click t ~x:12 ~y:(if header then 10 else 35);
+            let event =
+              if header then Toggle_panel
+              else if expanded then Visit_body
+              else Visit_footer
+            in
+            let next = if accept && header then not expanded else expanded in
+            let expected = (next, event :: events) in
+            check_equal "Panel layout and input routing"
+              (Print.pair Print.bool (Print.list show_message))
+              expected (Offscreen.model t);
+            expected
+          in
+          ignore (List.fold_left step (initial, []) clicks));
+      true)
+
 let () =
   QCheck_base_runner.run_tests_main
     [
@@ -374,4 +423,5 @@ let () =
       scroll_events;
       keyed_order;
       tab_selection;
+      panel_visibility;
     ]

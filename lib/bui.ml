@@ -324,6 +324,21 @@ module Widget = struct
     let children = List.map (fun (_, _, page) -> spec page) pages in
     element { kind = "tabs"; install; children = Fixed children }
 
+  let panel ~title ~expanded ~on_toggle child =
+    text_line title;
+    let opened = "▾ " ^ title and closed = "▸ " ^ title in
+    let expanded = Value.from_model expanded in
+    let header = leaf "button" (fun m n ->
+      let caption show = Native.set_text n "text" (if show then opened else closed) in
+      property m expanded caption;
+      listen m n Native.Click (fun () -> on_toggle))
+    in
+    (* The kit's raw panel can change sibling states without an event during
+       a drag. The model controls this body instead, without remounting it. *)
+    let install m n = property m expanded (set_bool n "visible") in
+    let body = { kind = "box"; install; children = Fixed [ spec child ] } in
+    layout "column" ~spacing:0 (Fixed [ spec header; body ])
+
   let progress fraction =
     leaf "progress" (fun m n ->
       property m fraction (fun x ->

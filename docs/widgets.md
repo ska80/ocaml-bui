@@ -12,6 +12,7 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | `grid` | Children arranged in a fixed number of equal-width columns | `grid` |
 | `scroll` | One child and an optional height in standard button heights | `scroll` |
 | `tabs` | A fixed list of pages, a selected value, an equality function, and a change handler | `tabs` |
+| `panel` | A title, a function that reads the open state, a toggle message, and one body | `column`, `button`, `box` |
 | `label` | A string `Value.t` | `label` |
 | `separator` | No parameters apart from `()` | `separator` |
 | `button` | Text, a message to send on click, and optional enabled state | `button` |
@@ -76,6 +77,16 @@ BUI requests room for the largest page. Hidden pages stay mounted and can update
 Their values stay with them. Leaving a page ends its active edit, and keyboard input no longer
 reaches that editor. If you reject the selection in `update`, the binding restores the old page.
 It does not restore the edit that ended.
+
+## Collapsible panels
+
+`Widget.panel` has a header and one body. The header click sends `on_toggle`. Use `update` to change
+the boolean that `expanded` reads. If the model keeps the same value, the panel keeps its current
+state. Use a `column` in the body to hold several controls.
+
+A collapsed body takes no layout space. It loses keyboard focus but stays mounted and keeps its
+widget values. The binding still reads model-dependent properties of a collapsed body. The panel
+uses native BUI buttons and boxes. It does not animate the body or drag other panels open or closed.
 
 ## Text input
 

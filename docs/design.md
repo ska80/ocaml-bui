@@ -64,6 +64,10 @@ OCaml string. Buttons and numeric events do not use the text buffer.
 If native input changes tabs, the C stubs clear focus in the old page before they queue the
 selection. A key that arrives in the same native batch cannot edit the hidden page.
 
+In v0.6.0, a drag across native panel headers can change their state without a change event for each
+panel. `Widget.panel` uses a native button and box instead. Its header sends a toggle request, and
+the binding reads the body's visibility from the final model of the batch.
+
 The binding reads model-dependent properties and child keys after each batch. It skips native writes
 for values that did not change. It does not rebuild the root or unpack modules on each frame. A call
 to `Offscreen.rgb` copies one frame into an OCaml byte buffer. A window does not copy its frames
