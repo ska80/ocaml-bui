@@ -2,12 +2,39 @@ open Bui
 module W = Widget
 module V = Value
 
-type message = Set_color of Color.t | Reset | Close
+type preset = { label : string; color : Color.t }
 
-let initial = Color.rgba ~r:0.18 ~g:0.48 ~b:0.85 ~a:0.8
+type state = { selected : preset; accent : Color.t }
 
-let update _ = function
-  | Set_color color -> App.Continue color
+type message =
+  | Select of preset
+  | Apply of preset
+  | Set_color of Color.t
+  | Reset
+  | Close
+
+let ocean =
+  { label = "Ocean"; color = Color.rgba ~r:0.18 ~g:0.48 ~b:0.85 ~a:0.8 }
+
+let preset label r g b = { label; color = Color.rgb ~r ~g ~b }
+
+let items =
+  [
+    ocean;
+    preset "Moss" 0.22 0.56 0.31;
+    preset "Gold" 0.96 0.66 0.16;
+    preset "Plum" 0.58 0.32 0.68;
+    preset "Coral" 0.92 0.33 0.28;
+    preset "Slate" 0.36 0.45 0.51;
+  ]
+  |> List.map (fun p -> (p, p.label, Some p.color))
+
+let initial = { selected = ocean; accent = ocean.color }
+
+let update model = function
+  | Select selected -> App.Continue { model with selected }
+  | Apply selected -> App.Continue { selected; accent = selected.color }
+  | Set_color accent -> App.Continue { model with accent }
   | Reset -> App.Continue initial
   | Close -> App.Quit
 
@@ -15,13 +42,22 @@ let channels color =
   let r, g, b, a = Color.channels color in
   Printf.sprintf "Red %.2f   Green %.2f   Blue %.2f   Alpha %.2f" r g b a
 
-let view : (Color.t, message) element =
+let view : (state, message) element =
   W.column ~padding:12 ~spacing:8
     [
-      W.swatch ~label:"Accent" ~value:(V.from_model Fun.id)
+      W.swatch ~label:"Accent"
+        ~value:(V.from_model (fun m -> m.accent))
         ~on_change:(fun color -> Set_color color)
         ();
-      W.label (V.from_model channels);
+      W.label (V.from_model (fun m -> channels m.accent));
+      W.label (V.const "Double-click a preset to apply it");
+      W.grid_view
+        ~equal:(fun a b -> String.equal a.label b.label)
+        ~items
+        ~value:(V.from_model (fun m -> m.selected))
+        ~on_change:(fun p -> Select p)
+        ~on_activate:(fun p -> Apply p)
+        ();
       W.row ~spacing:8
         [
           W.button ~text:"Reset" ~on_click:Reset ();

@@ -268,19 +268,33 @@ handler gets a `float`. See [Numeric inputs](widgets.md#numeric-inputs) for limi
 
 Run [`examples/palette.ml`](../examples/palette.ml). Click Accent to open the color picker. Drag in
 the color wheel or move the alpha slider. The line below the swatch shows the four channels.  Close
-the picker before clicking Reset.
+the picker before clicking Reset or choosing a preset.
 
 ```sh
 BUI_WINDOW_BACKEND=x11 opam exec -- dune exec ./examples/palette.exe
 ```
 
-The model stores a `Color.t`. `Set_color` carries the current color back to the update function.
-Each accepted edit keeps the swatch in the same place. Reset sets a different color from the model.
+The model stores the accent as a `Color.t`. `Set_color` carries the current color back to the update
+function. Reset restores the first preset.
 
 ```ocaml
-Widget.swatch ~label:"Accent" ~value:(Value.from_model Fun.id)
+Widget.swatch ~label:"Accent" ~value:(Value.from_model (fun m -> m.accent))
   ~on_change:(fun color -> Set_color color) ()
 ```
+
+Click a preset to highlight it. Double-click it, or press Enter with the pointer over the grid, to
+apply it to the swatch. The grid sends the same preset value for either action, but selection uses
+`Select` and activation uses `Apply`.
+
+```ocaml
+Widget.grid_view ~equal:(fun a b -> String.equal a.label b.label) ~items
+  ~value:(Value.from_model (fun m -> m.selected))
+  ~on_change:(fun p -> Select p)
+  ~on_activate:(fun p -> Apply p) ()
+```
+
+Each entry in `items` holds a preset, its label, and `Some color` for the preview. See [Grid
+views](widgets.md#grid-views) for navigation and size.
 
 ## Browse a catalog
 

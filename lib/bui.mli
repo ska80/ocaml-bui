@@ -260,6 +260,19 @@ module Widget : sig
       [on_change]. A double click or F2 edits a row label in BUI. [on_rename]
       gets that row's value and new label. Renaming does not change its value. *)
 
+  val grid_view :
+    ?rows:int -> ?on_activate:('item -> 'msg) -> equal:('item -> 'item -> bool) ->
+    items:('item * string * Color.t option) list -> value:('model, 'item) Value.t ->
+    on_change:('item -> 'msg) -> unit -> ('model, 'msg) element
+  (** A scrollable grid of tiles. Each item pairs a value and label with an
+      optional color preview. [None] or zero alpha leaves the preview blank.
+      Items must be nonempty and distinct under the pure test [equal]. Labels
+      must be nonempty but can repeat. [value] must match an item. [rows]
+      requests the height in tile rows (1 to 4096, default 2).
+      Click or use the arrow keys to change the selection. A double-click or
+      Enter over the grid sends the item's value to [on_activate], if given.
+      A selection from the model does not send a message or scroll the grid. *)
+
   val tree_view :
     ?enabled:('model, bool) Value.t -> ?rows:int ->
     ?on_rename:('item -> string -> 'msg) -> key:('item -> string) ->

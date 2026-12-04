@@ -28,6 +28,7 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | `dropdown` | Label, fixed choices, equality function, selected value, change message, and optional enabled state | `dropdown` |
 | `segmented` | Label, fixed choices, equality function, selected value, change handler, and optional orientation and enabled state | `enum` |
 | `list_view` | Fixed rows, a selected value, selection and rename handlers, and an optional row count | `list` |
+| `grid_view` | Fixed tiles, a selected value, selection and activation handlers, and optional preview colors | `gridview` |
 | `tree_view` | Tree items, a key function, an optional selection, and selection and rename handlers | `tree` |
 | `progress` | A fraction between `0.` and `1.` | `progress` |
 
@@ -226,6 +227,21 @@ into view without sending a message. A user change sends the row's value to `on_
 Double-click a row or press F2 to edit its label. Press Enter to keep the label, or Escape to cancel
 the edit. BUI keeps the renamed label in the list. If you set `on_rename`, it receives the row's
 value and new label. The value does not change, and `~items` supplies only the initial labels.
+
+## Grid views
+
+`Widget.grid_view` shows a scrollable grid of tiles. Each tile has a value, a label, and an optional
+`Color.t` preview. Use `None` or a color with zero alpha for a blank preview. The list must contain
+at least one item. Values must be distinct under `~equal`, but labels can repeat.
+
+Click a tile to select it. With the pointer over the grid, use the arrow keys to move the
+selection. Use the wheel to scroll without changing the selection. `~rows` requests the height in
+tile rows and defaults to two. BUI chooses the column count from the available width.
+
+`on_change` receives the selected value when input changes it. A selection from the model does not
+send a message or move the grid's scroll position. `on_activate` receives the value when you
+double-click a tile or press Enter over the grid. A double-click on a different tile selects it
+before it sends the activation.
 
 ## Tree views
 

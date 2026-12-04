@@ -19,6 +19,7 @@ module Native = struct
     | Color_change : Float.Array.t event_kind
     | Row_rename : (int * string) event_kind
     | Tree_select : int event_kind
+    | Grid_activate : float event_kind
 
   (* Only the C stubs construct these events. *)
   type event =
@@ -42,6 +43,7 @@ module Native = struct
     = "ocaml_bui_set_text_value"
 
   external set_items : node -> string array -> unit = "ocaml_bui_set_items"
+  external grid_colors : node -> Float.Array.t option array -> unit = "ocaml_bui_grid_colors"
   external set_swatch : node -> Float.Array.t -> unit = "ocaml_bui_set_swatch"
   external image_layout : node -> image_fit -> int -> int -> unit = "ocaml_bui_image_layout"
   external set_image : node -> int -> int -> string -> unit = "ocaml_bui_set_image"
@@ -559,6 +561,11 @@ module Widget = struct
       done) choices;
     choices
 
+  let choice_at ~name choices i =
+    if not (0. <= i && i < float_of_int (Array.length choices) && Float.is_integer i) then
+      failwith ("Bui: The C kit returned an invalid index for " ^ name ^ ".");
+    fst choices.(int_of_float i)
+
   let bind_choice m n ~name ~equal ~kind choices write value on_change =
     let count = Array.length choices in
     let rec index choice i =
@@ -567,9 +574,7 @@ module Widget = struct
     in
     let edited = bind ~equal m value (fun choice -> write (index choice 0)) in
     listen m n kind (fun i ->
-      if not (0. <= i && i < float_of_int count && Float.is_integer i) then
-        failwith ("Bui: The C kit returned an invalid index for " ^ name ^ ".");
-      let choice = fst choices.(int_of_float i) in
+      let choice = choice_at ~name choices i in
       edited choice;
       on_change choice)
 
@@ -615,6 +620,24 @@ module Widget = struct
       Option.iter (fun rename ->
         listen m n Native.Row_rename (fun (row, title) -> rename (fst choices.(row)) title))
         on_rename)
+
+  let grid_view ?(rows = 2) ?on_activate ~equal ~items ~value ~on_change () =
+    let name = "Grid view" in
+    if rows < 1 || rows > max_dimension then invalid "Grid view rows must be in 1 to 4096.";
+    let entries = List.map (fun (item, label, _) -> (item, label)) items in
+    let choices = check_choices ~distinct_labels:false ~name ~equal ~allow_dash:true entries in
+    let labels = Array.map snd choices in
+    let colors = Array.of_list (List.map (fun (_, _, color) -> color) items) in
+    leaf "gridview" (fun m n ->
+      Native.set_items n labels;
+      Native.grid_colors n colors;
+      Native.set_number n "height" (float_of_int rows);
+      Native.set_number n "max" (float_of_int (Array.length choices - 1));
+      let write i = Native.set_number n "value" (float_of_int i) in
+      bind_choice m n ~name ~equal ~kind:Native.Number_change choices write value on_change;
+      Option.iter (fun activate ->
+        listen m n Native.Grid_activate (fun i -> activate (choice_at ~name choices i)))
+        on_activate)
 
   let tree_view ?(enabled = Value.const true) ?(rows = 8) ?on_rename
       ~key ~roots ~selected ~on_change () =
@@ -850,6 +873,7 @@ let to_message : type msg. msg listener -> Native.event -> msg =
     | Native.Color_change, Native.Color (_, channels) -> f channels
     | Native.Row_rename, Native.Rename (_, row, title) -> f (row, title)
     | Native.Tree_select, Native.Index (_, index) -> f index
+    | Native.Grid_activate, Native.Number (_, index) -> f index
     | _ -> failwith "Bui: The C kit returned an unexpected event payload."
 
 module Inbox = struct

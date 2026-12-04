@@ -30,6 +30,7 @@ enum subscription {
   ON_COLOR_CHANGE,
   ON_ROW_RENAME,
   ON_TREE_SELECT,
+  ON_GRID_ACTIVATE,
   SUBSCRIPTION_COUNT
 };
 enum event_tag { EVENT_CLICKED, EVENT_NUMBER, EVENT_TEXT, EVENT_COLOR, EVENT_RENAME, EVENT_INDEX };
@@ -368,13 +369,40 @@ CAMLprim value ocaml_bui_set_items(value node, value strings)
   return Val_unit;
 }
 
+static void read_rgba(value color, float rgba[4])
+{
+  for (int i = 0; i < 4; ++i) {
+    rgba[i] = (float)Double_flat_field(color, i);
+  }
+}
+
+CAMLprim value ocaml_bui_grid_colors(value node, value previews)
+{
+  const mlsize_t count = Wosize_val(previews);
+  if (count == 0 || count > INT_MAX || count > SIZE_MAX / sizeof(float[4])) {
+    caml_invalid_argument("Bui: Invalid number of grid preview colors.");
+  }
+  float (*colors)[4] = calloc(count, sizeof(*colors));
+  if (!colors) {
+    caml_raise_out_of_memory();
+  }
+  for (mlsize_t i = 0; i < count; ++i) {
+    const value color = Field(previews, i);
+    if (Is_block(color)) {
+      read_rgba(Field(color, 0), colors[i]);
+    }
+  }
+  /* BUI copies the colors. An alpha of zero leaves the preview blank. */
+  BK_gridview_set_colors(Node_val(node), (const float (*)[4])colors, (int)count);
+  free(colors);
+  return Val_unit;
+}
+
 CAMLprim value ocaml_bui_set_swatch(value node, value color)
 {
   BKNode *n = Node_val(node);
   float rgba[4];
-  for (int i = 0; i < 4; ++i) {
-    rgba[i] = (float)Double_flat_field(color, i);
-  }
+  read_rgba(color, rgba);
   BKContext *ctx = BK_node_context(n);
   if (ctx && owns_popup(ctx, n)) {
     /* The picker keeps its own HSV and alpha. Close it before a silent
@@ -882,8 +910,8 @@ static void emit(void *data, BKNode *node, int kind, void *ref, double a, double
     push_event(s, (struct event){.tag = EVENT_CLICKED, .id = id}, NULL);
     return;
   }
-  if (!node ||
-      (kind != BK_EV_CLICK && kind != BK_EV_CHANGE && kind != BK_EV_SUBMIT && kind != BK_EV_RENAME)) {
+  if (!node || (kind != BK_EV_CLICK && kind != BK_EV_CHANGE && kind != BK_EV_SUBMIT &&
+                kind != BK_EV_RENAME && kind != BK_EV_ACTIVATE)) {
     return;
   }
   struct listener *l = BK_node_ref(node);
@@ -896,6 +924,11 @@ static void emit(void *data, BKNode *node, int kind, void *ref, double a, double
   if (kind == BK_EV_CLICK) {
     event.tag = EVENT_CLICKED;
     event.id = l->ids[ON_CLICK];
+  }
+  else if (kind == BK_EV_ACTIVATE) {
+    event.tag = EVENT_NUMBER;
+    event.id = l->ids[ON_GRID_ACTIVATE];
+    event.payload.number = a;
   }
   else if (kind == BK_EV_SUBMIT) {
     event.tag = EVENT_TEXT;

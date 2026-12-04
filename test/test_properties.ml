@@ -620,6 +620,74 @@ let list_navigation =
           ignore (List.fold_left step (initial, []) keys));
       true)
 
+let grid_navigation =
+  let count = 8 in
+  let keys =
+    Gen.list_size (Gen.int_range 1 32)
+      (choose
+         [
+           Offscreen.Left;
+           Offscreen.Right;
+           Offscreen.Up;
+           Offscreen.Down;
+           Offscreen.Enter;
+         ])
+  in
+  let show = function
+    | Offscreen.Left -> "Left"
+    | Right -> "Right"
+    | Up -> "Up"
+    | Down -> "Down"
+    | Enter -> "Enter"
+    | _ -> assert false
+  in
+  let show_event = function
+    | `Choose n -> Printf.sprintf "Choose %d" n
+    | `Activate n -> Printf.sprintf "Activate %d" n
+  in
+  Test.make ~name:"Grid navigation records activation at each key press"
+    ~count:100 ~print:(Print.list show) keys (fun keys ->
+      let items = List.init count (fun i -> (i, string_of_int i, None)) in
+      let view =
+        Widget.grid_view ~rows:2 ~equal:Int.equal ~items
+          ~value:(Value.from_model fst)
+          ~on_change:(fun i -> `Choose i)
+          ~on_activate:(fun i -> `Activate i)
+          ()
+      in
+      let update (selected, events) event =
+        let selected =
+          match event with
+          | `Choose i -> i
+          | `Activate _ -> selected
+        in
+        App.Continue (selected, event :: events)
+      in
+      let move ((selected, events) as model) key =
+        if key = Offscreen.Enter then (selected, `Activate selected :: events)
+        else
+          let delta =
+            match key with
+            | Offscreen.Left -> -1
+            | Right -> 1
+            | Up -> -2
+            | Down -> 2
+            | _ -> assert false
+          in
+          let next = min (count - 1) (max 0 (selected + delta)) in
+          if next = selected then model else (next, `Choose next :: events)
+      in
+      let init = (0, []) in
+      (* At scale 1 the grid has two columns in 200 pixels. *)
+      Offscreen.with_view ~width:200 ~height:180 ~init ~update view (fun t ->
+          Offscreen.click t ~x:55 ~y:30;
+          Offscreen.keys t keys;
+          check_equal "Grid event trace"
+            (Print.pair Print.int (Print.list show_event))
+            (List.fold_left move init keys)
+            (Offscreen.model t));
+      true)
+
 let tree_navigation =
   let keys =
     Gen.list_size (Gen.int_range 1 28)
@@ -968,6 +1036,7 @@ let () =
       theme_selection;
       swatch_events;
       list_navigation;
+      grid_navigation;
       tree_navigation;
       image_pixels;
       decoded_pixels;
