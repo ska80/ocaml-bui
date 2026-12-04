@@ -27,6 +27,7 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | `file_browser` | One file choice or cancellation, with an optional initial directory and filters | `filebrowser` |
 | `file_browser_multiple` | One or more file choices or cancellation, with the same options as `file_browser` | `filebrowser` |
 | `directory_browser` | One folder choice or cancellation, with an optional initial directory | `filebrowser` |
+| `save_file_browser` | A proposed save path or cancellation, with an optional suggested file name | `filebrowser` |
 | `text_input` | Text value and edit handler, plus optional placeholder, submit handler, and enabled state | `text` |
 | `search_input` | Query value and edit handler, with the same options as `text_input` | `search` |
 | `text_area` | Multiline text value and edit handler, plus optional row count and enabled state | `textarea` |
@@ -185,6 +186,13 @@ order, even if you chose only one file. Cancel still sends `None`.
 `Widget.directory_browser` lists folders instead of files. Double-click a folder to enter it.
 Choose Accept to return the selected folder, or the current folder if you did not select one.
 `on_result` receives `Some path` when you accept and `None` when you cancel.
+
+`Widget.save_file_browser` can return a path that does not exist. Pass `~suggested_name` to fill in
+the file name field when the chooser opens. The name cannot include a directory. The file filter
+does not add a suffix or restrict the name you enter.
+
+BUI labels the button Overwrite when the path names an existing file. The widget returns the path
+but does not create or overwrite the file. The application decides how to write to the path.
 
 The browser does not save bookmarks or recent directories. Its native commands can still create
 folders and rename files. It requires a C kit built with `BUI_FILEBROWSER` enabled.

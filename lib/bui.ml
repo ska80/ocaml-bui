@@ -784,6 +784,7 @@ module Widget = struct
     | Open_file : string browser_mode
     | Open_files : string list browser_mode
     | Choose_directory : string browser_mode
+    | Save_file : string option -> string browser_mode
 
   let browser : type result model msg.
       ?directory:string -> ?filters:File_filter.t list -> result browser_mode ->
@@ -804,9 +805,15 @@ module Widget = struct
           | Choose_directory ->
               Native.set_number n "mode" 2.; (* BUI directory mode *)
               Native.File_result
+          | Save_file _ ->
+              Native.set_number n "mode" 1.; (* BUI save mode *)
+              Native.File_result
         in
         if Array.length filters <> 0 then Native.file_filters n filters;
         Option.iter (Native.set_text n "dir") directory;
+        (match mode with
+         | Save_file name -> Option.iter (Native.set_text n "file") name
+         | _ -> ());
         listen m n kind on_result)
 
   let file_browser ?directory ?filters ~on_result () =
@@ -817,6 +824,16 @@ module Widget = struct
 
   let directory_browser ?directory ~on_result () =
     browser ?directory Choose_directory ~on_result ()
+
+  let save_file_browser ?directory ?suggested_name ?filters ~on_result () =
+    Option.iter (fun name ->
+      text_line name;
+      if name = "" || name = "." || name = ".." || name.[0] = '~' ||
+         String.contains name '/' || String.contains name '\\' then
+        invalid "Use a nonempty file name, not a path, for the suggested name.";
+      if String.length name >= 4096 then
+        invalid "A suggested file name must be shorter than 4096 bytes.") suggested_name;
+    browser ?directory ?filters (Save_file suggested_name) ~on_result ()
 
   let panel ~title ~expanded ~on_toggle child =
     text_line title;

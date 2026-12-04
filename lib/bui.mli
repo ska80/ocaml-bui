@@ -374,6 +374,15 @@ module Widget : sig
       Confirming sends [Some path] for the selected directory, or for the
       current directory if none is selected. Canceling sends [None]. *)
 
+  val save_file_browser :
+    ?directory:string -> ?suggested_name:string -> ?filters:File_filter.t list ->
+    on_result:(string option -> 'msg) -> unit -> ('model, 'msg) element
+  (** Like [file_browser], but the path need not exist. Confirming does not
+      create or overwrite the chosen file. [suggested_name] sets the initial
+      name in the file name field. It must be nonempty UTF-8 shorter than
+      4096 bytes, with no path separators, leading tilde, line breaks, or
+      NUL bytes. It cannot be ["."] or [".."]. Filters only change the listing. *)
+
   val panel :
     title:string -> expanded:('model -> bool) -> on_toggle:'msg ->
     ('model, 'msg) element -> ('model, 'msg) element

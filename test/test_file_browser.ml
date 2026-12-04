@@ -71,6 +71,26 @@ let test_directory_results () =
                 List.rev (Offscreen.model t)
                 = [ Some directory; Some child; None ]))))
 
+let test_save_results () =
+  with_files (fun directory first _ ->
+      let contents = "Keep this content.\n" in
+      Out_channel.with_open_bin first (fun out -> output_string out contents);
+      let suggested_name = "new.name" in
+      let target = Filename.concat directory suggested_name in
+      let filters = [ File_filter.extensions ~label:"Text files" [ "txt" ] ] in
+      let view =
+        Widget.save_file_browser ~directory ~suggested_name ~filters
+          ~on_result:Fun.id ()
+      in
+      let update results result = App.Continue (result :: results) in
+      Offscreen.with_view ~width:620 ~height:380 ~init:[] ~update view (fun t ->
+          Offscreen.click t ~x:360 ~y:160;
+          Offscreen.keys t [ Enter; End; Enter; Escape ];
+          assert (
+            List.rev (Offscreen.model t) = [ Some target; Some first; None ]));
+      assert (not (Sys.file_exists target));
+      assert (In_channel.with_open_bin first In_channel.input_all = contents))
+
 let test_filters () =
   with_files (fun directory first second ->
       let filters =
@@ -118,6 +138,23 @@ let test_invalid_filters () =
           [ extensions [ "txt" ]; File_filter.all ~label:"Text files" () ]
         ~on_result:Fun.id ())
 
+let test_invalid_save_names () =
+  List.iter
+    (fun suggested_name ->
+      expect_invalid (fun () ->
+          Widget.save_file_browser ~suggested_name ~on_result:Fun.id ()))
+    [
+      "";
+      ".";
+      "..";
+      "sub/file";
+      "sub\\file";
+      "~file";
+      "two\nlines";
+      "a\000b";
+      String.make 4096 'a';
+    ]
+
 let () =
   expect_invalid (fun () ->
       Widget.file_browser ~directory:"bad\000path" ~on_result:Fun.id ());
@@ -128,7 +165,9 @@ let () =
   test_results ();
   test_multiple_results ();
   test_directory_results ();
+  test_save_results ();
   test_filters ();
   test_invalid_filters ();
+  test_invalid_save_names ();
   assert (not (Sys.file_exists bookmarks));
   print_endline "BUI file browser tests passed"

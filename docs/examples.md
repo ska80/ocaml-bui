@@ -481,6 +481,19 @@ opam exec -- dune exec ./examples/select_files.exe -- --folder /path/to/director
 Omit the directory to start in the working directory. Double-click a folder to enter it.  Cancel
 closes the chooser without printing a path.
 
+## Choose a save path
+
+Run [`examples/select_files.ml`](../examples/select_files.ml) with `--save` to use
+`Widget.save_file_browser`. The file name field starts with `untitled.txt`. Edit the name and choose
+Save to print the proposed path. The path need not exist.
+
+```sh
+opam exec -- dune exec ./examples/select_files.exe -- --save /path/to/directory
+```
+
+If you pick an existing file, BUI labels the button Overwrite. The example still only prints the
+path. It does not create or change the file. Cancel prints nothing.
+
 ## Draw without a display
 
 The dashboard also writes a PPM image, a file that holds raw color pixels. This mode uses
