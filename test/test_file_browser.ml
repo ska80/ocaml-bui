@@ -1,12 +1,12 @@
 open Bui
 
-let with_files use =
+let with_files ?(second_name = "second.bin") use =
   let dir = Filename.temp_file "bui-browser-" "" in
   Sys.remove dir;
   Unix.mkdir dir 0o700;
   let dir = Unix.realpath dir in
   let first = Filename.concat dir "first.TXT" in
-  let second = Filename.concat dir "second.bin" in
+  let second = Filename.concat dir second_name in
   Fun.protect
     ~finally:(fun () ->
       List.iter
@@ -33,6 +33,24 @@ let test_results () =
           Offscreen.keys t [ Enter; End; Enter; Escape ];
           assert (
             List.rev (Offscreen.model t) = [ Some first; Some second; None ])))
+
+let test_multiple_results () =
+  (* Use a newline in a long filename to exercise the path separator and
+     growth of the text buffer while two choices are queued. *)
+  let second_name = "second\n" ^ String.make 180 'x' ^ ".bin" in
+  with_files ~second_name (fun directory first second ->
+      let view = Widget.file_browser_multiple ~directory ~on_result:Fun.id () in
+      let update results result = App.Continue (result :: results) in
+      let select_all = Shortcut.make (Shortcut.Letter 'a') in
+      let clear_all = Shortcut.make ~alt:true (Shortcut.Letter 'a') in
+      Offscreen.with_view ~width:620 ~height:380 ~init:[] ~update view (fun t ->
+          Offscreen.click t ~x:360 ~y:160;
+          Offscreen.keys t [ Chord select_all ];
+          assert (Offscreen.model t = []);
+          Offscreen.keys t [ Enter; Chord clear_all; End; Enter; Escape ];
+          assert (
+            List.rev (Offscreen.model t)
+            = [ Some [ first; second ]; Some [ second ]; None ])))
 
 let test_filters () =
   with_files (fun directory first second ->
@@ -89,6 +107,7 @@ let () =
   let bookmarks = Sys.getenv "BUI_BOOKMARKS" in
   assert (bookmarks <> "" && not (Sys.file_exists bookmarks));
   test_results ();
+  test_multiple_results ();
   test_filters ();
   test_invalid_filters ();
   assert (not (Sys.file_exists bookmarks));

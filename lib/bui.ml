@@ -22,6 +22,7 @@ module Native = struct
     | Grid_activate : float event_kind
     | Tree_expansion : (int * bool) event_kind
     | File_result : string option event_kind
+    | File_results : string list option event_kind
 
   (* Only the C stubs construct these events. *)
   type event =
@@ -779,7 +780,7 @@ module Widget = struct
       property ~equal:( == ) m value (fun Image.{ width; height; pixels } ->
         Native.set_image n width height pixels))
 
-  let file_browser ?directory ?(filters = []) ~on_result () =
+  let browser ?directory ?(filters = []) ~multiple ~kind ~on_result () =
     Option.iter (fun path ->
       if String.contains path '\000' then invalid "A directory path must not contain NUL bytes.";
       if String.length path >= 4096 then
@@ -788,9 +789,16 @@ module Widget = struct
     leaf "filebrowser" (fun m n ->
       (* The kit starts in single-file open mode. Keep browsing history in memory. *)
       Native.set_text n "bookmarks_file" "";
+      if multiple then set_bool n "multiple" true;
       if Array.length filters <> 0 then Native.file_filters n filters;
       Option.iter (Native.set_text n "dir") directory;
-      listen m n Native.File_result on_result)
+      listen m n kind on_result)
+
+  let file_browser ?directory ?filters ~on_result () =
+    browser ?directory ?filters ~multiple:false ~kind:Native.File_result ~on_result ()
+
+  let file_browser_multiple ?directory ?filters ~on_result () =
+    browser ?directory ?filters ~multiple:true ~kind:Native.File_results ~on_result ()
 
   let panel ~title ~expanded ~on_toggle child =
     text_line title;
@@ -956,6 +964,8 @@ let to_message : type msg. msg listener -> Native.event -> msg =
     | Native.Tree_expansion, Native.Expanded (_, index, expanded) -> f (index, expanded)
     | Native.File_result, Native.Text (_, path) -> f (Some path)
     | Native.File_result, Native.Clicked _ -> f None
+    | Native.File_results, Native.Text (_, paths) -> f (Some (String.split_on_char '\000' paths))
+    | Native.File_results, Native.Clicked _ -> f None
     | _ -> failwith "Bui: The C kit returned an unexpected event payload."
 
 module Inbox = struct

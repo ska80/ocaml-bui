@@ -454,6 +454,20 @@ let on_ready inbox =
 See [Background messages](design.md#background-messages) for the delivery order and how to test
 posted results without a display.
 
+## Select several files
+
+Run [`examples/select_files.ml`](../examples/select_files.ml) to choose several files. Hold Ctrl
+while clicking to add or remove a file. With the pointer over the list, press A to select all shown
+files. Choose Open to print the selected paths, one quoted path per line. Cancel prints nothing.
+
+```sh
+opam exec -- dune exec ./examples/select_files.exe -- /path/to/directory
+```
+
+Omit the directory to start in the working directory. `Widget.file_browser_multiple` sends `Some
+paths` for a choice or `None` for Cancel. The paths follow the order shown in the browser.  The
+example does not read the chosen files.
+
 ## Draw without a display
 
 The dashboard also writes a PPM image, a file that holds raw color pixels. This mode uses

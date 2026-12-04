@@ -33,6 +33,7 @@ enum subscription {
   ON_GRID_ACTIVATE,
   ON_TREE_EXPANSION,
   ON_FILE_RESULT,
+  ON_FILE_RESULTS,
   SUBSCRIPTION_COUNT
 };
 enum event_tag {
@@ -847,9 +848,8 @@ static bool reserve_event(struct session *s)
   return true;
 }
 
-static bool snapshot_text(struct session *s, struct event *event, const char *text)
+static bool reserve_event_text(struct session *s, size_t length)
 {
-  const size_t length = strlen(text);
   if (length > SIZE_MAX - s->text_used) {
     return false;
   }
@@ -869,12 +869,21 @@ static bool snapshot_text(struct session *s, struct event *event, const char *te
     s->event_text = bytes;
     s->text_capacity = capacity;
   }
+  return true;
+}
+
+static bool snapshot_text(struct session *s, struct event *event, const char *text)
+{
+  const size_t length = strlen(text);
+  if (!reserve_event_text(s, length)) {
+    return false;
+  }
   event->payload.text.offset = s->text_used;
   event->payload.text.length = length;
   if (length != 0) {
     memcpy(s->event_text + s->text_used, text, length);
   }
-  s->text_used = end;
+  s->text_used += length;
   return true;
 }
 
@@ -887,6 +896,40 @@ static void push_event(struct session *s, struct event event, const char *text)
     s->event_oom = true;
     return;
   }
+  s->events[s->count++] = event;
+}
+
+static void push_file_results(struct session *s, BKNode *node, intnat id)
+{
+  const int count = BK_strs_count(node, "result");
+  if (count <= 0) {
+    return;
+  }
+  if (!reserve_event(s)) {
+    s->event_oom = true;
+    return;
+  }
+  /* A path cannot contain NUL. Join the paths in the event text buffer so
+     the next native choice cannot replace any part of this result. */
+  const size_t start = s->text_used;
+  for (int i = 0; i < count; ++i) {
+    const char *path = BK_strs_get(node, "result", i);
+    if (!path || !path[0]) {
+      s->text_used = start;
+      return;
+    }
+    const size_t bytes = strlen(path) + 1;
+    if (!reserve_event_text(s, bytes)) {
+      s->text_used = start;
+      s->event_oom = true;
+      return;
+    }
+    memcpy(s->event_text + s->text_used, path, bytes);
+    s->text_used += bytes;
+  }
+  struct event event = {.id = id, .tag = EVENT_TEXT};
+  event.payload.text.offset = start;
+  event.payload.text.length = s->text_used - start - 1; /* omit the last NUL */
   s->events[s->count++] = event;
 }
 
@@ -949,13 +992,19 @@ static void emit(void *data, BKNode *node, int kind, void *ref, double a, double
     event.payload.number = a;
   }
   else if (kind == BK_EV_SUBMIT) {
-    if (l->ids[ON_FILE_RESULT] >= 0) {
-      event.id = l->ids[ON_FILE_RESULT];
-      /* The browser reports -1 for cancellation and 1 for a chosen path. */
+    const bool multiple = l->ids[ON_FILE_RESULTS] >= 0;
+    const intnat file_id = l->ids[multiple ? ON_FILE_RESULTS : ON_FILE_RESULT];
+    if (file_id >= 0) {
+      event.id = file_id;
+      /* The browser reports -1 for cancellation and 1 for a choice. */
       if (a == -1) {
         event.tag = EVENT_CLICKED; /* no path payload */
       }
       else if (a == 1) {
+        if (multiple) {
+          push_file_results(s, node, file_id);
+          return;
+        }
         event.tag = EVENT_TEXT;
         text = BK_get_str(node, "path");
         if (!text || !text[0]) {

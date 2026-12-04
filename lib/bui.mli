@@ -360,6 +360,13 @@ module Widget : sig
       It does not save recent directories or bookmarks. Mounting requires
       a C kit with [BUI_FILEBROWSER] enabled. *)
 
+  val file_browser_multiple :
+    ?directory:string -> ?filters:File_filter.t list ->
+    on_result:(string list option -> 'msg) -> unit -> ('model, 'msg) element
+  (** Like [file_browser], but the user can select several files. Confirming
+      sends [Some paths] with a nonempty list in the browser's listing order.
+      One selected file gives a one-element list. Canceling sends [None]. *)
+
   val panel :
     title:string -> expanded:('model -> bool) -> on_toggle:'msg ->
     ('model, 'msg) element -> ('model, 'msg) element

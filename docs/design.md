@@ -108,10 +108,11 @@ window loop at the next boundary BUI provides and return to OCaml to deliver mes
 
 For text edits and submits, the stubs copy the text into a reusable buffer at the time of the native
 event. A later edit cannot change a message that is already queued. Dispatch copies the text into an
-OCaml string. A file browser result also copies the chosen path before native input can replace
-it. Cancellation has no path. Buttons and numeric events do not use the text buffer. For a swatch
-edit, the stubs store the four color channels in the event itself. Each drag event keeps its own
-color. A list rename records the row index and copies the new label before BUI can change it again.
+OCaml string. The stubs also copy every chosen file path before native input can replace the
+selection. The binding builds the path list after BUI returns. Cancellation has no path.  Buttons
+and numeric events do not use the text buffer. For a swatch edit, the stubs store the four color
+channels in the event itself. Each drag event keeps its own color. A list rename records the row
+index and copies the new label before BUI can change it again.
 
 A grid selection or activation records the tile index at the time of input. If several keys change
 or activate the selection in one native batch, each message keeps its own tile value.
