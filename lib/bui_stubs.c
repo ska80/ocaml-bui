@@ -67,6 +67,8 @@ struct session {
   BuiRaster *raster;
   float previous_scale;
   char *previous_theme;
+  intnat *shortcut_ids;
+  size_t shortcut_count;
   struct event *events;
   size_t capacity, count, read;
   char *event_text;
@@ -212,6 +214,7 @@ CAMLprim value ocaml_bui_destroy(value handle)
     BK_set_theme(s->previous_theme);
     free(s->previous_theme);
   }
+  free(s->shortcut_ids);
   free(s->events);
   free(s->event_text);
   free(s);
@@ -721,13 +724,38 @@ static bool snapshot_text(struct session *s, struct event *event, const char *te
   return true;
 }
 
+static void push_event(struct session *s, struct event event, const char *text)
+{
+  if (event.id < 0) {
+    return;
+  }
+  if (!reserve_event(s) || (text && !snapshot_text(s, &event, text))) {
+    s->event_oom = true;
+    return;
+  }
+  s->events[s->count++] = event;
+}
+
 /* Runs inside the C kit. It must not touch the OCaml runtime. */
 static void emit(void *data, BKNode *node, int kind, void *ref, double a, double b)
 {
-  (void)ref;
   (void)b;
   struct session *s = data;
-  if (!node || s->event_oom ||
+  if (s->event_oom) {
+    return;
+  }
+  if (kind == BK_EV_CALL && !node && ref) {
+    /* Other kit APIs can emit CALL too. Only accept a registered shortcut
+       reference, never dereference an unrelated pointer. */
+    for (size_t i = 0; i < s->shortcut_count; ++i) {
+      if (ref == &s->shortcut_ids[i]) {
+        push_event(s, (struct event){.tag = EVENT_CLICKED, .id = s->shortcut_ids[i]}, NULL);
+        break;
+      }
+    }
+    return;
+  }
+  if (!node ||
       (kind != BK_EV_CLICK && kind != BK_EV_CHANGE && kind != BK_EV_SUBMIT && kind != BK_EV_RENAME)) {
     return;
   }
@@ -810,14 +838,7 @@ static void emit(void *data, BKNode *node, int kind, void *ref, double a, double
     event.id = l->ids[ON_NUMBER];
     event.payload.number = a;
   }
-  if (event.id < 0) {
-    return;
-  }
-  if (!reserve_event(s) || (text && !snapshot_text(s, &event, text))) {
-    s->event_oom = true;
-    return;
-  }
-  s->events[s->count++] = event;
+  push_event(s, event, text);
 }
 
 CAMLprim value ocaml_bui_next_event(value handle)
@@ -882,6 +903,33 @@ CAMLprim value ocaml_bui_context(value handle)
   }
   const BKHost host = {.data = s, .emit = emit};
   BK_context_set_host(s->context, &host);
+  return Val_unit;
+}
+
+CAMLprim value ocaml_bui_bind_shortcuts(value handle, value bindings)
+{
+  struct session *s = Session_val(handle);
+  const mlsize_t count = Wosize_val(bindings);
+  /* The pinned kit silently ignores BK_bind calls beyond BK_MAX_KEYS. */
+  if (count > 64) {
+    caml_invalid_argument("Bui: A session supports at most 64 shortcuts.");
+  }
+  if (!s->context || s->shortcut_ids) {
+    caml_failwith("Bui: Shortcuts need a new context.");
+  }
+  if (count == 0) {
+    return Val_unit;
+  }
+  s->shortcut_ids = malloc(count * sizeof(*s->shortcut_ids));
+  if (!s->shortcut_ids) {
+    caml_raise_out_of_memory();
+  }
+  for (mlsize_t i = 0; i < count; ++i) {
+    const value binding = Field(bindings, i);
+    s->shortcut_ids[i] = Long_val(Field(binding, 1));
+    BK_bind(s->context, String_val(Field(binding, 0)), &s->shortcut_ids[i]);
+  }
+  s->shortcut_count = count;
   return Val_unit;
 }
 
@@ -1003,13 +1051,15 @@ CAMLprim value ocaml_bui_scroll_px(value handle, value x, value y, value dy, val
   return Val_unit;
 }
 
-CAMLprim value ocaml_bui_key(value handle, value text, value keysym)
+CAMLprim value ocaml_bui_key(value handle, value text, value keysym, value modifiers)
 {
   BKContext *ctx = Session_val(handle)->context;
   const char *key = String_val(keysym);
-  BK_key(ctx, String_val(text), key, 0);
+  const int mask = Int_val(modifiers); /* Shortcut.make: Ctrl, Shift, Alt */
+  const int mods = ((mask & 1) ? BK_CTRL : 0) | ((mask & 2) ? BK_SHIFT : 0) | ((mask & 4) ? BK_ALT : 0);
+  BK_key(ctx, String_val(text), key, mods);
   if (key[0]) {
-    BK_key_release(ctx, key, 0);
+    BK_key_release(ctx, key, mods);
   }
   return Val_unit;
 }

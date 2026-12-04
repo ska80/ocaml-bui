@@ -48,6 +48,7 @@ module Native = struct
   external listen : node -> 'a event_kind -> int -> unit = "ocaml_bui_listen"
   external next_event : session -> event = "ocaml_bui_next_event"
   external context : session -> unit = "ocaml_bui_context"
+  external bind_shortcuts : session -> (string * int) array -> unit = "ocaml_bui_bind_shortcuts"
 
   external open_window : session -> string -> int -> int -> bool option -> unit
     = "ocaml_bui_open_window"
@@ -60,7 +61,7 @@ module Native = struct
   external gesture : session -> int -> int -> int -> int -> unit = "ocaml_bui_gesture"
   external wheel : session -> int -> int -> int -> bool -> unit = "ocaml_bui_wheel"
   external scroll_px : session -> int -> int -> float -> bool -> unit = "ocaml_bui_scroll_px"
-  external key : session -> string -> string -> unit = "ocaml_bui_key"
+  external key : session -> string -> string -> int -> unit = "ocaml_bui_key"
 end
 
 let version = Native.version
@@ -77,6 +78,31 @@ module Theme = struct
 end
 
 let invalid what = invalid_arg ("Bui: " ^ what)
+
+module Shortcut = struct
+  type key = Letter of char | Digit of int | Function of int | Escape
+  type t = { keysym : string; modifiers : int; combo : string }
+
+  let make ?(ctrl = false) ?(shift = false) ?(alt = false) key =
+    let keysym = match key with
+      | Letter c ->
+          let c = Char.lowercase_ascii c in
+          if c < 'a' || c > 'z' then invalid "Shortcut letters must be ASCII A to Z.";
+          String.make 1 c
+      | Digit n ->
+          if n < 0 || n > 9 then invalid "Shortcut digits must be in 0 to 9.";
+          if shift then invalid "Shortcut digits do not support Shift.";
+          string_of_int n
+      | Function n ->
+          if n < 1 || n > 12 then invalid "Shortcut function keys must be in F1 to F12.";
+          "F" ^ string_of_int n
+      | Escape -> "Escape"
+    in
+    let modifiers = (if ctrl then 1 else 0) lor (if shift then 2 else 0) lor (if alt then 4 else 0) in
+    let combo = (if ctrl then "ctrl+" else "") ^ (if shift then "shift+" else "")
+      ^ (if alt then "alt+" else "") ^ keysym in
+    { keysym; modifiers; combo }
+end
 
 module Color = struct
   (* The native picker uses single-precision channels. Keep that precision
@@ -266,13 +292,16 @@ let property ?equal mounting expr write =
   let _record_edit = bind ?equal mounting expr write in
   ()
 
-let listen mounting node kind to_message =
-  let runtime = mounting.runtime in
+let register runtime listener =
   let id = runtime.next_id in
   if id = max_int then failwith "Bui: Too many event subscriptions in this session.";
-  Native.listen node kind id;
   runtime.next_id <- id + 1;
-  Hashtbl.add runtime.listeners id (Listen (kind, to_message));
+  Hashtbl.add runtime.listeners id listener;
+  id
+
+let listen mounting node kind to_message =
+  let id = register mounting.runtime (Listen (kind, to_message)) in
+  Native.listen node kind id;
   mounting.listener_ids <- id :: mounting.listener_ids
 
 module Widget = struct
@@ -646,10 +675,26 @@ type ('model, 'msg) state = {
   mutable stopped : bool;
 }
 
-let mount session ?theme initial update view =
+let check_shortcuts shortcuts =
+  let count = List.length shortcuts in
+  if count > 64 then invalid "A session supports at most 64 shortcuts.";
+  let seen = Hashtbl.create count in
+  List.iter (fun (key, _) ->
+    let combo = key.Shortcut.combo in
+    if Hashtbl.mem seen combo then
+      invalid (Printf.sprintf "Duplicate shortcut %S." combo);
+    Hashtbl.add seen combo ()) shortcuts
+
+let mount session ?theme ~shortcuts initial update view =
+  check_shortcuts shortcuts;
   let runtime = { native = session; listeners = Hashtbl.create 16; next_id = 0 } in
   let root = mount_scope ?theme runtime initial None (spec view) in
   Native.context session;
+  if shortcuts <> [] then (
+    let bindings = List.map (fun (key, msg) ->
+      let id = register runtime (Listen (Native.Click, fun () -> msg)) in
+      (key.Shortcut.combo, id)) shortcuts in
+    Native.bind_shortcuts session (Array.of_list bindings));
   { session; update; refresh = root.refreshes;
     listeners = runtime.listeners; model = initial; stopped = false }
 
@@ -703,11 +748,11 @@ let with_session f =
 module App = struct
   type nonrec 'model action = 'model action = Continue of 'model | Quit
 
-  let run ?gpu ?theme ~title ~width ~height ~init ~update view =
+  let run ?gpu ?theme ?(shortcuts = []) ~title ~width ~height ~init ~update view =
     dimensions width height;
     no_nul title;
     with_session (fun session ->
-      let state = mount session ?theme init update view in
+      let state = mount session ?theme ~shortcuts init update view in
       Native.open_window session title width height gpu;
       while not state.stopped && Native.window_open session do
         Native.wait session;
@@ -718,6 +763,7 @@ end
 module Offscreen = struct
   type key =
     | Text of string
+    | Chord of Shortcut.t
     | Enter | Escape | Tab | Backspace | Delete | F2
     | Left | Right | Up | Down | Home | End
 
@@ -731,10 +777,10 @@ module Offscreen = struct
     mutable busy : bool;
   }
 
-  let with_view ?theme ~width ~height ~init ~update view f =
+  let with_view ?theme ?(shortcuts = []) ~width ~height ~init ~update view f =
     dimensions width height;
     with_session (fun session ->
-      let state = mount session ?theme init update view in
+      let state = mount session ?theme ~shortcuts init update view in
       Native.open_raster session width height;
       let t = { state; width; height; live = true; busy = false } in
       Fun.protect ~finally:(fun () -> t.live <- false) (fun () -> f t))
@@ -795,19 +841,20 @@ module Offscreen = struct
   let keys t keys =
     let prepare () = List.iter (function Text text -> text_line text | _ -> ()) keys in
     let send session = function
-      | Text text -> Native.key session text ""
-      | Enter -> Native.key session "" "Return"
-      | Escape -> Native.key session "" "Escape"
-      | Tab -> Native.key session "" "Tab"
-      | Backspace -> Native.key session "" "BackSpace"
-      | Delete -> Native.key session "" "Delete"
-      | F2 -> Native.key session "" "F2"
-      | Left -> Native.key session "" "Left"
-      | Right -> Native.key session "" "Right"
-      | Up -> Native.key session "" "Up"
-      | Down -> Native.key session "" "Down"
-      | Home -> Native.key session "" "Home"
-      | End -> Native.key session "" "End"
+      | Text text -> Native.key session text "" 0
+      | Chord chord -> Native.key session "" chord.Shortcut.keysym chord.Shortcut.modifiers
+      | Enter -> Native.key session "" "Return" 0
+      | Escape -> Native.key session "" "Escape" 0
+      | Tab -> Native.key session "" "Tab" 0
+      | Backspace -> Native.key session "" "BackSpace" 0
+      | Delete -> Native.key session "" "Delete" 0
+      | F2 -> Native.key session "" "F2" 0
+      | Left -> Native.key session "" "Left" 0
+      | Right -> Native.key session "" "Right" 0
+      | Up -> Native.key session "" "Up" 0
+      | Down -> Native.key session "" "Down" 0
+      | Home -> Native.key session "" "Home" 0
+      | End -> Native.key session "" "End" 0
     in
     input t prepare (fun session ->
       if keys <> [] then ignore (Native.render session);

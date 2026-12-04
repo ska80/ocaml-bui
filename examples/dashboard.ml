@@ -35,16 +35,21 @@ let view : (state, message) element =
   W.column ~padding:12 ~spacing:8
     [ W.label (V.from_model (fun m -> Printf.sprintf "Clicks: %d" m.clicks));
       W.row ~spacing:8
-        [ W.button ~text:"Add one" ~on_click:Increment ();
-          W.button ~text:"Reset" ~on_click:Reset () ];
+        [ W.button ~text:"Add one (Ctrl+I)" ~on_click:Increment ();
+          W.button ~text:"Reset (Ctrl+R)" ~on_click:Reset () ];
       W.separator ();
       (module Controls);
-      W.button ~text:"Close" ~on_click:Close () ]
+      W.button ~text:"Close (Esc)" ~on_click:Close () ]
+
+let shortcuts =
+  [ Shortcut.make ~ctrl:true (Shortcut.Letter 'i'), Increment;
+    Shortcut.make ~ctrl:true (Shortcut.Letter 'r'), Reset;
+    Shortcut.make Shortcut.Escape, Close ]
 
 let width, height = (360, 240)
 
 let snapshot path =
-  Offscreen.with_view ~width ~height ~init ~update view (fun t ->
+  Offscreen.with_view ~shortcuts ~width ~height ~init ~update view (fun t ->
     let pixels = Offscreen.rgb t in
     Out_channel.with_open_bin path (fun out ->
       Printf.fprintf out "P6\n%d %d\n255\n" width height;
@@ -52,7 +57,7 @@ let snapshot path =
 
 let () =
   match Array.to_list Sys.argv with
-  | [_] -> App.run ~gpu:true ~title:"BUI dashboard" ~width ~height ~init ~update view
+  | [_] -> App.run ~gpu:true ~shortcuts ~title:"BUI dashboard" ~width ~height ~init ~update view
   | [_; "--ppm"; path] -> snapshot path
   | _ ->
       prerr_endline "Usage: dashboard [--ppm FILE]";

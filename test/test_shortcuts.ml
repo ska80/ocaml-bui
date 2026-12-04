@@ -1,0 +1,130 @@
+open Bui
+module S = Shortcut
+module W = Widget
+module V = Value
+
+let with_view ?shortcuts init update view use =
+  Offscreen.with_view ?shortcuts ~width:180 ~height:130 ~init ~update view use
+
+let expect_invalid f =
+  match f () with
+  | exception Invalid_argument _ -> ()
+  | _ -> failwith "Expected Invalid_argument"
+
+let test_dispatch () =
+  let reset = S.make ~ctrl:true (S.Letter 'R') in
+  let shifted = S.make ~ctrl:true ~shift:true (S.Letter 'r') in
+  let help = S.make (S.Function 1) in
+  let slot = S.make ~alt:true (S.Digit 2) in
+  let bindings =
+    [ (reset, `Reset); (shifted, `Alternate); (help, `Help); (slot, `Slot) ]
+  in
+  with_view ~shortcuts:bindings []
+    (fun events msg -> App.Continue (msg :: events))
+    (W.column [])
+    (fun t ->
+      Offscreen.keys t
+        [
+          Text "r";
+          Chord reset;
+          Chord (S.make (S.Letter 'r'));
+          Chord shifted;
+          Chord slot;
+          Chord help;
+          Chord reset;
+        ];
+      assert (
+        List.rev (Offscreen.model t)
+        = [ `Reset; `Alternate; `Slot; `Help; `Reset ]))
+
+let test_priority () =
+  let reset = S.make ~ctrl:true (S.Letter 'r') in
+  let copy = S.make ~ctrl:true (S.Letter 'c') in
+  let escape = S.make S.Escape in
+  let shortcuts = [ (reset, `Reset); (copy, `Copy); (escape, `Escape) ] in
+  let view =
+    W.column ~spacing:0
+      [
+        W.text_input ~value:(V.const "") ~on_change:(fun text -> `Edit text) ();
+        W.dropdown ~label:"Format" ~equal:Int.equal
+          ~choices:[ (1, "PNG"); (2, "WebP") ]
+          ~value:(V.const 1)
+          ~on_change:(fun i -> `Choose i)
+          ();
+      ]
+  in
+  with_view ~shortcuts []
+    (fun events msg -> App.Continue (msg :: events))
+    view
+    (fun t ->
+      Offscreen.click t ~x:12 ~y:10;
+      Offscreen.keys t [ Chord reset; Text "x"; Chord escape ];
+      assert (Offscreen.model t = [ `Edit "x" ]);
+      Offscreen.keys t [ Chord reset ];
+      assert (Offscreen.model t = [ `Reset; `Edit "x" ]);
+      Offscreen.click t ~x:12 ~y:30;
+      Offscreen.keys t [ Chord reset; Chord escape ];
+      assert (Offscreen.model t = [ `Reset; `Edit "x" ]);
+      Offscreen.keys t [ Chord escape; Chord copy ];
+      (* Escape is now available. The hovered dropdown itself handles Ctrl+C. *)
+      assert (Offscreen.model t = [ `Escape; `Reset; `Edit "x" ]);
+      Offscreen.click t ~x:12 ~y:100;
+      Offscreen.keys t [ Chord copy ];
+      assert (Offscreen.model t = [ `Copy; `Escape; `Reset; `Edit "x" ]))
+
+let test_validation_and_capacity () =
+  expect_invalid (fun () -> S.make (S.Letter '7'));
+  expect_invalid (fun () -> S.make (S.Digit 10));
+  expect_invalid (fun () -> S.make ~shift:true (S.Digit 1));
+  expect_invalid (fun () -> S.make (S.Function 13));
+  let reset = S.make ~ctrl:true (S.Letter 'r') in
+  let keep model _ = App.Continue model in
+  let blank () = W.column [] in
+  expect_invalid (fun () ->
+      with_view
+        ~shortcuts:[ (reset, ()); (S.make ~ctrl:true (S.Letter 'R'), ()) ]
+        () keep (blank ()) ignore);
+  let letters ctrl =
+    List.init 26 (fun i ->
+        S.make ~ctrl (S.Letter (Char.chr (Char.code 'a' + i))))
+  in
+  let functions = List.init 12 (fun i -> S.make (S.Function (i + 1))) in
+  let bindings =
+    List.mapi
+      (fun index key -> (key, index))
+      (letters false @ letters true @ functions)
+  in
+  expect_invalid (fun () ->
+      with_view
+        ~shortcuts:((S.make S.Escape, -1) :: bindings)
+        0 keep (blank ()) ignore);
+  with_view ~shortcuts:bindings 0
+    (fun _ msg -> App.Continue msg)
+    (blank ())
+    (fun t ->
+      Offscreen.keys t [ Chord (S.make (S.Function 12)) ];
+      assert (Offscreen.model t = 63))
+
+let test_session_scope () =
+  let escape = S.make S.Escape in
+  with_view
+    ~shortcuts:[ (escape, ()) ]
+    ()
+    (fun () () -> App.Quit)
+    (W.column [])
+    (fun t ->
+      Offscreen.keys t [ Chord escape ];
+      expect_invalid (fun () -> Offscreen.keys t [ Chord escape ]));
+  with_view 0
+    (fun model () -> App.Continue (model + 1))
+    (W.column [])
+    (fun t ->
+      Offscreen.keys t [ Chord escape ];
+      assert (Offscreen.model t = 0))
+
+let () =
+  test_dispatch ();
+  test_priority ();
+  test_validation_and_capacity ();
+  test_session_scope ();
+  print_endline "BUI shortcut tests passed"

@@ -50,6 +50,19 @@ treats a non-null node reference as a mark of host ownership.
 function returns. Calls also fail during input dispatch, or after an input handler raises an
 exception. An exception exits `App.run` after it frees the window and tree.
 
+## Keyboard shortcuts
+
+A shortcut pairs a key combination with a message. `Shortcut.make` takes a key and optional Ctrl,
+Shift, or Alt modifiers. A modifier is a key held with another key. Pass the pairs as `~shortcuts`
+to `App.run` or `Offscreen.with_view`. A session accepts up to 64 different combinations.
+
+BUI gives focused editors and open popups priority. A widget under the pointer can also handle a key
+first. For example, Ctrl+C over a value widget copies its value. Escape closes an open popup before
+it can send an application message. These shortcuts do not register keys outside the app.
+
+The C kit matches the key and queues a message index. OCaml runs `update` after the native input
+batch returns. No shortcut calls application code from inside BUI.
+
 ## Themes
 
 A theme is a preset that controls how widgets look. `Theme.Dark` and `Theme.Light` select the

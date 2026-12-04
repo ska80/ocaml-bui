@@ -245,18 +245,31 @@ module Widget : sig
   (** The fraction must be finite and between 0 and 1, inclusive. *)
 end
 
+module Shortcut : sig
+  type key = Letter of char | Digit of int | Function of int | Escape
+  type t
+
+  val make : ?ctrl:bool -> ?shift:bool -> ?alt:bool -> key -> t
+  (** Combine a key with modifiers. Letters are ASCII and ignore case.
+      Digits are in 0 to 9 and cannot use Shift. Function keys are in
+      1 to 12. Invalid keys raise [Invalid_argument]. *)
+end
+
 module App : sig
   type 'model action = Continue of 'model | Quit
 
   val run :
-    ?gpu:bool -> ?theme:('model, Theme.t) Value.t -> title:string -> width:int ->
-    height:int -> init:'model -> update:('model -> 'msg -> 'model action) ->
-    ('model, 'msg) element -> unit
+    ?gpu:bool -> ?theme:('model, Theme.t) Value.t -> ?shortcuts:(Shortcut.t * 'msg) list ->
+    title:string -> width:int -> height:int -> init:'model ->
+    update:('model -> 'msg -> 'model action) -> ('model, 'msg) element -> unit
   (** Run one native window on the main thread, until it closes or [update]
       returns [Quit]. Width and height are in logical pixels (1 to 4096).
       Omit [gpu] and [theme] for the BUI defaults. An explicit theme applies
-      only to this session. A missing window host raises [Failure]. An
-      exception from user code leaves the loop and frees the window. *)
+      only to this session. At most 64 distinct [shortcuts] send typed
+      messages after BUI gives editors, popups, and widgets priority.
+      Duplicate or excess shortcuts raise [Invalid_argument]. A missing
+      window host raises [Failure]. An exception from user code
+      leaves the loop and frees the window. *)
 end
 
 module Offscreen : sig
@@ -264,19 +277,21 @@ module Offscreen : sig
 
   type key =
     | Text of string
+    | Chord of Shortcut.t
     | Enter | Escape | Tab | Backspace | Delete | F2
     | Left | Right | Up | Down | Home | End
 
   type scroll_delta = Notches of int | Pixels of float
 
   val with_view :
-    ?theme:('model, Theme.t) Value.t -> width:int -> height:int -> init:'model ->
-    update:('model -> 'msg -> 'model App.action) -> ('model, 'msg) element ->
+    ?theme:('model, Theme.t) Value.t -> ?shortcuts:(Shortcut.t * 'msg) list ->
+    width:int -> height:int -> init:'model -> update:('model -> 'msg -> 'model App.action) ->
+    ('model, 'msg) element ->
     (('model, 'msg) t -> 'a) -> 'a
   (** Mount a view without a display, at scale 1. Each dimension must be in
       1 to 4096 pixels. The view is valid only during the given function.
-      The optional [theme] works as in {!App.run}. Do not nest sessions or
-      call back into the view from [update]. *)
+      The optional [theme] and [shortcuts] work as in {!App.run}. Do not nest
+      sessions or call back into the view from [update]. *)
 
   val model : ('model, 'msg) t -> 'model
   val render : ('model, 'msg) t -> int
@@ -301,8 +316,9 @@ module Offscreen : sig
       same rules for [Quit] and exceptions apply. *)
 
   val keys : ('model, 'msg) t -> key list -> unit
-  (** Send keyboard input without modifiers. Use [click] to focus a text
-      field or open a dropdown first. [Text] takes UTF-8 with no NUL or line
-      breaks. The view processes the keys in order, then delivers the
-      messages as one batch. The same rules for [Quit] and exceptions apply. *)
+  (** Send keyboard input in order. [Chord] sends a key with its modifiers
+      but no typed text. [Text] takes UTF-8 with no NUL or line breaks.
+      Use [click] to focus a text field or open a dropdown first. The view
+      delivers the resulting messages as one batch. The same rules for
+      [Quit] and exceptions apply. *)
 end

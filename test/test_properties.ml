@@ -720,6 +720,49 @@ let decoded_pixels =
       check_equal "Decoded pixels" Print.string rgb (Bytes.to_string actual);
       true)
 
+let shortcut_dispatch =
+  let mods = Gen.pair Gen.bool (Gen.pair Gen.bool Gen.bool) in
+  let stroke = Gen.pair (choose [ 'r'; 'R'; 's'; 'S' ]) mods in
+  let input = Gen.list_size (Gen.int_range 0 32) stroke in
+  let show (letter, (ctrl, (shift, alt))) =
+    Printf.sprintf "%c (ctrl=%b, shift=%b, alt=%b)" letter ctrl shift alt
+  in
+  let key (letter, (ctrl, (shift, alt))) =
+    Shortcut.make ~ctrl ~shift ~alt (Shortcut.Letter letter)
+  in
+  let shortcuts =
+    [
+      (key ('r', (true, (false, false))), 1);
+      (key ('r', (true, (true, false))), 2);
+      (key ('s', (false, (false, true))), 3);
+      (key ('s', (true, (true, true))), 4);
+    ]
+  in
+  Test.make ~name:"Shortcuts match exact modifiers and queue messages in order"
+    ~count:100 ~print:(Print.list show) input (fun strokes ->
+      let expected =
+        List.filter_map
+          (fun (letter, mods) ->
+            match (Char.lowercase_ascii letter, mods) with
+            | 'r', (true, (false, false)) -> Some 1
+            | 'r', (true, (true, false)) -> Some 2
+            | 's', (false, (false, true)) -> Some 3
+            | 's', (true, (true, true)) -> Some 4
+            | _ -> None)
+          strokes
+      in
+      let actual =
+        Offscreen.with_view ~shortcuts ~width:80 ~height:60 ~init:[]
+          ~update:(fun events msg -> App.Continue (msg :: events))
+          (Widget.column [])
+          (fun t ->
+            Offscreen.keys t
+              (List.map (fun stroke -> Offscreen.Chord (key stroke)) strokes);
+            List.rev (Offscreen.model t))
+      in
+      check_equal "Shortcut messages" (Print.list Print.int) expected actual;
+      true)
+
 let () =
   QCheck_base_runner.run_tests_main
     [
@@ -736,4 +779,5 @@ let () =
       tree_navigation;
       image_pixels;
       decoded_pixels;
+      shortcut_dispatch;
     ]

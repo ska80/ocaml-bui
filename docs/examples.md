@@ -65,6 +65,26 @@ The update branch for `Set_amount` returns `App.Continue { model with amount }`.
 the slider value and the progress fraction. `~gpu:true` requests a GPU for the window. If BUI cannot
 use one, it still draws on the CPU.
 
+## Bind keyboard shortcuts
+
+The dashboard accepts Ctrl+I to add one, Ctrl+R to reset, and Escape to close the window. The
+shortcuts send the same messages as the buttons.
+
+```ocaml
+let shortcuts =
+  [ (Shortcut.make ~ctrl:true (Shortcut.Letter 'i'), Increment);
+    (Shortcut.make ~ctrl:true (Shortcut.Letter 'r'), Reset);
+    (Shortcut.make Shortcut.Escape, Close) ]
+
+let () =
+  App.run ~shortcuts ~title:"BUI dashboard" ~width:360 ~height:240
+    ~init ~update view
+```
+
+Pass the same pairs to `Offscreen.with_view` for a test. Use `Offscreen.keys` with a `Chord` to send
+a key with modifiers. Native editors and popups still get priority. See [Keyboard
+shortcuts](design.md#keyboard-shortcuts) for the rules.
+
 ## Add a text field and a dropdown
 
 Run [`examples/form.ml`](../examples/form.ml) to preview an image file name. Type a name and pick
