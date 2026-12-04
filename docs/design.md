@@ -77,6 +77,10 @@ OCaml string. Buttons and numeric events do not use the text buffer. For a swatc
 store the four color channels in the event itself. Each drag event keeps its own color.  A list
 rename records the row index and copies the new label before BUI can change it again.
 
+A tree selection or rename records the fixed item index, not its visible row. A branch can open or
+close before OCaml reads the event without changing the item it refers to. The binding clears its
+references from the items first, then the native tree frees them.
+
 If native input changes tabs, the C stubs clear focus in the old page before they queue the
 selection. A key that arrives in the same native batch cannot edit the hidden page.
 

@@ -8,13 +8,15 @@ module Native = struct
     | Submit : string event_kind
     | Tab_change : float event_kind
     | Color_change : Float.Array.t event_kind
-    | List_rename : (int * string) event_kind
+    | Row_rename : (int * string) event_kind
+    | Tree_select : int event_kind
 
   (* Only the C stubs construct these events. *)
   type event =
     | Empty | Clicked of int | Number of int * float | Text of int * string
     | Color of int * Float.Array.t
     | Rename of int * int * string
+    | Index of int * int
   [@@warning "-37"]
 
   external version : unit -> string = "ocaml_bui_version"
@@ -34,6 +36,8 @@ module Native = struct
   external set_swatch : node -> Float.Array.t -> unit = "ocaml_bui_set_swatch"
   external select_tab : node -> int -> unit = "ocaml_bui_select_tab"
   external select_list_row : node -> int -> unit = "ocaml_bui_select_list_row"
+  external tree_items : node -> (string * bool * int) array -> unit = "ocaml_bui_tree_items"
+  external select_tree_item : node -> int -> unit = "ocaml_bui_select_tree_item"
   external listen : node -> 'a event_kind -> int -> unit = "ocaml_bui_listen"
   external next_event : session -> event = "ocaml_bui_next_event"
   external context : session -> unit = "ocaml_bui_context"
@@ -104,6 +108,15 @@ let text_line text =
   utf8_text text;
   if String.contains text '\n' || String.contains text '\r' then
     invalid "Text must not contain line breaks."
+
+module Tree = struct
+  type 'item t = { value : 'item; label : string; expanded : bool; children : 'item t list }
+
+  let item ?(expanded = true) ~label value children =
+    text_line label;
+    if label = "" then invalid "Tree item labels must not be empty.";
+    { value; label; expanded; children }
+end
 
 let max_dimension = 4096
 
@@ -364,8 +377,45 @@ module Widget = struct
       bind_choice m n ~name ~equal ~kind:Native.Number_change choices
         (Native.select_list_row n) value on_change;
       Option.iter (fun rename ->
-        listen m n Native.List_rename (fun (row, title) -> rename (fst choices.(row)) title))
+        listen m n Native.Row_rename (fun (row, title) -> rename (fst choices.(row)) title))
         on_rename)
+
+  let tree_view ?(enabled = Value.const true) ?(rows = 8) ?on_rename
+      ~key ~roots ~selected ~on_change () =
+    if rows < 1 || rows > max_dimension then invalid "Tree rows must be in 1 to 4096.";
+    let indexes = Hashtbl.create 16 in
+    let entries = ref [] in
+    let rec visit parent Tree.{ value; label; expanded; children } =
+      let item_key = key value in
+      if Hashtbl.mem indexes item_key then
+        invalid (Printf.sprintf "Duplicate tree item key %S." item_key);
+      let index = Hashtbl.length indexes in
+      Hashtbl.add indexes item_key index;
+      entries := (value, (label, expanded, parent)) :: !entries;
+      List.iter (visit index) children
+    in
+    List.iter (visit (-1)) roots;
+    let entries = Array.of_list (List.rev !entries) in
+    let items = Array.map fst entries and descriptors = Array.map snd entries in
+    let index = function
+      | None -> -1
+      | Some item ->
+          match Hashtbl.find_opt indexes (key item) with
+          | Some i -> i
+          | None -> invalid "Tree selection must match an item key."
+    in
+    let equal left right = index left = index right in
+    leaf "tree" (fun m n ->
+      Native.tree_items n descriptors;
+      Native.set_number n "rows" (float_of_int rows);
+      property m enabled (set_bool n "enabled");
+      let edited = bind ~equal m selected (fun item -> Native.select_tree_item n (index item)) in
+      listen m n Native.Tree_select (fun i ->
+        let item = items.(i) in
+        edited (Some item);
+        on_change item);
+      Option.iter (fun rename ->
+        listen m n Native.Row_rename (fun (i, label) -> rename items.(i) label)) on_rename)
 
   let tabs ~equal ~pages ~selected ~on_change () =
     let name = "Tab set" in
@@ -533,7 +583,8 @@ let to_message : type msg. msg listener -> Native.event -> msg =
     | Native.Text_change, Native.Text (_, text) -> f text
     | Native.Submit, Native.Text (_, text) -> f text
     | Native.Color_change, Native.Color (_, channels) -> f channels
-    | Native.List_rename, Native.Rename (_, row, title) -> f (row, title)
+    | Native.Row_rename, Native.Rename (_, row, title) -> f (row, title)
+    | Native.Tree_select, Native.Index (_, index) -> f index
     | _ -> failwith "Bui: The C kit returned an unexpected event payload."
 
 let dispatch state =
@@ -541,7 +592,7 @@ let dispatch state =
     match Native.next_event state.session with
     | Native.Empty -> if changed then refresh_all state.model state.refresh
     | (Native.Clicked id | Native.Number (id, _) | Native.Text (id, _)
-      | Native.Color (id, _) | Native.Rename (id, _, _)) as event ->
+      | Native.Color (id, _) | Native.Rename (id, _, _) | Native.Index (id, _)) as event ->
         match Hashtbl.find state.listeners id with
         | exception Not_found -> drain changed
         | listener ->

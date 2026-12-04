@@ -27,14 +27,26 @@ enum subscription {
   ON_TEXT_SUBMIT,
   ON_TAB_CHANGE,
   ON_COLOR_CHANGE,
-  ON_LIST_RENAME,
+  ON_ROW_RENAME,
+  ON_TREE_SELECT,
   SUBSCRIPTION_COUNT
 };
-enum event_tag { EVENT_CLICKED, EVENT_NUMBER, EVENT_TEXT, EVENT_COLOR, EVENT_RENAME };
+enum event_tag { EVENT_CLICKED, EVENT_NUMBER, EVENT_TEXT, EVENT_COLOR, EVENT_RENAME, EVENT_INDEX };
+
+struct tree_entry {
+  BKTreeItem *item;
+  int index;
+};
+
+struct tree_items {
+  int count;
+  struct tree_entry entries[];
+};
 
 struct listener {
   intnat ids[SUBSCRIPTION_COUNT];
   int tab_page;
+  struct tree_items *tree;
 };
 
 struct event {
@@ -147,12 +159,23 @@ static void cancel_popup_modal(BKNode *node)
   }
 }
 
-/* A non-null ref marks a node as host-owned in BUI. Clear those refs in
-   the subtree before the kit frees it recursively. */
+static void clear_tree_refs(struct tree_items *tree)
+{
+  for (int i = 0; i < tree->count; ++i) {
+    BK_tree_item_set_ref(tree->entries[i].item, NULL);
+  }
+}
+
+/* Non-null refs mark nodes and tree items as host-owned. Clear them before
+   the kit frees the widget and its items recursively. */
 static void clear_listeners(BKNode *node)
 {
   struct listener *listener = BK_node_ref(node);
   if (listener) {
+    if (listener->tree) {
+      clear_tree_refs(listener->tree);
+      free(listener->tree);
+    }
     BK_node_set_ref(node, NULL);
     free(listener);
   }
@@ -394,13 +417,8 @@ CAMLprim value ocaml_bui_select_list_row(value node, value selection)
   return Val_unit;
 }
 
-CAMLprim value ocaml_bui_listen(value node, value event_kind, value id)
+static struct listener *get_listener(BKNode *n)
 {
-  BKNode *n = Node_val(node);
-  const int slot = Int_val(event_kind);
-  if (slot < 0 || slot >= SUBSCRIPTION_COUNT) {
-    caml_failwith("Bui: Invalid native event subscription.");
-  }
   struct listener *l = BK_node_ref(n);
   if (!l) {
     l = malloc(sizeof(*l));
@@ -411,8 +429,91 @@ CAMLprim value ocaml_bui_listen(value node, value event_kind, value id)
       l->ids[i] = -1;
     }
     l->tab_page = -1;
+    l->tree = NULL;
     BK_node_set_ref(n, l);
   }
+  return l;
+}
+
+CAMLprim value ocaml_bui_tree_items(value node, value descriptions)
+{
+  BKNode *n = Node_val(node);
+  const mlsize_t count = Wosize_val(descriptions);
+  if (count > INT_MAX || count > SIZE_MAX / sizeof(BKTreeItem *) ||
+      count > (SIZE_MAX - sizeof(struct tree_items)) / sizeof(struct tree_entry)) {
+    caml_invalid_argument("Bui: Too many tree items.");
+  }
+  for (mlsize_t i = 0; i < count; ++i) {
+    const intnat parent = Long_val(Field(Field(descriptions, i), 2));
+    if (parent < -1 || parent >= (intnat)i) {
+      caml_failwith("Bui: Invalid parent for a tree item.");
+    }
+  }
+  struct listener *l = get_listener(n);
+  if (l->tree) {
+    caml_failwith("Bui: Tree items were mounted twice.");
+  }
+  struct tree_items *tree = malloc(sizeof(*tree) + count * sizeof(*tree->entries));
+  BKTreeItem **roots = count ? malloc(count * sizeof(*roots)) : NULL;
+  if (!tree || (count && !roots)) {
+    free(tree);
+    free(roots);
+    caml_raise_out_of_memory();
+  }
+  int nroots = 0;
+  tree->count = 0;
+  for (mlsize_t i = 0; i < count; ++i) {
+    const value d = Field(descriptions, i);
+    BKTreeItem *item = BK_tree_item_new(String_val(Field(d, 0)), 0);
+    if (!item) {
+      clear_tree_refs(tree);
+      for (int root = 0; root < nroots; ++root) {
+        BK_tree_item_free(roots[root]);
+      }
+      free(roots);
+      free(tree);
+      caml_raise_out_of_memory();
+    }
+    tree->entries[i] = (struct tree_entry){item, (int)i};
+    ++tree->count;
+    BK_tree_item_set_ref(item, &tree->entries[i]);
+    BK_tree_item_set(item, "expanded", Bool_val(Field(d, 1)));
+    const int parent = Int_val(Field(d, 2));
+    if (parent < 0) {
+      roots[nroots++] = item;
+    }
+    else {
+      BK_tree_item_add(tree->entries[parent].item, item);
+    }
+  }
+  l->tree = tree;
+  if (nroots) {
+    BK_tree_set_roots(n, roots, nroots);
+  }
+  free(roots);
+  return Val_unit;
+}
+
+CAMLprim value ocaml_bui_select_tree_item(value node, value selection)
+{
+  BKNode *n = Node_val(node);
+  const struct listener *l = BK_node_ref(n);
+  const intnat index = Long_val(selection);
+  if (!l || !l->tree || index < -1 || index >= l->tree->count) {
+    caml_failwith("Bui: Invalid selected tree item.");
+  }
+  BK_tree_select(n, index < 0 ? NULL : l->tree->entries[index].item);
+  return Val_unit;
+}
+
+CAMLprim value ocaml_bui_listen(value node, value event_kind, value id)
+{
+  BKNode *n = Node_val(node);
+  const int slot = Int_val(event_kind);
+  if (slot < 0 || slot >= SUBSCRIPTION_COUNT) {
+    caml_failwith("Bui: Invalid native event subscription.");
+  }
+  struct listener *l = get_listener(n);
   if (l->ids[slot] >= 0) {
     caml_failwith("Bui: A widget already listens for this event.");
   }
@@ -499,7 +600,8 @@ static void emit(void *data, BKNode *node, int kind, void *ref, double a, double
     text = BK_get_str(node, "edit"); /* Return emits before BUI closes the editing buffer. */
   }
   else if (kind == BK_EV_RENAME) {
-    if (l->ids[ON_LIST_RENAME] < 0 || !(a >= 0 && a < BK_strs_count(node, "items"))) {
+    const int count = l->tree ? l->tree->count : BK_strs_count(node, "items");
+    if (l->ids[ON_ROW_RENAME] < 0 || !(a >= 0 && a < count)) {
       return;
     }
     const int row = (int)a;
@@ -507,9 +609,30 @@ static void emit(void *data, BKNode *node, int kind, void *ref, double a, double
       return;
     }
     event.tag = EVENT_RENAME;
-    event.id = l->ids[ON_LIST_RENAME];
-    event.row = row;
-    text = BK_strs_get(node, "items", row);
+    event.id = l->ids[ON_ROW_RENAME];
+    if (l->tree) {
+      BKTreeItem *item = BK_tree_row(node, row);
+      const struct tree_entry *entry = item ? BK_tree_item_ref(item) : NULL;
+      if (!entry) {
+        return;
+      }
+      event.row = entry->index;
+      text = BK_tree_item_label(item);
+    }
+    else {
+      event.row = row;
+      text = BK_strs_get(node, "items", row);
+    }
+  }
+  else if (l->ids[ON_TREE_SELECT] >= 0) {
+    BKTreeItem *item = BK_tree_selected(node);
+    const struct tree_entry *entry = item ? BK_tree_item_ref(item) : NULL;
+    if (!entry) {
+      return;
+    }
+    event.tag = EVENT_INDEX;
+    event.id = l->ids[ON_TREE_SELECT];
+    event.row = entry->index;
   }
   else if (l->ids[ON_TAB_CHANGE] >= 0) {
     event.tag = EVENT_NUMBER;
@@ -564,6 +687,10 @@ CAMLprim value ocaml_bui_next_event(value handle)
   CAMLlocal2(payload, block);
   if (event.tag == EVENT_CLICKED) {
     block = caml_alloc_small(1, EVENT_CLICKED);
+  }
+  else if (event.tag == EVENT_INDEX) {
+    block = caml_alloc_small(2, EVENT_INDEX);
+    Field(block, 1) = Val_int(event.row);
   }
   else {
     if (event.tag == EVENT_TEXT || event.tag == EVENT_RENAME) {

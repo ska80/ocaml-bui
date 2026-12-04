@@ -565,6 +565,84 @@ let list_navigation =
           ignore (List.fold_left step (initial, []) keys));
       true)
 
+let tree_navigation =
+  let keys =
+    Gen.list_size (Gen.int_range 1 28)
+      (choose
+         [
+           Offscreen.Left;
+           Offscreen.Right;
+           Offscreen.Up;
+           Offscreen.Down;
+           Offscreen.Home;
+           Offscreen.End;
+         ])
+  in
+  let input = Gen.pair (Gen.int_range 1 7) (Gen.pair Gen.bool keys) in
+  let show = function
+    | Offscreen.Left -> "Left"
+    | Right -> "Right"
+    | Up -> "Up"
+    | Down -> "Down"
+    | Home -> "Home"
+    | End -> "End"
+    | _ -> assert false
+  in
+  Test.make ~name:"Tree selections keep stable keys as branches open and close"
+    ~count:100
+    ~print:(Print.pair Print.int (Print.pair Print.bool (Print.list show)))
+    input
+    (fun (children, (expanded, keys)) ->
+      let outside = children + 1 in
+      let leaves =
+        List.init children (fun i -> Tree.item ~label:"Child" (i + 1) [])
+      in
+      let roots =
+        [
+          Tree.item ~expanded ~label:"Root" 0 leaves;
+          Tree.item ~label:"Outside" outside [];
+        ]
+      in
+      let view =
+        Widget.column
+          [
+            Widget.tree_view ~rows:4 ~roots ~key:string_of_int
+              ~selected:(Value.const (Some 0)) ~on_change:Fun.id ();
+          ]
+      in
+      let step (open_branch, item, events) key =
+        let open_branch', next =
+          match key with
+          | Offscreen.Left when item = 0 -> (false, item)
+          | Left when item <> outside -> (open_branch, 0)
+          | Right when item = 0 -> (true, item)
+          | Left | Right -> (open_branch, item)
+          | Up -> (open_branch, if open_branch then max 0 (item - 1) else 0)
+          | Down ->
+              ( open_branch,
+                if open_branch then min outside (item + 1) else outside )
+          | Home -> (open_branch, 0)
+          | End -> (open_branch, outside)
+          | _ -> assert false
+        in
+        let events = if item = next then events else next :: events in
+        (open_branch', next, events)
+      in
+      let _, _, expected = List.fold_left step (expanded, 0, []) keys in
+      let actual =
+        with_view []
+          (fun events item -> App.Continue (item :: events))
+          view
+          (fun t ->
+            Offscreen.click t ~x:12 ~y:1;
+            Offscreen.keys t keys;
+            Offscreen.model t)
+      in
+      check_equal "Tree selection trace"
+        (fun ids -> Print.list Print.int (List.rev ids))
+        expected actual;
+      true)
+
 let () =
   QCheck_base_runner.run_tests_main
     [
@@ -578,4 +656,5 @@ let () =
       theme_selection;
       swatch_events;
       list_navigation;
+      tree_navigation;
     ]

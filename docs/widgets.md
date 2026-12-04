@@ -23,6 +23,7 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | `text_area` | Multiline text value and edit handler, plus optional row count and enabled state | `textarea` |
 | `dropdown` | Label, fixed choices, equality function, selected value, change message, and optional enabled state | `dropdown` |
 | `list_view` | Fixed rows, a selected value, selection and rename handlers, and an optional row count | `list` |
+| `tree_view` | Tree items, a key function, an optional selection, and selection and rename handlers | `tree` |
 | `progress` | A fraction between `0.` and `1.` | `progress` |
 
 `column`, `keyed_column`, `row`, and `box` take optional `~padding` and `~spacing`. Padding is the
@@ -150,3 +151,18 @@ into view without sending a message. A user change sends the row's value to `on_
 Double-click a row or press F2 to edit its label. Press Enter to keep the label, or Escape to cancel
 the edit. BUI keeps the renamed label in the list. If you set `on_rename`, it receives the row's
 value and new label. The value does not change, and `~items` supplies only the initial labels.
+
+## Tree views
+
+Use `Tree.item` to give an item a label, a value, and a list of children. A branch is an item with
+children. Branches start open unless you set `~expanded:false`. A key identifies an item. Pass a
+`~key` function that returns a distinct, stable string for each item in the tree.
+
+Click the arrow on a branch to open or close it. With the pointer over the tree, use Left or Right
+on a selected branch. BUI keeps the items when a branch closes. Selection messages give the item's
+OCaml value, not its visible row number. F2 and double-click edit a label as in a list view. If you
+set `on_rename`, it receives the item value and new label.
+
+Use `None` in `selected` to clear the selection. Use `Some item` to select an item in the model.  A
+selection change from the model does not open a branch or scroll to the item. The tree can be
+empty. `~rows` requests its height in rows and defaults to eight.

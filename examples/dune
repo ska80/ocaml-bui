@@ -1,4 +1,4 @@
 (executables
- (names hello dashboard form notes scroll_list tasks preferences inspector palette catalog)
+ (names hello dashboard form notes scroll_list tasks preferences inspector palette catalog outliner)
  (libraries bui)
  (modes exe byte))

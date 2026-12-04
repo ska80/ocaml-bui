@@ -246,6 +246,30 @@ Widget.list_view ~rows:6 ~equal:( = ) ~items
   ~on_rename:(fun item title -> Rename (item, title)) ()
 ```
 
+## Expand a scene tree
+
+Run [`examples/outliner.ml`](../examples/outliner.ml). Open Collection to see Cube and Sphere.
+Click an item, then press F2 to rename it. The status line shows the same item ID after the
+rename. Use Clear selection to remove the highlight.
+
+```sh
+BUI_WINDOW_BACKEND=x11 opam exec -- dune exec ./examples/outliner.exe
+```
+
+A tree describes a hierarchy of items. The example starts Collection closed and uses entry values
+such as `Cube`. BUI can change their visible row numbers without changing these values.
+
+```ocaml
+let collection =
+  Tree.item ~label:"Collection" ~expanded:false Collection
+    [ Tree.item ~label:"Cube" Cube []; Tree.item ~label:"Sphere" Sphere [] ]
+in
+Widget.tree_view ~rows:7 ~key ~roots:[collection]
+  ~selected:(Value.from_model (fun m -> m.selected))
+  ~on_change:(fun item -> Select item)
+  ~on_rename:(fun item title -> Rename (item, title)) ()
+```
+
 ## Draw without a display
 
 The dashboard also writes a PPM image, a file that holds raw color pixels. This mode uses

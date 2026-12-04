@@ -37,6 +37,15 @@ module Color : sig
   val equal : t -> t -> bool
 end
 
+module Tree : sig
+  type 'item t
+  (** A tree item description with no native resources. *)
+
+  val item : ?expanded:bool -> label:string -> 'item -> 'item t list -> 'item t
+  (** Give an item a label, value, and children. The initial expansion state
+      defaults to true. Labels must be nonempty UTF-8 on one line. *)
+end
+
 type ('model, 'msg) spec
 (** A widget description. It holds no native resources. *)
 
@@ -148,6 +157,17 @@ module Widget : sig
       (1 to 4096, default 5). Choosing a different row sends its value to
       [on_change]. A double click or F2 edits a row label in BUI. [on_rename]
       gets that row's value and new label. Renaming does not change its value. *)
+
+  val tree_view :
+    ?enabled:('model, bool) Value.t -> ?rows:int ->
+    ?on_rename:('item -> string -> 'msg) -> key:('item -> string) ->
+    roots:'item Tree.t list -> selected:('model, 'item option) Value.t ->
+    on_change:('item -> 'msg) -> unit -> ('model, 'msg) element
+  (** A tree with fixed items and native expansion. [key] must give each
+      item a distinct, stable string. The requested height is [rows]
+      (1 to 4096, default 8). [selected] can be [None] or match an item key.
+      A model selection does not expand a branch or scroll the view.
+      Selection and rename messages refer to the item, not its visible row. *)
 
   val tabs :
     equal:('page -> 'page -> bool) ->
