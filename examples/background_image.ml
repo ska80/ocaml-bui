@@ -51,8 +51,15 @@ let choose_image () =
     choice := result;
     App.Quit
   in
+  let filters =
+    [
+      File_filter.extensions ~label:"Common images"
+        [ "png"; "jpg"; "jpeg"; "webp"; "bmp"; "ppm"; "pnm"; "qoi" ];
+      File_filter.all ();
+    ]
+  in
   App.run ~title:"BUI choose image" ~width:820 ~height:500 ~init:() ~update
-    (Widget.file_browser ~on_result:Fun.id ());
+    (Widget.file_browser ~filters ~on_result:Fun.id ());
   Option.iter open_preview !choice
 
 let () =

@@ -46,6 +46,7 @@ module Native = struct
     = "ocaml_bui_set_text_value"
 
   external set_items : node -> string array -> unit = "ocaml_bui_set_items"
+  external file_filters : node -> string array -> unit = "ocaml_bui_file_filters"
   external grid_colors : node -> Float.Array.t option array -> unit = "ocaml_bui_grid_colors"
   external set_swatch : node -> Float.Array.t -> unit = "ocaml_bui_set_swatch"
   external image_layout : node -> image_fit -> int -> int -> unit = "ocaml_bui_image_layout"
@@ -181,6 +182,44 @@ module Menu = struct
     Submenu (label, enabled, entries)
 
   let separator = Separator
+end
+
+module File_filter = struct
+  type t = { label : string; spec : string }
+
+  let make label patterns =
+    text_line label;
+    if label = "" || label = "-" || String.contains label '\t' then
+      invalid "A file filter label must not be empty, a single hyphen, or contain a tab.";
+    { label; spec = label ^ "\t" ^ String.concat " " patterns }
+
+  let extensions ~label suffixes =
+    if suffixes = [] then invalid "An extension filter must contain at least one suffix.";
+    let valid_char = function
+      | 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_' | '-' -> true
+      | _ -> false
+    in
+    let pattern suffix =
+      let suffix =
+        if String.starts_with ~prefix:"." suffix then
+          String.sub suffix 1 (String.length suffix - 1)
+        else suffix
+      in
+      let valid part = part <> "" && String.for_all valid_char part in
+      if not (List.for_all valid (String.split_on_char '.' suffix)) then
+        invalid "Use literal file extensions with letters, digits, hyphens, underscores, or dots.";
+      "." ^ suffix
+    in
+    make label (List.map pattern suffixes)
+
+  let all ?(label = "All files") () = make label ["*"]
+
+  let encode filters =
+    let labels = Hashtbl.create (List.length filters) in
+    Array.of_list (List.map (fun filter ->
+      if Hashtbl.mem labels filter.label then invalid "File filter labels must be distinct.";
+      Hashtbl.add labels filter.label ();
+      filter.spec) filters)
 end
 
 module Tree = struct
@@ -740,14 +779,16 @@ module Widget = struct
       property ~equal:( == ) m value (fun Image.{ width; height; pixels } ->
         Native.set_image n width height pixels))
 
-  let file_browser ?directory ~on_result () =
+  let file_browser ?directory ?(filters = []) ~on_result () =
     Option.iter (fun path ->
       if String.contains path '\000' then invalid "A directory path must not contain NUL bytes.";
       if String.length path >= 4096 then
         invalid "A file browser directory must be shorter than 4096 bytes.") directory;
+    let filters = File_filter.encode filters in
     leaf "filebrowser" (fun m n ->
       (* The kit starts in single-file open mode. Keep browsing history in memory. *)
       Native.set_text n "bookmarks_file" "";
+      if Array.length filters <> 0 then Native.file_filters n filters;
       Option.iter (Native.set_text n "dir") directory;
       listen m n Native.File_result on_result)
 

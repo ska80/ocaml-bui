@@ -75,6 +75,21 @@ module Image : sig
   val error_message : decode_error -> string
 end
 
+module File_filter : sig
+  type t
+  (** A named choice in a file browser. Labels must be nonempty UTF-8 text
+      without tabs, line breaks, or NUL bytes. A single hyphen is not a label. *)
+
+  val extensions : label:string -> string list -> t
+  (** Match any listed suffix, without regard to ASCII case. Pass a nonempty
+      list such as [[ "png"; ".jpg"; "tar.gz" ]]. A suffix can start with one
+      dot. Each dot-separated part must contain only ASCII letters, digits,
+      hyphens, or underscores, and must not be empty. *)
+
+  val all : ?label:string -> unit -> t
+  (** Do not limit the listing by suffix. The default label is ["All files"]. *)
+end
+
 module Tree : sig
   type 'item t
   (** A tree item description with no native resources. *)
@@ -332,11 +347,14 @@ module Widget : sig
       Reuse an image value to skip the native copy on model updates. *)
 
   val file_browser :
-    ?directory:string -> on_result:(string option -> 'msg) -> unit ->
-    ('model, 'msg) element
+    ?directory:string -> ?filters:File_filter.t list ->
+    on_result:(string option -> 'msg) -> unit -> ('model, 'msg) element
   (** Browse directories and choose one existing file. [directory] sets the
       initial directory, which defaults to the working directory. The path
       must not contain NUL bytes and must be shorter than 4096 bytes.
+      Nonempty [filters] show a chooser with the first filter selected.
+      Filter labels must be distinct. Filters affect the file listing only.
+      A user can still type the name of a file that does not match.
       [on_result] receives [Some path] when the user confirms a file, or
       [None] after canceling. The widget does not read the file or close the window.
       It does not save recent directories or bookmarks. Mounting requires

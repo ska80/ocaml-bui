@@ -356,11 +356,11 @@ CAMLprim value ocaml_bui_set_text_value(value handle, value node, value text)
   return Val_unit;
 }
 
-CAMLprim value ocaml_bui_set_items(value node, value strings)
+static value set_strings(value node, const char *key, value strings)
 {
   const mlsize_t count = Wosize_val(strings);
   if (count == 0 || count > INT_MAX || count > SIZE_MAX / sizeof(const char *)) {
-    caml_invalid_argument("Bui: Invalid number of choice labels.");
+    caml_invalid_argument("Bui: Invalid number of entries in a native string list.");
   }
   const char **items = malloc(count * sizeof(*items));
   if (!items) {
@@ -370,12 +370,22 @@ CAMLprim value ocaml_bui_set_items(value node, value strings)
     items[i] = String_val(Field(strings, i));
   }
   /* BUI copies the strings. No OCaml allocation can move them here. */
-  const int ok = BK_set_strs(Node_val(node), "items", items, (int)count);
+  const int ok = BK_set_strs(Node_val(node), key, items, (int)count);
   free(items);
   if (!ok) {
-    caml_failwith("Bui: The C kit refused the choice labels.");
+    caml_failwith("Bui: The C kit refused a string list.");
   }
   return Val_unit;
+}
+
+CAMLprim value ocaml_bui_set_items(value node, value strings)
+{
+  return set_strings(node, "items", strings);
+}
+
+CAMLprim value ocaml_bui_file_filters(value node, value filters)
+{
+  return set_strings(node, "filters", filters);
 }
 
 static void read_rgba(value color, float rgba[4])

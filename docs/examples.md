@@ -418,8 +418,18 @@ image in BUI's file browser:
 opam exec -- dune exec ./examples/background_image.exe
 ```
 
-The example uses `Widget.file_browser ~on_result:Fun.id ()`. Open sends `Some path` to `update`.
-Cancel sends `None`. The chooser closes before the preview opens. If you cancel, no preview opens.
+The chooser starts with Common images selected. Choose All files to see files with other suffixes or
+no suffix. Open sends `Some path` to `update`, and Cancel sends `None`. The chooser closes before
+the preview opens. If you cancel, no preview opens.
+
+```ocaml
+let filters =
+  [ File_filter.extensions ~label:"Common images"
+      [ "png"; "jpg"; "jpeg"; "webp"; "bmp"; "ppm"; "pnm"; "qoi" ];
+    File_filter.all () ]
+in
+Widget.file_browser ~filters ~on_result:Fun.id ()
+```
 
 If you already have a path, pass it to skip the chooser:
 

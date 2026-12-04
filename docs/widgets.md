@@ -24,7 +24,7 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | `int_input` | Label, limits, `int` value, change handler, and optional step | `number` |
 | `swatch` | Label, `Color.t` value, color change handler, and optional enabled state | `swatch` |
 | `image` | An `Image.t` value, optional fit mode, and optional size request | `image` |
-| `file_browser` | One file choice or cancellation, with an optional initial directory | `filebrowser` |
+| `file_browser` | One file choice or cancellation, with an optional initial directory and filters | `filebrowser` |
 | `text_input` | Text value and edit handler, plus optional placeholder, submit handler, and enabled state | `text` |
 | `search_input` | Query value and edit handler, with the same options as `text_input` | `search` |
 | `text_area` | Multiline text value and edit handler, plus optional row count and enabled state | `textarea` |
@@ -167,8 +167,14 @@ The decoder accepts at most 32 MiB of encoded input and 32 Mi pixels at the sour
 it starts in the working directory. Select a file, then choose Open or press Enter over the
 list. Double-click a folder to browse it or a file to choose it.
 
+Use `File_filter.extensions` to list files with certain suffixes, such as `png` or `.jpg`.  Matching
+ignores uppercase and lowercase differences for ASCII letters. Pass `File_filter.all ()` as a choice
+to remove the suffix filter. The first entry in `~filters` is selected at mount.  Suffix filters do
+not hide directories. If you omit the filters, the browser shows no filter menu.
+
 `on_result` receives `Some path` for a choice or `None` for Cancel. The widget does not read the
-chosen file or close the window. Use `update` to decide what to do with the path.
+chosen file or close the window. Filters change the listing only. A user can still type a file name
+that does not match. Use `update` to decide what to do with the path.
 
 The browser does not save bookmarks or recent directories. Its native commands can still create
 folders and rename files. It requires a C kit built with `BUI_FILEBROWSER` enabled.
