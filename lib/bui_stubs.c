@@ -390,6 +390,11 @@ CAMLprim value ocaml_bui_set_items(value node, value strings)
   return set_strings(node, "items", strings);
 }
 
+CAMLprim value ocaml_bui_tab_icons(value node, value icons)
+{
+  return set_strings(node, "icons", icons);
+}
+
 CAMLprim value ocaml_bui_file_filters(value node, value filters)
 {
   return set_strings(node, "filters", filters);

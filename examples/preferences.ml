@@ -79,11 +79,35 @@ module Pages : Element with type model = state and type msg = message = struct
          ())
 end
 
-let view : (state, message) element =
-  W.column ~padding:12 ~spacing:8
-    [ (module Pages); W.button ~text:"Close" ~on_click:Close () ]
+let side_pages () =
+  let icon name =
+    match Icon.of_name name with
+    | Some icon -> icon
+    | None -> failwith ("Unknown BUI icon: " ^ name)
+  in
+  W.side_tabs ~equal:( = )
+    ~pages:
+      [
+        (Profile, "Profile", icon "USER", profile);
+        (Display, "Display", icon "WINDOW", display);
+      ]
+    ~selected:(V.from_model (fun m -> m.page))
+    ~on_change:(fun page -> Choose page)
+    ()
 
-let () =
+let open_preferences pages =
+  let view =
+    W.column ~padding:12 ~spacing:8
+      [ pages; W.button ~text:"Close" ~on_click:Close () ]
+  in
   App.run
     ~theme:(V.from_model (fun m -> m.theme))
     ~title:"BUI preferences" ~width:420 ~height:180 ~init ~update view
+
+let () =
+  match Array.to_list Sys.argv with
+  | [ _ ] -> open_preferences (module Pages)
+  | [ _; "--side" ] -> open_preferences (side_pages ())
+  | _ ->
+      prerr_endline "Usage: preferences [--side]";
+      exit 2

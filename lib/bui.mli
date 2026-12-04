@@ -343,6 +343,16 @@ module Widget : sig
       [on_change] receives the page value when native input selects a new
       page. Hidden pages stay mounted, but leaving a page ends its edit. *)
 
+  val side_tabs :
+    equal:('page -> 'page -> bool) ->
+    pages:('page * string * Icon.t * ('model, 'msg) element) list ->
+    selected:('model, 'page) Value.t -> on_change:('page -> 'msg) -> unit ->
+    ('model, 'msg) element
+  (** Like [tabs], but each entry also gives an icon. BUI draws the icons
+      in a strip on the left and shows the titles on hover. Click an icon
+      or scroll over the strip to switch pages. The requested size follows
+      the selected page rather than the largest page. *)
+
   val swatch :
     ?enabled:('model, bool) Value.t -> label:string ->
     value:('model, Color.t) Value.t -> on_change:(Color.t -> 'msg) -> unit ->

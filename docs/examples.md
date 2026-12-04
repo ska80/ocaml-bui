@@ -260,6 +260,16 @@ App.run ~theme:(Value.from_model (fun m -> m.theme))
 If you want a fixed light theme, use `~theme:(Value.const Theme.Light)` instead. If you omit
 `~theme`, BUI uses its default. See [Themes](design.md#themes) for more about theme changes.
 
+Run Preferences with `--side` to put the tabs on the left:
+
+```sh
+BUI_WINDOW_BACKEND=x11 opam exec -- dune exec ./examples/preferences.exe -- --side
+```
+
+The side tabs use the same page values and contents. Click the user icon for Profile or the window
+icon for Display. Hover over an icon to see its title. The wheel over the icon strip also switches
+pages.
+
 ## Collapse inspector sections
 
 Run [`examples/inspector.ml`](../examples/inspector.ml). Open Notes and type into the editor.  Close

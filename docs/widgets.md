@@ -12,6 +12,7 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | `grid` | Children arranged in a fixed number of equal-width columns | `grid` |
 | `scroll` | One child and an optional height in standard button heights | `scroll` |
 | `tabs` | A fixed list of pages, a selected value, an equality function, and a change handler | `tabs` |
+| `side_tabs` | Like `tabs`, with an icon for each page | `sidetabs` |
 | `panel` | A title, a function that reads the open state, a toggle message, and one body | `column`, `button`, `box` |
 | `label` | A string `Value.t` and an optional icon | `label` |
 | `separator` | No parameters apart from `()` | `separator` |
@@ -98,6 +99,11 @@ BUI requests room for the largest page. Hidden pages stay mounted and can update
 Their values stay with them. Leaving a page ends its active edit, and keyboard input no longer
 reaches that editor. If you reject the selection in `update`, the binding restores the old page.
 It does not restore the edit that ended.
+
+`Widget.side_tabs` puts an icon strip on the left. Each entry is a `(value, title, icon, child)`
+tuple. Move the pointer over an icon to see its title. Click an icon or use the wheel over the strip
+to switch pages. Hidden pages stay mounted as in `Widget.tabs`. Side tabs request room for the
+selected page rather than the largest one.
 
 ## Collapsible panels
 

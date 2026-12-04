@@ -48,6 +48,7 @@ module Native = struct
     = "ocaml_bui_set_text_value"
 
   external set_items : node -> string array -> unit = "ocaml_bui_set_items"
+  external tab_icons : node -> string array -> unit = "ocaml_bui_tab_icons"
   external file_filters : node -> string array -> unit = "ocaml_bui_file_filters"
   external grid_colors : node -> Float.Array.t option array -> unit = "ocaml_bui_grid_colors"
   external set_swatch : node -> Float.Array.t -> unit = "ocaml_bui_set_swatch"
@@ -107,7 +108,7 @@ let check_thread () =
     invalid "Use BUI on the thread that loaded the module."
 
 module Icon = struct
-  type t = int
+  type t = { id : int; name : string }
 
   let of_name name =
     check_thread ();
@@ -115,11 +116,13 @@ module Icon = struct
     else
       match Native.icon_id name with
       | 0 -> None
-      | id -> Some id
+      | id -> Some { id; name }
+
+  let name icon = icon.name
 
   let install node = function
     | None -> ()
-    | Some id -> Native.set_number node "icon" (float_of_int id)
+    | Some icon -> Native.set_number node "icon" (float_of_int icon.id)
 end
 
 module Shortcut = struct
@@ -776,18 +779,27 @@ module Widget = struct
         listen m n Native.Tree_expansion (fun (i, expanded) -> change items.(i) expanded))
         on_expansion_change)
 
-  let tabs ~equal ~pages ~selected ~on_change () =
+  let tab_set kind ?icons ~equal ~pages ~selected ~on_change () =
     let name = "Tab set" in
     let choices = List.map (fun (choice, label, _) -> (choice, label)) pages in
     let choices = check_choices ~name ~equal ~allow_dash:true choices in
     let labels = Array.map snd choices in
     let install m n =
       Native.set_items n labels;
+      Option.iter (Native.tab_icons n) icons;
       bind_choice m n ~name ~equal ~kind:Native.Tab_change choices
         (Native.select_tab n) selected on_change
     in
     let children = List.map (fun (_, _, page) -> spec page) pages in
-    element { kind = "tabs"; install; children = Fixed children }
+    element { kind; install; children = Fixed children }
+
+  let tabs ~equal ~pages ~selected ~on_change () =
+    tab_set "tabs" ~equal ~pages ~selected ~on_change ()
+
+  let side_tabs ~equal ~pages ~selected ~on_change () =
+    let icons = Array.of_list (List.map (fun (_, _, icon, _) -> Icon.name icon) pages) in
+    let pages = List.map (fun (value, title, _, page) -> (value, title, page)) pages in
+    tab_set "sidetabs" ~icons ~equal ~pages ~selected ~on_change ()
 
   let swatch ?(enabled = Value.const true) ~label ~value ~on_change () =
     text_line label;

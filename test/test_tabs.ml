@@ -125,6 +125,65 @@ let test_model_selection_clears_focus () =
         Offscreen.model t
         = (First, [ Edited "switch!"; Selected First; Clicked; Edited "switch" ])))
 
+let icon name = Option.get (Icon.of_name name)
+
+let test_side_tabs () =
+  let checkbox =
+    W.checkbox ~label:"Enabled" ~value:(V.const false)
+      ~on_change:(fun checked -> Checked checked)
+      ()
+  in
+  let view =
+    W.side_tabs ~equal:( = )
+      ~pages:
+        [
+          (First, "A", icon "USER", field ());
+          (Second, "B", icon "WINDOW", checkbox);
+        ]
+      ~selected:(V.const Second)
+      ~on_change:(fun page -> Selected page)
+      ()
+  in
+  with_view []
+    (fun events msg -> App.Continue (msg :: events))
+    view
+    (fun t ->
+      let body () = Offscreen.click t ~x:45 ~y:12 in
+      let first_tab () = Offscreen.click t ~x:12 ~y:22 in
+      body ();
+      first_tab ();
+      body ();
+      Offscreen.keys t [ Text "a" ];
+      (* A plain wheel step over the side strip changes pages. *)
+      Offscreen.scroll t ~x:12 ~y:22 (Notches 1);
+      Offscreen.move_pointer t ~x:45 ~y:12;
+      Offscreen.keys t [ Text "ignored"; Enter ];
+      first_tab ();
+      body ();
+      Offscreen.keys t [ End; Text "b" ];
+      expect_events
+        [
+          Checked true;
+          Selected First;
+          Edited "a";
+          Selected Second;
+          Checked false;
+          Selected First;
+          Edited "ab";
+        ]
+        (List.rev (Offscreen.model t)))
+
+let test_side_icons () =
+  let snapshot name =
+    let view =
+      W.side_tabs ~equal:( = )
+        ~pages:[ (First, "A", icon name, W.label (V.const "Page")) ]
+        ~selected:(V.const First) ~on_change:Fun.id ()
+    in
+    with_view () (fun () _ -> App.Continue ()) view Offscreen.rgb
+  in
+  assert (not (Bytes.equal (snapshot "ADD") (snapshot "REMOVE")))
+
 let test_invalid_pages () =
   let tabs pages selected =
     W.tabs ~equal:( = ) ~pages ~selected:(V.const selected)
@@ -147,5 +206,7 @@ let test_invalid_pages () =
 let () =
   test_retained_pages ();
   test_model_selection_clears_focus ();
+  test_side_tabs ();
+  test_side_icons ();
   test_invalid_pages ();
   print_endline "BUI tab tests passed"
