@@ -73,22 +73,25 @@ let show_text_message = function
 
 let text_events =
   let input = Gen.list_size (Gen.int_range 0 48) edit_gen in
-  Test.make ~name:"Text events keep ordered snapshots of each edit" ~count:150
-    ~print:(Print.list show_edit) input (fun edits ->
-      let view =
-        Widget.text_input ~value:(Value.const "")
-          ~on_change:(fun s -> Edited s)
-          ~on_submit:(fun s -> Submitted s)
-          ()
+  Test.make ~name:"Text and search events keep ordered snapshots of each edit"
+    ~count:150 ~print:(Print.list show_edit) input (fun edits ->
+      let value = Value.const "" in
+      let on_change s = Edited s and on_submit s = Submitted s in
+      let views =
+        [
+          ("Text", Widget.text_input ~value ~on_change ~on_submit ());
+          ("Search", Widget.search_input ~value ~on_change ~on_submit ());
+        ]
       in
       let final_text, edits_expected = expected_edits edits in
-      let actual =
-        text_message_trace view (List.map key_of_edit edits @ [ Enter ])
-      in
-      check_equal "Text event trace"
-        (Print.list show_text_message)
-        (edits_expected @ [ Submitted final_text ])
-        actual;
+      let keys = List.map key_of_edit edits @ [ Enter ] in
+      List.iter
+        (fun (name, view) ->
+          check_equal (name ^ " event trace")
+            (Print.list show_text_message)
+            (edits_expected @ [ Submitted final_text ])
+            (text_message_trace view keys))
+        views;
       true)
 
 let text_area_events =

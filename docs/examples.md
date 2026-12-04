@@ -196,9 +196,23 @@ The model stores the order separately from the titles. Each task gets a new stri
 it. The `task` function builds a row, and the text field reads its title by key. The number of rows
 can change without changing the scroll view or toolbar.
 
+In Filter by title, type `draft` to show only tasks whose title starts with that text. The example
+ignores uppercase and lowercase differences for ASCII letters. Select Clear filter to show all rows
+again. Add task also clears the filter so that the new row is visible.
+
+```ocaml
+Widget.search_input ~placeholder:"Filter by title"
+  ~value:(Value.from_model (fun m -> m.query))
+  ~on_change:(fun query -> Filter query) ()
+```
+
+The `Filter` message stores the query in the model. The `visible_keys` function reads the query and
+returns the matching task keys. Matching rows stay mounted as the query changes. When a row returns,
+its title comes from the model. The search field keeps focus because it is outside the keyed column.
+
 ```ocaml
 Widget.scroll ~height_units:9
-  (Widget.keyed_column ~spacing:4 ~keys:(fun m -> m.order) ~item:task ())
+  (Widget.keyed_column ~spacing:4 ~keys:visible_keys ~item:task ())
 ```
 
 If you use a list index as a key, a move can make one widget look like a different task. Use a key

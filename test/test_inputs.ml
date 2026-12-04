@@ -115,6 +115,41 @@ let test_dropdown () =
     Offscreen.keys t [Up; Enter];
     assert (fst (Offscreen.model t) = 1))
 
+let test_search_filter () =
+  let entries = [ "a", "Amber"; "b", "Birch"; "c", "Blue" ] in
+  let keys (query, _) =
+    let prefix = String.lowercase_ascii query in
+    List.filter_map (fun (key, title) ->
+      if String.starts_with ~prefix (String.lowercase_ascii title) then Some key
+      else None) entries
+  in
+  let item key = Widget.button ~text:(List.assoc key entries) ~on_click:(`Pick key) () in
+  let view = Widget.column ~padding:0 ~spacing:0
+    [ Widget.search_input ~value:(Value.from_model fst)
+        ~on_change:(fun text -> `Query text) ~on_submit:(fun text -> `Submit text) ();
+      Widget.keyed_column ~padding:0 ~spacing:0 ~keys ~item () ]
+  in
+  let update (query, events) event =
+    let query = match event with
+      | `Query text -> text
+      | `Clear -> ""
+      | _ -> query
+    in
+    App.Continue (query, event :: events)
+  in
+  with_view ("", []) update view (fun t ->
+    click t;
+    Offscreen.keys t [Text "B"];
+    (* This edit removes more rows without taking focus from the search. *)
+    Offscreen.keys t [Text "l"; Enter];
+    Offscreen.click t ~x:12 ~y:30;
+    assert (Offscreen.model t = ("Bl", [`Pick "c"; `Submit "Bl"; `Query "Bl"; `Query "B"]));
+    assert (App.Inbox.post (Offscreen.inbox t) `Clear);
+    Offscreen.flush t;
+    Offscreen.click t ~x:12 ~y:30;
+    assert (Offscreen.model t =
+      ("", [`Pick "a"; `Clear; `Pick "c"; `Submit "Bl"; `Query "Bl"; `Query "B"])))
+
 let test_invalid_inputs () =
   let dropdown choices value = Widget.dropdown ~label:"Format" ~equal:Int.equal
     ~choices ~value ~on_change:Fun.id ()
@@ -125,6 +160,8 @@ let test_invalid_inputs () =
   expect_invalid (fun () -> dropdown [1, "-"] (Value.const 1));
   expect_invalid (fun () -> with_view () keep (dropdown [1, "PNG"] (Value.const 2)) ignore);
   expect_invalid (fun () -> with_view () keep (edit_text (Value.const "two\nlines")) ignore);
+  expect_invalid (fun () -> Widget.search_input ~placeholder:"two\nlines"
+    ~value:(Value.const "") ~on_change:Fun.id ());
   let area ?rows text = Widget.text_area ?rows ~value:(Value.const text) ~on_change:Fun.id () in
   expect_invalid (fun () -> area ~rows:0 "");
   expect_invalid (fun () -> area ~rows:4097 "");
@@ -137,5 +174,6 @@ let () =
   test_text_queue ();
   test_text_area ();
   test_dropdown ();
+  test_search_filter ();
   test_invalid_inputs ();
-  print_endline "BUI text and dropdown tests passed"
+  print_endline "BUI text, search, and dropdown tests passed"

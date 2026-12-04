@@ -222,6 +222,14 @@ module Widget : sig
       if it did not change. Use UTF-8 with no NUL or line breaks. If the model
       replaces the text during an edit, the caret moves to the end. *)
 
+  val search_input :
+    ?enabled:('model, bool) Value.t -> ?placeholder:string ->
+    ?on_submit:(string -> 'msg) -> value:('model, string) Value.t ->
+    on_change:(string -> 'msg) -> unit -> ('model, 'msg) element
+  (** A single-line input with BUI's search icon and a default ["Search"]
+      placeholder. Edit, submit, and model updates work as in [text_input].
+      The application decides how to use the query, such as filtering rows. *)
+
   val text_area :
     ?enabled:('model, bool) Value.t -> ?rows:int -> value:('model, string) Value.t ->
     on_change:(string -> 'msg) -> unit -> ('model, 'msg) element

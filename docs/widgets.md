@@ -25,6 +25,7 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | `swatch` | Label, `Color.t` value, color change handler, and optional enabled state | `swatch` |
 | `image` | An `Image.t` value, optional fit mode, and optional size request | `image` |
 | `text_input` | Text value and edit handler, plus optional placeholder, submit handler, and enabled state | `text` |
+| `search_input` | Query value and edit handler, with the same options as `text_input` | `search` |
 | `text_area` | Multiline text value and edit handler, plus optional row count and enabled state | `textarea` |
 | `dropdown` | Label, fixed choices, equality function, selected value, change message, and optional enabled state | `dropdown` |
 | `segmented` | Label, fixed choices, equality function, selected value, change handler, and optional orientation and enabled state | `enum` |
@@ -189,6 +190,10 @@ The optional `on_submit` receives the line when the user presses Enter (`BK_EV_S
 even when the line did not change. Escape ends editing without a submit and keeps the edits.  When
 the model replaces the line during an edit, the binding moves the caret to the end. The caret marks
 where BUI inserts the next character. Accepting the native value does not move it.
+
+`search_input` uses the same edit and submit rules. BUI draws a search icon and shows `Search` when
+the field is empty, unless you pass a different `~placeholder`. The field does not filter anything
+on its own. Use the query in the model to decide which rows to show.
 
 ## Multiline text
 

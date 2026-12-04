@@ -540,17 +540,23 @@ module Widget = struct
       edited text;
       on_change text)
 
-  let text_input ?(enabled = Value.const true) ?(placeholder = "") ?on_submit
+  let line_input kind ?(enabled = Value.const true) ?placeholder ?on_submit
       ~value ~on_change () =
-    text_line placeholder;
-    leaf "text" (fun m n ->
-      Native.set_text n "placeholder" placeholder;
+    Option.iter text_line placeholder;
+    leaf kind (fun m n ->
+      Option.iter (Native.set_text n "placeholder") placeholder;
       Native.set_number n "live" 1.;
       property m enabled (set_bool n "enabled");
       bind_text m n text_line value on_change;
       Option.iter (fun submit ->
         Native.set_number n "events" 1.;
         listen m n Native.Submit submit) on_submit)
+
+  let text_input ?enabled ?(placeholder = "") ?on_submit ~value ~on_change () =
+    line_input "text" ?enabled ~placeholder ?on_submit ~value ~on_change ()
+
+  let search_input ?enabled ?placeholder ?on_submit ~value ~on_change () =
+    line_input "search" ?enabled ?placeholder ?on_submit ~value ~on_change ()
 
   let text_area ?(enabled = Value.const true) ?(rows = 8) ~value ~on_change () =
     if rows < 1 || rows > max_dimension then

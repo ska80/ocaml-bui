@@ -3,11 +3,17 @@ module W = Widget
 module V = Value
 module Titles = Map.Make (String)
 
-type state = { order : string list; titles : string Titles.t; next : int }
+type state = {
+  order : string list;
+  titles : string Titles.t;
+  next : int;
+  query : string;
+}
 
 type message =
   | Add
   | Reverse
+  | Filter of string
   | Edit of string * string
   | Remove of string
   | Close
@@ -20,6 +26,7 @@ let initial =
       |> Titles.add "1" "Draft the outline"
       |> Titles.add "2" "Send for review";
     next = 3;
+    query = "";
   }
 
 let update model = function
@@ -30,8 +37,10 @@ let update model = function
           order = key :: model.order;
           titles = Titles.add key "" model.titles;
           next = model.next + 1;
+          query = "";
         }
   | Reverse -> App.Continue { model with order = List.rev model.order }
+  | Filter query -> App.Continue { model with query }
   | Edit (key, title) ->
       App.Continue { model with titles = Titles.add key title model.titles }
   | Remove key ->
@@ -45,6 +54,16 @@ let update model = function
           titles = Titles.remove key model.titles;
         }
   | Close -> App.Quit
+
+let visible_keys m =
+  if m.query = "" then m.order
+  else
+    let prefix = String.lowercase_ascii m.query in
+    List.filter
+      (fun key ->
+        let title = String.lowercase_ascii (Titles.find key m.titles) in
+        String.starts_with ~prefix title)
+      m.order
 
 let task key =
   W.row ~spacing:8
@@ -64,7 +83,7 @@ module Tasks : Element with type model = state and type msg = message = struct
   let spec =
     spec
       (W.scroll ~height_units:9
-         (W.keyed_column ~spacing:4 ~keys:(fun m -> m.order) ~item:task ()))
+         (W.keyed_column ~spacing:4 ~keys:visible_keys ~item:task ()))
 end
 
 let view : (state, message) element =
@@ -76,8 +95,16 @@ let view : (state, message) element =
           W.button ~text:"Reverse" ~on_click:Reverse ();
           W.button ~text:"Close" ~on_click:Close ();
         ];
+      W.row ~spacing:8
+        [
+          W.search_input ~placeholder:"Filter by title"
+            ~value:(V.from_model (fun m -> m.query))
+            ~on_change:(fun query -> Filter query)
+            ();
+          W.button ~text:"Clear filter" ~on_click:(Filter "") ();
+        ];
       (module Tasks);
     ]
 
 let () =
-  App.run ~title:"BUI tasks" ~width:520 ~height:250 ~init:initial ~update view
+  App.run ~title:"BUI tasks" ~width:520 ~height:280 ~init:initial ~update view
