@@ -35,6 +35,8 @@ module Native = struct
   external render : session -> int = "ocaml_bui_render"
   external rgb : session -> bytes = "ocaml_bui_rgb"
   external gesture : session -> int -> int -> int -> int -> unit = "ocaml_bui_gesture"
+  external wheel : session -> int -> int -> int -> unit = "ocaml_bui_wheel"
+  external scroll_px : session -> int -> int -> float -> unit = "ocaml_bui_scroll_px"
   external key : session -> string -> string -> unit = "ocaml_bui_key"
 end
 
@@ -163,6 +165,12 @@ module Widget = struct
       invalid "Grid columns must be in 1 to 4096.";
     let install _ node = Native.set_number node "columns" (float_of_int columns) in
     element { kind = "grid"; install; children = List.map spec children }
+
+  let scroll ?(height_units = 5) child =
+    if height_units < 1 || height_units > max_dimension then
+      invalid "Scroll height must be in 1 to 4096 widget units.";
+    let install _ node = Native.set_number node "height" (float_of_int height_units) in
+    element { kind = "scroll"; install; children = [ spec child ] }
 
   let leaf kind install = element { kind; install; children = [] }
   let label text = leaf "label" (fun m n -> property m text (set_text n "text"))
@@ -366,6 +374,8 @@ module Offscreen = struct
     | Enter | Escape | Tab | Backspace | Delete
     | Left | Right | Up | Down | Home | End
 
+  type scroll_delta = Notches of int | Pixels of float
+
   type ('model, 'msg) t = {
     state : ('model, 'msg) state;
     width : int;
@@ -408,15 +418,32 @@ module Offscreen = struct
         t.live <- false;
         raise exn)
 
+  let inside t x y =
+    if x < 0 || x >= t.width || y < 0 || y >= t.height then
+      invalid "The pointer must be inside the raster."
+
   let drag t ~from:(x0, y0) ~to_:(x1, y1) =
-    let point x y =
-      if x < 0 || x >= t.width || y < 0 || y >= t.height then
-        invalid "The pointer must be inside the raster."
-    in
-    input t (fun () -> point x0 y0; point x1 y1)
+    input t (fun () -> inside t x0 y0; inside t x1 y1)
       (fun session -> Native.gesture session x0 y0 x1 y1)
 
   let click t ~x ~y = drag t ~from:(x, y) ~to_:(x, y)
+
+  let scroll t ~x ~y delta =
+    let prepare () =
+      inside t x y;
+      match delta with
+      | Notches n ->
+          if n < -max_dimension || n > max_dimension then
+            invalid "Wheel delta must be in -4096 to 4096."
+      | Pixels dy ->
+          if not (Float.is_finite dy) || Float.abs dy > float_of_int max_dimension then
+            invalid "Pixel scroll delta must be finite and in -4096 to 4096."
+    in
+    input t prepare (fun session ->
+      (* The public sign is the change in position. BUI uses content motion. *)
+      match delta with
+      | Notches n -> if n <> 0 then Native.wheel session x y (-n)
+      | Pixels dy -> if dy <> 0. then Native.scroll_px session x y (-.dy))
 
   let keys t keys =
     let prepare () = List.iter (function Text text -> text_line text | _ -> ()) keys in

@@ -4,9 +4,10 @@ Build a user interface with BUI v0.6.0, the toolkit drawn from Blender. A first-
 module you can pass as a value. These bindings use first-class modules for widgets and OCaml types
 for their input and output.
 
-The bindings cover one window, layouts such as grids, and common controls. These include buttons,
-sliders, dropdowns, and single-line and multiline text inputs. You can also draw to an image without
-a display. The build and tests run on Linux. This is not a binding for the full BUI API.
+The bindings cover one window, layouts such as grids and scroll views, and common controls. These
+include buttons, sliders, dropdowns, and single-line and multiline text inputs. You can also draw to
+an image without a display. The build and tests run on Linux. This is not a binding for the full BUI
+API.
 
 - [Build the C kit and the OCaml bindings](docs/build.md)
 - [Read the design and ownership rules](docs/design.md)

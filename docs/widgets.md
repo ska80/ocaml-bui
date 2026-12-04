@@ -9,6 +9,7 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | `row` | Children in left-to-right order | `row` |
 | `box` | Children in a column with a background and border | `box` |
 | `grid` | Children arranged in a fixed number of equal-width columns | `grid` |
+| `scroll` | One child and an optional height in standard button heights | `scroll` |
 | `label` | A string `Value.t` | `label` |
 | `separator` | No parameters apart from `()` | `separator` |
 | `button` | Text, a message to send on click, and optional enabled state | `button` |
@@ -40,6 +41,20 @@ event.
 If an editable value uses `Value.const`, BUI keeps the edited value. If it uses `Value.from_model`,
 the model controls the value. When an update returns the old model, the binding restores the old
 value if input changed it. Use the value from `on_change` to accept the edit.
+
+## Scroll views
+
+A viewport is the visible part of a scroll view. `Widget.scroll` puts one child inside a vertical
+viewport and clips the parts outside it. Wrap several widgets in a `column` to scroll them together.
+
+`~height_units` requests a height from 1 to 4096 standard button heights. The default is five.  At
+scale 1, one unit is 20 pixels. The parent can give the scroll view more height. Use a `column`
+around the scroll view if you want the requested height instead of the full window height.
+
+BUI keeps the scroll position and shows a scrollbar when the child is taller than the viewport.  An
+inner scroll view passes wheel input to its parent when it reaches the end in that direction.
+Scrolling does not send a position message. The child stays mounted and can still send its own
+messages, such as a click or slider change.
 
 ## Text input
 

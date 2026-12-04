@@ -87,6 +87,60 @@ let test_grid () =
   expect_invalid (fun () -> Widget.grid ~columns:0 []);
   expect_invalid (fun () -> Widget.grid ~columns:4097 [])
 
+let test_scroll () =
+  let child = Widget.column ~spacing:0
+    (List.init 8 (fun i -> Widget.button ~text:(Printf.sprintf "Row %d" i) ~on_click:(`Row i) ()))
+  in
+  let view = Widget.column ~spacing:0
+    [ Widget.scroll ~height_units:2 child;
+      Widget.button ~text:"Footer" ~on_click:`Footer () ]
+  in
+  with_view [] (fun model msg -> App.Continue (msg :: model)) view (fun t ->
+    let before = Offscreen.rgb t in
+    Offscreen.scroll t ~x:10 ~y:10 (Notches 1);
+    let after = Offscreen.rgb t in
+    assert (not (Bytes.equal before after));
+    let below_viewport pixels = Bytes.sub pixels (44 * 160 * 3) (36 * 160 * 3) in
+    assert (Bytes.equal (below_viewport before) (below_viewport after));
+    assert (Offscreen.model t = []);
+    click t;
+    Offscreen.click t ~x:10 ~y:50;
+    Offscreen.click t ~x:10 ~y:68;
+    expect_invalid (fun () -> Offscreen.scroll t ~x:(-1) ~y:10 (Notches 1));
+    expect_invalid (fun () -> Offscreen.scroll t ~x:10 ~y:10 (Notches min_int));
+    expect_invalid (fun () -> Offscreen.scroll t ~x:10 ~y:10 (Pixels nan));
+    Offscreen.scroll t ~x:10 ~y:10 (Pixels (-4096.));
+    (* Two half-pixel steps move the last pixel of row 0 past the pointer. *)
+    for _ = 1 to 2 do
+      Offscreen.scroll t ~x:10 ~y:19 (Pixels 0.5);
+      Offscreen.click t ~x:10 ~y:19
+    done;
+    (* A click below the thumb jumps to the end without clicking a row. *)
+    Offscreen.click t ~x:155 ~y:35;
+    click t;
+    assert (List.rev (Offscreen.model t) = [ `Row 2; `Footer; `Row 0; `Row 1; `Row 6 ]));
+  expect_invalid (fun () -> Widget.scroll ~height_units:0 child);
+  expect_invalid (fun () -> Widget.scroll ~height_units:4097 child)
+
+let test_nested_scroll () =
+  let row label msg = Widget.button ~text:label ~on_click:msg () in
+  let inner = Widget.scroll ~height_units:2
+    (Widget.column ~spacing:0 (List.init 4 (fun i -> row "Inner" (`Inner i))))
+  in
+  let outer = Widget.scroll ~height_units:3
+    (Widget.column ~spacing:0 (inner :: List.init 4 (fun i -> row "Outer" (`Outer i))))
+  in
+  with_view [] (fun model msg -> App.Continue (msg :: model)) (Widget.column [ outer ]) (fun t ->
+    let scroll_and_click notches =
+      Offscreen.scroll t ~x:10 ~y:10 (Notches notches);
+      click t
+    in
+    scroll_and_click 1;
+    scroll_and_click 1;
+    scroll_and_click (-1);
+    scroll_and_click (-1);
+    assert (List.rev (Offscreen.model t) = [ `Inner 2; `Outer 0; `Inner 2; `Inner 0 ]))
+
 let test_enabled () =
   let view =
     Widget.column ~spacing:0
@@ -152,6 +206,8 @@ let () =
   test_checkbox ();
   test_slider ();
   test_grid ();
+  test_scroll ();
+  test_nested_scroll ();
   test_enabled ();
   test_lifetime ();
   test_validation_and_cleanup ();

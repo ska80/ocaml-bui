@@ -69,7 +69,9 @@ widgets. `App.run` uses BUI's native window host and `Offscreen` uses the same w
 renderer. If you request a GPU, BUI can fall back to software rendering. Linux X11 is the tested
 window host.
 
-Add scrolling containers after their size and input rules have tests. Specify how updates identify
-widgets and preserve focus before adding changes to the tree structure. Keep these additions
-separate from the raw C API. Multiple windows, accessibility extensions, and support for other
-platforms are outside the current scope.
+The scroll view keeps its position in BUI. It clips its child rather than removing offscreen
+widgets. The binding does not rebuild the child when the user scrolls.
+
+Specify how updates identify widgets and preserve focus before adding changes to the tree
+structure. Keep these additions separate from the raw C API. Multiple windows, accessibility
+extensions, and support for other platforms are outside the current scope.

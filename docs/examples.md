@@ -114,6 +114,29 @@ Widget.column ~padding:12 ~spacing:8
       ~on_change:(fun text -> Edit text) () ]
 ```
 
+## Scroll a list
+
+Run [`examples/scroll_list.ml`](../examples/scroll_list.ml). The app shows 30 buttons in a scroll
+view. Use the wheel over the list or drag its scrollbar to reach later items. Click a button to show
+its number above the list. The Close button stays below the list.
+
+```sh
+BUI_WINDOW_BACKEND=x11 opam exec -- dune exec ./examples/scroll_list.exe
+```
+
+The list uses a `column` as the one child of `Widget.scroll`. The scroll view requests a height of
+eight standard buttons. It keeps all the rows mounted while BUI shows only the visible part.
+
+```ocaml
+let rows =
+  List.init 30 (fun index ->
+      let item = index + 1 in
+      Widget.button ~text:(Printf.sprintf "Item %02d" item)
+        ~on_click:(Select item) ())
+in
+Widget.scroll ~height_units:8 (Widget.column ~spacing:4 rows)
+```
+
 ## Draw without a display
 
 The dashboard also writes a PPM image, a file that holds raw color pixels. This mode uses
@@ -127,4 +150,6 @@ opam exec -- dune exec ./examples/dashboard.exe -- --ppm dashboard.ppm
 before the bytes. For pointer tests, use `Offscreen.click` or `Offscreen.drag`. Click the text field
 before sending `Offscreen.keys t [Text "flower"; Enter]`. Open a dropdown with a click, then send
 `[Down; Enter]` to pick the next choice. See [`test/test_inputs.ml`](../test/test_inputs.ml) for
-complete tests that read the model after input.
+complete tests that read the model after input. To scroll a view without a mouse, send
+`Offscreen.scroll t ~x:20 ~y:48 (Notches 1)`. Set the point inside the viewport and use a positive
+delta to see later rows. Use `Pixels` for a precise delta, such as `Pixels 20.5`.

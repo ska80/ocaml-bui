@@ -1,4 +1,4 @@
 (executables
- (names hello dashboard form notes)
+ (names hello dashboard form notes scroll_list)
  (libraries bui)
  (modes exe byte))

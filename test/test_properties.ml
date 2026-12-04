@@ -198,6 +198,60 @@ let dropdown_events =
         (List.concat_map (fun x -> [ x; x ]) attempts);
       true)
 
+let scroll_events =
+  (* At scale 1 these unpadded buttons are 20 px high, and the viewport is 60 px. *)
+  let row_height, viewport = (20, 60) in
+  let probes =
+    Gen.pair (Gen.int_range (-159) 159) (Gen.int_range 0 (viewport - 1))
+  in
+  let input =
+    Gen.pair (Gen.int_range 1 12) (Gen.list_size (Gen.int_range 1 24) probes)
+  in
+  let show_probe (half_pixels, y) =
+    Printf.sprintf "%g px at y=%d" (float_of_int half_pixels /. 2.) y
+  in
+  Test.make ~name:"Scrolling reveals the expected rows and stops at the bounds"
+    ~count:100
+    ~print:(Print.pair Print.int (Print.list show_probe))
+    input
+    (fun (count, probes) ->
+      let rows =
+        List.init count (fun i ->
+            Widget.button ~text:(string_of_int i) ~on_click:i ())
+      in
+      let scroll =
+        Widget.scroll ~height_units:3 (Widget.column ~spacing:0 rows)
+      in
+      (* A parent column assigns the requested height instead of filling the raster. *)
+      let view = Widget.column [ scroll ] in
+      let max_offset = max 0 ((count * row_height) - viewport) in
+      with_view []
+        (fun messages row -> App.Continue (row :: messages))
+        view
+        (fun t ->
+          let step (offset, remainder, expected) ((delta, y) as probe) =
+            (* Use integer half-pixels in the model. BUI does not carry a
+             remainder past the end it is moving toward. *)
+            let total = remainder + delta in
+            let whole = total / 2 in
+            let next = min max_offset (max 0 (offset + whole)) in
+            let at_end =
+              (delta < 0 && next = 0) || (delta > 0 && next = max_offset)
+            in
+            let remainder = if at_end then 0 else total - (2 * whole) in
+            Offscreen.scroll t ~x:12 ~y (Pixels (float_of_int delta /. 2.));
+            Offscreen.click t ~x:12 ~y;
+            let hit = (next + y) / row_height in
+            let expected = if hit < count then hit :: expected else expected in
+            check_equal
+              (Printf.sprintf "%s, expected offset %d" (show_probe probe) next)
+              (fun rows -> Print.list Print.int (List.rev rows))
+              expected (Offscreen.model t);
+            (next, remainder, expected)
+          in
+          ignore (List.fold_left step (0, 0, []) probes));
+      true)
+
 let () =
   QCheck_base_runner.run_tests_main
-    [ text_events; text_area_events; dropdown_events ]
+    [ text_events; text_area_events; dropdown_events; scroll_events ]

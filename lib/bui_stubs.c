@@ -474,6 +474,22 @@ CAMLprim value ocaml_bui_gesture(value handle, value x0, value y0, value x1, val
   return Val_unit;
 }
 
+CAMLprim value ocaml_bui_wheel(value handle, value x, value y, value delta)
+{
+  struct session *s = Session_val(handle);
+  (void)render(s);
+  BK_wheel(s->context, Int_val(x), Int_val(y), Int_val(delta), 0);
+  return Val_unit;
+}
+
+CAMLprim value ocaml_bui_scroll_px(value handle, value x, value y, value dy)
+{
+  struct session *s = Session_val(handle);
+  (void)render(s);
+  BK_scroll_px(s->context, Int_val(x), Int_val(y), 0.0f, (float)Double_val(dy), 0);
+  return Val_unit;
+}
+
 CAMLprim value ocaml_bui_key(value handle, value text, value keysym)
 {
   BKContext *ctx = Session_val(handle)->context;

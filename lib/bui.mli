@@ -50,6 +50,14 @@ module Widget : sig
   (** Lay out children left to right, then top to bottom, in equal-width
       columns. [columns] must be in 1 to 4096. BUI sets the gaps. *)
 
+  val scroll : ?height_units:int -> ('model, 'msg) element -> ('model, 'msg) element
+  (** A vertical viewport for one child. The viewport clips the part of the
+      child outside its bounds. [height_units] requests a height in standard
+      button heights (1 to 4096, default 5). The parent can give it more room.
+      BUI owns the scroll position and shows a scrollbar when the child
+      exceeds the viewport height. The viewport does not send scroll-position
+      messages. Its child can still handle scroll input. *)
+
   val label : ('model, string) Value.t -> ('model, 'msg) element
   val separator : unit -> ('model, 'msg) element
 
@@ -122,6 +130,8 @@ module Offscreen : sig
     | Enter | Escape | Tab | Backspace | Delete
     | Left | Right | Up | Down | Home | End
 
+  type scroll_delta = Notches of int | Pixels of float
+
   val with_view :
     width:int -> height:int -> init:'model ->
     update:('model -> 'msg -> 'model App.action) -> ('model, 'msg) element ->
@@ -143,6 +153,14 @@ module Offscreen : sig
   (** Send input in raster pixels, with the origin at the top left. Each
       point must be inside the raster. After [Quit], no more input is allowed.
       If input handling raises an exception, the view becomes unusable. *)
+
+  val scroll : ('model, 'msg) t -> x:int -> y:int -> scroll_delta -> unit
+  (** Send one vertical scroll event at a point inside the raster. Positive
+      deltas scroll toward the bottom. Negative deltas scroll toward the top.
+      [Notches] sends a wheel delta. [Pixels] sends a precise delta, and BUI
+      can accumulate fractions of a pixel. Deltas must be finite and in
+      -4096 to 4096. Zero has no effect. The same rules for [Quit] and
+      exceptions apply. *)
 
   val keys : ('model, 'msg) t -> key list -> unit
   (** Send keyboard input without modifiers. Use [click] to focus a text
