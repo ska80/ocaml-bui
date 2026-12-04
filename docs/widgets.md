@@ -16,6 +16,7 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | `label` | A string `Value.t` | `label` |
 | `separator` | No parameters apart from `()` | `separator` |
 | `button` | Text, a message to send on click, and optional enabled state | `button` |
+| `menu_button` | Text and a fixed list of menu entries | `menubutton` |
 | `checkbox` | Label, `bool` value, `bool`-to-message function, and optional enabled state | `checkbox` |
 | `slider` | Label, limits, `float` value, `float`-to-message function, and optional enabled state | `slider` |
 | `swatch` | Label, `Color.t` value, color change handler, and optional enabled state | `swatch` |
@@ -136,6 +137,19 @@ defaults to 4096 pixels.
 The decoder accepts at most 32 MiB of encoded input and 32 Mi pixels at the source size. GIF returns
 `Unsupported_format` because the pinned BUI decoder reads uninitialized memory. Both calls return
 `Error` if they cannot produce an image. Use `Image.error_message` for a diagnostic.
+
+## Menu buttons
+
+`Widget.menu_button` opens a BUI menu. Use `Menu.action` to give an entry a label and a message.
+Use `Menu.separator` to divide groups. Use `Menu.submenu` to place entries in a separate menu under
+a label.
+
+Pick an entry with the mouse or with Up, Down, and Enter. Right opens a highlighted submenu, and
+Left returns to its parent menu. Set `~enabled:false` on an action or submenu to disable it.
+Actions under a disabled submenu stay disabled in menu search results.
+
+Menu entries stay fixed for the life of the button. An action's `~shortcut` displays a hint only.
+Register the key separately with `~shortcuts` to send the same message from the keyboard.
 
 ## Text input
 

@@ -99,6 +99,33 @@ type ('model, 'msg) element =
 val spec : ('model, 'msg) element -> ('model, 'msg) spec
 (** Use the description of a built-in element to define your own [Element]. *)
 
+module Shortcut : sig
+  type key = Letter of char | Digit of int | Function of int | Escape
+  type t
+
+  val make : ?ctrl:bool -> ?shift:bool -> ?alt:bool -> key -> t
+  (** Combine a key with modifiers. Letters are ASCII and ignore case.
+      Digits are in 0 to 9 and cannot use Shift. Function keys are in
+      1 to 12. Invalid keys raise [Invalid_argument]. *)
+
+  val label : t -> string
+  (** The display text for a shortcut, such as ["Ctrl+R"]. *)
+end
+
+module Menu : sig
+  type 'msg t
+
+  val action : ?enabled:bool -> ?shortcut:Shortcut.t -> label:string -> 'msg -> 'msg t
+  (** An action sends its message when picked. The label must be nonempty
+      and cannot be ["-"]. [shortcut] only adds a display hint. Register
+      the binding with {!App.run} to handle the key. *)
+
+  val submenu : ?enabled:bool -> label:string -> 'msg t list -> 'msg t
+  (** A nonempty group of entries that opens as a submenu. *)
+
+  val separator : 'msg t
+end
+
 module Widget : sig
   val column :
     ?padding:int -> ?spacing:int -> ('model, 'msg) element list ->
@@ -141,6 +168,10 @@ module Widget : sig
   val button :
     ?enabled:('model, bool) Value.t -> text:string -> on_click:'msg -> unit ->
     ('model, 'msg) element
+
+  val menu_button :
+    text:string -> items:'msg Menu.t list -> unit -> ('model, 'msg) element
+  (** Open a native menu with a fixed, nonempty list of entries. *)
 
   val checkbox :
     ?enabled:('model, bool) Value.t -> label:string ->
@@ -243,16 +274,6 @@ module Widget : sig
 
   val progress : ('model, float) Value.t -> ('model, 'msg) element
   (** The fraction must be finite and between 0 and 1, inclusive. *)
-end
-
-module Shortcut : sig
-  type key = Letter of char | Digit of int | Function of int | Escape
-  type t
-
-  val make : ?ctrl:bool -> ?shift:bool -> ?alt:bool -> key -> t
-  (** Combine a key with modifiers. Letters are ASCII and ignore case.
-      Digits are in 0 to 9 and cannot use Shift. Function keys are in
-      1 to 12. Invalid keys raise [Invalid_argument]. *)
 end
 
 module App : sig

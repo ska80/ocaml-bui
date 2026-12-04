@@ -43,10 +43,17 @@ struct tree_items {
   struct tree_entry entries[];
 };
 
+struct menu_actions {
+  struct menu_actions *next;
+  size_t count;
+  intnat ids[];
+};
+
 struct listener {
   intnat ids[SUBSCRIPTION_COUNT];
   int tab_page;
   struct tree_items *tree;
+  struct menu_actions *menu;
 };
 
 struct event {
@@ -170,7 +177,7 @@ static void clear_tree_refs(struct tree_items *tree)
 
 /* Non-null refs mark nodes and tree items as host-owned. Clear them before
    the kit frees the widget and its items recursively. */
-static void clear_listeners(BKNode *node)
+static void clear_listeners(BKNode *node, struct menu_actions **menus)
 {
   struct listener *listener = BK_node_ref(node);
   if (listener) {
@@ -178,20 +185,32 @@ static void clear_listeners(BKNode *node)
       clear_tree_refs(listener->tree);
       free(listener->tree);
     }
+    if (listener->menu) {
+      listener->menu->next = *menus;
+      *menus = listener->menu;
+    }
     BK_node_set_ref(node, NULL);
     free(listener);
   }
   const int count = BK_node_child_count(node);
   for (int i = 0; i < count; ++i) {
-    clear_listeners(BK_node_child(node, i));
+    clear_listeners(BK_node_child(node, i), menus);
   }
 }
 
 static void free_subtree(BKNode *node)
 {
   if (node) {
-    clear_listeners(node);
+    struct menu_actions *menus = NULL;
+    clear_listeners(node, &menus);
     BK_node_free(node);
+    /* Copies of the menu can borrow action refs until node teardown closes
+       its popups and releases the stored menu specification. */
+    while (menus) {
+      struct menu_actions *next = menus->next;
+      free(menus);
+      menus = next;
+    }
   }
 }
 
@@ -581,9 +600,94 @@ static struct listener *get_listener(BKNode *n)
     }
     l->tab_page = -1;
     l->tree = NULL;
+    l->menu = NULL;
     BK_node_set_ref(n, l);
   }
   return l;
+}
+
+static void free_menu_specs(BKMenuSpec *items, size_t count)
+{
+  for (size_t i = 0; i < count; ++i) {
+    if (items[i].sub) {
+      free_menu_specs((BKMenuSpec *)items[i].sub, (size_t)items[i].nsub);
+    }
+  }
+  free(items);
+}
+
+static BKMenuSpec *build_menu_specs(value entries, struct menu_actions *actions, size_t *next)
+{
+  const mlsize_t count = Wosize_val(entries);
+  if (!count || count > INT_MAX || count > SIZE_MAX / sizeof(BKMenuSpec)) {
+    return NULL;
+  }
+  BKMenuSpec *items = calloc(count, sizeof(*items));
+  if (!items) {
+    return NULL;
+  }
+  for (mlsize_t i = 0; i < count; ++i) {
+    const value entry = Field(entries, i);
+    BKMenuSpec *item = &items[i];
+    item->checked = -1;
+    if (Is_long(entry)) { /* Native.Menu_separator */
+      continue;
+    }
+    item->text = String_val(Field(entry, 0));
+    item->enabled = Bool_val(Field(entry, 1));
+    if (Tag_val(entry) == 0) { /* Native.Menu_action */
+      if (*next >= actions->count) {
+        free_menu_specs(items, count);
+        return NULL;
+      }
+      const char *hint = String_val(Field(entry, 2));
+      item->shortcut = hint[0] ? hint : NULL;
+      intnat *id = &actions->ids[(*next)++];
+      *id = Long_val(Field(entry, 3));
+      item->ref = id;
+    }
+    else { /* Native.Menu_submenu */
+      const value children = Field(entry, 2);
+      item->sub = build_menu_specs(children, actions, next);
+      if (!item->sub) {
+        free_menu_specs(items, count);
+        return NULL;
+      }
+      item->nsub = (int)Wosize_val(children);
+    }
+  }
+  return items;
+}
+
+CAMLprim value ocaml_bui_menu_items(value node, value entries, value action_count)
+{
+  BKNode *n = Node_val(node);
+  struct listener *l = get_listener(n);
+  const intnat count = Long_val(action_count);
+  if (count < 0 || (uintnat)count > (SIZE_MAX - sizeof(struct menu_actions)) / sizeof(intnat)) {
+    caml_invalid_argument("Bui: Too many menu actions.");
+  }
+  if (l->menu) {
+    caml_failwith("Bui: A menu was mounted twice.");
+  }
+  struct menu_actions *actions = malloc(sizeof(*actions) + (size_t)count * sizeof(*actions->ids));
+  if (!actions) {
+    caml_raise_out_of_memory();
+  }
+  actions->count = (size_t)count;
+  actions->next = NULL;
+  size_t next = 0;
+  BKMenuSpec *items = build_menu_specs(entries, actions, &next);
+  if (!items) {
+    free(actions);
+    caml_raise_out_of_memory();
+  }
+  /* The kit copies the labels and submenu arrays, but retains action refs. */
+  actions->count = next;
+  BK_menubutton_set_items(n, items, (int)Wosize_val(entries));
+  l->menu = actions;
+  free_menu_specs(items, Wosize_val(entries));
+  return Val_unit;
 }
 
 CAMLprim value ocaml_bui_tree_items(value node, value descriptions)
@@ -736,6 +840,22 @@ static void push_event(struct session *s, struct event event, const char *text)
   s->events[s->count++] = event;
 }
 
+static intnat registered_call_id(const intnat *ids, size_t count, const void *ref)
+{
+  if (!ref || !count) {
+    return -1;
+  }
+  const uintptr_t address = (uintptr_t)ref, base = (uintptr_t)ids;
+  if (address < base) {
+    return -1;
+  }
+  const uintptr_t offset = address - base;
+  if (offset % sizeof(*ids) != 0 || offset / sizeof(*ids) >= count) {
+    return -1;
+  }
+  return ids[offset / sizeof(*ids)];
+}
+
 /* Runs inside the C kit. It must not touch the OCaml runtime. */
 static void emit(void *data, BKNode *node, int kind, void *ref, double a, double b)
 {
@@ -744,15 +864,19 @@ static void emit(void *data, BKNode *node, int kind, void *ref, double a, double
   if (s->event_oom) {
     return;
   }
-  if (kind == BK_EV_CALL && !node && ref) {
-    /* Other kit APIs can emit CALL too. Only accept a registered shortcut
-       reference, never dereference an unrelated pointer. */
-    for (size_t i = 0; i < s->shortcut_count; ++i) {
-      if (ref == &s->shortcut_ids[i]) {
-        push_event(s, (struct event){.tag = EVENT_CLICKED, .id = s->shortcut_ids[i]}, NULL);
-        break;
+  if (kind == BK_EV_CALL) {
+    /* Match a shortcut or a menu owned by this node, not other kit calls. */
+    intnat id = -1;
+    if (!node) {
+      id = registered_call_id(s->shortcut_ids, s->shortcut_count, ref);
+    }
+    else {
+      const struct listener *owner = BK_node_ref(node);
+      if (owner && owner->menu) {
+        id = registered_call_id(owner->menu->ids, owner->menu->count, ref);
       }
     }
+    push_event(s, (struct event){.tag = EVENT_CLICKED, .id = id}, NULL);
     return;
   }
   if (!node ||

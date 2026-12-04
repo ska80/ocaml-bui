@@ -15,6 +15,19 @@ let update model = function
   | Set_amount amount -> App.Continue { model with amount }
   | Close -> App.Quit
 
+let increment_key = Shortcut.make ~ctrl:true (Shortcut.Letter 'i')
+let reset_key = Shortcut.make ~ctrl:true (Shortcut.Letter 'r')
+let close_key = Shortcut.make Shortcut.Escape
+let shortcuts = [ increment_key, Increment; reset_key, Reset; close_key, Close ]
+
+let actions =
+  [ Menu.action ~label:"Add one" ~shortcut:increment_key Increment;
+    Menu.action ~label:"Reset" ~shortcut:reset_key Reset;
+    Menu.separator;
+    Menu.submenu ~label:"Slider"
+      [ Menu.action ~label:"Enable slider" (Enable true);
+        Menu.action ~label:"Disable slider" (Enable false) ] ]
+
 module Controls : Element with type model = state and type msg = message = struct
   type model = state
   type msg = message
@@ -35,16 +48,12 @@ let view : (state, message) element =
   W.column ~padding:12 ~spacing:8
     [ W.label (V.from_model (fun m -> Printf.sprintf "Clicks: %d" m.clicks));
       W.row ~spacing:8
-        [ W.button ~text:"Add one (Ctrl+I)" ~on_click:Increment ();
-          W.button ~text:"Reset (Ctrl+R)" ~on_click:Reset () ];
+        [ W.menu_button ~text:"Actions" ~items:actions ();
+          W.button ~text:"Add one" ~on_click:Increment ();
+          W.button ~text:"Reset" ~on_click:Reset () ];
       W.separator ();
       (module Controls);
       W.button ~text:"Close (Esc)" ~on_click:Close () ]
-
-let shortcuts =
-  [ Shortcut.make ~ctrl:true (Shortcut.Letter 'i'), Increment;
-    Shortcut.make ~ctrl:true (Shortcut.Letter 'r'), Reset;
-    Shortcut.make Shortcut.Escape, Close ]
 
 let width, height = (360, 240)
 

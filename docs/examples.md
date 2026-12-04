@@ -85,6 +85,27 @@ Pass the same pairs to `Offscreen.with_view` for a test. Use `Offscreen.keys` wi
 a key with modifiers. Native editors and popups still get priority. See [Keyboard
 shortcuts](design.md#keyboard-shortcuts) for the rules.
 
+## Group actions in a menu
+
+In the dashboard, open Actions. It offers Add one and Reset, plus a Slider submenu. The Reset entry
+shows Ctrl+R and sends the same `Reset` message as the shortcut.
+
+```ocaml
+let reset_key = Shortcut.make ~ctrl:true (Shortcut.Letter 'r')
+
+let actions =
+  [ Menu.action ~label:"Reset" ~shortcut:reset_key Reset;
+    Menu.separator;
+    Menu.submenu ~label:"Slider"
+      [ Menu.action ~label:"Enable slider" (Enable true);
+        Menu.action ~label:"Disable slider" (Enable false) ] ]
+
+let menu = Widget.menu_button ~text:"Actions" ~items:actions ()
+```
+
+The shortcut hint is only text on the menu. Pass `(reset_key, Reset)` in `~shortcuts` to bind
+Ctrl+R. See [Menu buttons](widgets.md#menu-buttons) for menu navigation.
+
 ## Add a text field and a dropdown
 
 Run [`examples/form.ml`](../examples/form.ml) to preview an image file name. Type a name and pick

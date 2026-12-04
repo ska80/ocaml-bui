@@ -5,6 +5,11 @@ module Native = struct
   type image_decode = Invalid_data | Image_limit | Disabled_gif | Decoded of int * int * string
   [@@warning "-37"]
 
+  type menu_entry =
+    | Menu_separator
+    | Menu_action of string * bool * string * int
+    | Menu_submenu of string * bool * menu_entry array
+
   type _ event_kind =
     | Click : unit event_kind
     | Number_change : float event_kind
@@ -49,6 +54,7 @@ module Native = struct
   external next_event : session -> event = "ocaml_bui_next_event"
   external context : session -> unit = "ocaml_bui_context"
   external bind_shortcuts : session -> (string * int) array -> unit = "ocaml_bui_bind_shortcuts"
+  external menu_items : node -> menu_entry array -> int -> unit = "ocaml_bui_menu_items"
 
   external open_window : session -> string -> int -> int -> bool option -> unit
     = "ocaml_bui_open_window"
@@ -102,6 +108,11 @@ module Shortcut = struct
     let combo = (if ctrl then "ctrl+" else "") ^ (if shift then "shift+" else "")
       ^ (if alt then "alt+" else "") ^ keysym in
     { keysym; modifiers; combo }
+
+  let label t =
+    let prefix bit text = if t.modifiers land bit <> 0 then text else "" in
+    let key = if String.length t.keysym = 1 then String.uppercase_ascii t.keysym else t.keysym in
+    prefix 1 "Ctrl+" ^ prefix 2 "Shift+" ^ prefix 4 "Alt+" ^ key
 end
 
 module Color = struct
@@ -141,6 +152,28 @@ let text_line text =
   utf8_text text;
   if String.contains text '\n' || String.contains text '\r' then
     invalid "Text must not contain line breaks."
+
+module Menu = struct
+  type 'msg t =
+    | Separator
+    | Action of string * bool * Shortcut.t option * 'msg
+    | Submenu of string * bool * 'msg t list
+
+  let check_label label =
+    text_line label;
+    if label = "" || label = "-" then invalid "A menu label must not be empty or a single hyphen."
+
+  let action ?(enabled = true) ?shortcut ~label message =
+    check_label label;
+    Action (label, enabled, shortcut, message)
+
+  let submenu ?(enabled = true) ~label entries =
+    check_label label;
+    if entries = [] then invalid "A submenu must contain an entry.";
+    Submenu (label, enabled, entries)
+
+  let separator = Separator
+end
 
 module Tree = struct
   type 'item t = { value : 'item; label : string; expanded : bool; children : 'item t list }
@@ -299,10 +332,13 @@ let register runtime listener =
   Hashtbl.add runtime.listeners id listener;
   id
 
-let listen mounting node kind to_message =
+let register_mounted mounting kind to_message =
   let id = register mounting.runtime (Listen (kind, to_message)) in
-  Native.listen node kind id;
-  mounting.listener_ids <- id :: mounting.listener_ids
+  mounting.listener_ids <- id :: mounting.listener_ids;
+  id
+
+let listen mounting node kind to_message =
+  Native.listen node kind (register_mounted mounting kind to_message)
 
 module Widget = struct
   let layout kind ?padding ?spacing children =
@@ -350,6 +386,28 @@ module Widget = struct
       Native.set_text n "text" text;
       property m enabled (set_bool n "enabled");
       listen m n Native.Click (fun () -> on_click))
+
+  let menu_button ~text ~items () =
+    text_line text;
+    if items = [] then invalid "A menu button must contain an entry.";
+    leaf "menubutton" (fun m n ->
+      Native.set_text n "text" text;
+      let action_count = ref 0 in
+      let rec pack enabled entries = Array.of_list (List.map (entry enabled) entries)
+      and entry parent_enabled = function
+        | Menu.Separator -> Native.Menu_separator
+        | Menu.Action (label, enabled, shortcut, message) ->
+            incr action_count;
+            let id = register_mounted m Native.Click (fun () -> message) in
+            let hint = match shortcut with None -> "" | Some key -> Shortcut.label key in
+            Native.Menu_action (label, parent_enabled && enabled, hint, id)
+        | Menu.Submenu (label, enabled, entries) ->
+            (* Native menu search flattens submenus into individual actions. *)
+            let enabled = parent_enabled && enabled in
+            Native.Menu_submenu (label, enabled, pack enabled entries)
+      in
+      let native_items = pack true items in
+      Native.menu_items n native_items !action_count)
 
   let checkbox ?(enabled = Value.const true) ~label ~value ~on_change () =
     no_nul label;

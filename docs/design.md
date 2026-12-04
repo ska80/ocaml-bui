@@ -61,7 +61,9 @@ first. For example, Ctrl+C over a value widget copies its value. Escape closes a
 it can send an application message. These shortcuts do not register keys outside the app.
 
 The C kit matches the key and queues a message index. OCaml runs `update` after the native input
-batch returns. No shortcut calls application code from inside BUI.
+batch returns. No shortcut calls application code from inside BUI. Native menu actions use the same
+message queue. The binding keeps their native indices until BUI frees both the button and its
+popups.
 
 ## Themes
 

@@ -763,6 +763,45 @@ let shortcut_dispatch =
       check_equal "Shortcut messages" (Print.list Print.int) expected actual;
       true)
 
+let menu_navigation =
+  let enabled = Gen.list_size (Gen.int_range 1 5) Gen.bool in
+  let input = Gen.pair enabled (Gen.int_range 1 16) in
+  Test.make ~name:"Menu navigation skips disabled actions and separators"
+    ~count:100
+    ~print:(Print.pair (Print.list Print.bool) Print.int)
+    input
+    (fun (enabled, steps) ->
+      let items =
+        List.mapi
+          (fun id enabled ->
+            Menu.action ~enabled ~label:(Printf.sprintf "Action %d" id) id)
+          enabled
+        |> List.concat_map (fun item -> [ item; Menu.separator ])
+      in
+      let ids =
+        List.init (List.length enabled) Fun.id |> List.filter (List.nth enabled)
+      in
+      let expected =
+        match ids with
+        | [] -> []
+        | _ -> [ List.nth ids ((steps - 1) mod List.length ids) ]
+      in
+      let view =
+        Widget.column [ Widget.menu_button ~text:"Actions" ~items () ]
+      in
+      let actual =
+        Offscreen.with_view ~width:240 ~height:220 ~init:[]
+          ~update:(fun events msg -> App.Continue (msg :: events))
+          view
+          (fun t ->
+            Offscreen.click t ~x:12 ~y:10;
+            Offscreen.keys t
+              (List.init steps (fun _ -> Offscreen.Down) @ [ Enter ]);
+            Offscreen.model t)
+      in
+      check_equal "Menu action messages" (Print.list Print.int) expected actual;
+      true)
+
 let () =
   QCheck_base_runner.run_tests_main
     [
@@ -780,4 +819,5 @@ let () =
       image_pixels;
       decoded_pixels;
       shortcut_dispatch;
+      menu_navigation;
     ]
