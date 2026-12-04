@@ -88,8 +88,8 @@ bytecode. See [the examples](examples.md) to open a window or save an image afte
 
 QCheck2 generates input sequences and makes sure that their results match a small model.  [The
 property tests](../test/test_properties.ml) cover text edits, dropdowns, tabs, panel layout,
-scrolling, keyed lists, themes, swatches, list and tree navigation, images, keyboard shortcuts, and
-menus. `qcheck-core` is only a test dependency. If you only want to build the library, omit
+scrolling, keyed lists, themes, swatches, list and tree navigation, images, shortcuts, menus, and
+numeric inputs. `qcheck-core` is only a test dependency. If you only want to build the library, omit
 `--with-test` and build `@install` instead of `@all`.
 
 On failure, QCheck prints the seed and reduces the input to a smaller case. A seed is the number

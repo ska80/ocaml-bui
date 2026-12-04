@@ -802,6 +802,56 @@ let menu_navigation =
       check_equal "Menu action messages" (Print.list Print.int) expected actual;
       true)
 
+let number_commits =
+  let input = Gen.pair (Gen.int_range (-120) 120) (Gen.int_range 1 12) in
+  let edit text field =
+    with_view []
+      (fun changes value -> App.Continue (value :: changes))
+      (Widget.column [ field ])
+      (fun t ->
+        Offscreen.click t ~x:80 ~y:10;
+        Offscreen.keys t [ Text text; Enter ];
+        Offscreen.model t)
+  in
+  let floor_div numerator denominator =
+    let quotient = numerator / denominator in
+    if numerator mod denominator < 0 then quotient - 1 else quotient
+  in
+  Test.make ~name:"Numeric editors commit bounded floats and integers"
+    ~count:100 ~print:(Print.pair Print.int Print.int) input
+    (fun (numerator, denominator) ->
+      let text = Printf.sprintf "%d / %d" numerator denominator in
+      let floats =
+        edit text
+          (Widget.float_input ~label:"Value" ~min:(-10.) ~max:10.
+             ~value:(Value.const 0.) ~on_change:Fun.id ())
+      in
+      let expected =
+        min 10.
+          (max (-10.) (float_of_int numerator /. float_of_int denominator))
+      in
+      (match floats with
+      | [] when expected = 0. -> ()
+      | [ value ] when expected <> 0. && Float.abs (value -. expected) < 1e-12
+        ->
+          ()
+      | _ ->
+          Test.fail_reportf "Expected float %g, got %s" expected
+            (Print.list Print.float floats));
+      let integers =
+        edit text
+          (Widget.int_input ~label:"Count" ~min:(-10) ~max:10
+             ~value:(Value.const 0) ~on_change:Fun.id ())
+      in
+      let rounded =
+        floor_div ((2 * numerator) + denominator) (2 * denominator)
+      in
+      let expected = min 10 (max (-10) rounded) in
+      check_equal "Integer changes" (Print.list Print.int)
+        (if expected = 0 then [] else [ expected ])
+        integers;
+      true)
+
 let () =
   QCheck_base_runner.run_tests_main
     [
@@ -820,4 +870,5 @@ let () =
       decoded_pixels;
       shortcut_dispatch;
       menu_navigation;
+      number_commits;
     ]

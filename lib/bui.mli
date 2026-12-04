@@ -185,6 +185,25 @@ module Widget : sig
   (** The limits and their difference must be finite. [min] must be less than
       [max]. The initial and model values must be within these limits. *)
 
+  val float_input :
+    ?enabled:('model, bool) Value.t -> ?step:float -> ?precision:int ->
+    label:string -> min:float -> max:float -> value:('model, float) Value.t ->
+    on_change:(float -> 'msg) -> unit -> ('model, 'msg) element
+  (** An editable number. Click the center to type a number or expression.
+      Enter commits it and Escape discards the edit. The limits must increase
+      within -1e30 to 1e30. Model values must be finite and within the limits.
+      The step is positive, at most 1e30, and defaults to 0.1. Precision
+      requests 0 to 16 decimal places for display and defaults to 3. *)
+
+  val int_input :
+    ?enabled:('model, bool) Value.t -> ?step:int -> label:string -> min:int ->
+    max:int -> value:('model, int) Value.t -> on_change:(int -> 'msg) -> unit ->
+    ('model, 'msg) element
+  (** An editable integer. Limits must increase within the signed 32-bit
+      range. Model values must be within the limits. BUI clamps typed values
+      and rounds to an integer, with ties toward positive infinity. The step
+      is positive, in the signed 32-bit range, and defaults to 1. *)
+
   val text_input :
     ?enabled:('model, bool) Value.t -> ?placeholder:string ->
     ?on_submit:(string -> 'msg) -> value:('model, string) Value.t ->

@@ -233,7 +233,9 @@ If you want a fixed light theme, use `~theme:(Value.const Theme.Light)` instead.
 ## Collapse inspector sections
 
 Run [`examples/inspector.ml`](../examples/inspector.ml). Open Notes and type into the editor.  Close
-and reopen Notes to see the same text. The Appearance header controls a separate panel.
+and reopen Notes to see the same text. The Appearance header controls a separate panel.  Click the
+center of Grid spacing and type `2 * 12`. Try `1 / 3` in Opacity. Press Enter to apply an
+edit. Clear Show grid to disable Grid spacing.
 
 ```sh
 BUI_WINDOW_BACKEND=x11 opam exec -- dune exec ./examples/inspector.exe
@@ -248,6 +250,9 @@ Widget.panel ~title:"Notes" ~expanded:(fun m -> m.notes_open)
   (Widget.text_area ~rows:4 ~value:(Value.from_model (fun m -> m.notes))
      ~on_change:(fun text -> Notes text) ())
 ```
+
+Grid spacing and Opacity use different OCaml types. The grid handler gets an `int`. The opacity
+handler gets a `float`. See [Numeric inputs](widgets.md#numeric-inputs) for limits and editing.
 
 ## Pick an accent color
 

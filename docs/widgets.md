@@ -19,6 +19,8 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | `menu_button` | Text and a fixed list of menu entries | `menubutton` |
 | `checkbox` | Label, `bool` value, `bool`-to-message function, and optional enabled state | `checkbox` |
 | `slider` | Label, limits, `float` value, `float`-to-message function, and optional enabled state | `slider` |
+| `float_input` | Label, limits, `float` value, change handler, and optional step and precision | `number` |
+| `int_input` | Label, limits, `int` value, change handler, and optional step | `number` |
 | `swatch` | Label, `Color.t` value, color change handler, and optional enabled state | `swatch` |
 | `image` | An `Image.t` value, optional fit mode, and optional size request | `image` |
 | `text_input` | Text value and edit handler, plus optional placeholder, submit handler, and enabled state | `text` |
@@ -92,6 +94,21 @@ state. Use a `column` in the body to hold several controls.
 A collapsed body takes no layout space. It loses keyboard focus but stays mounted and keeps its
 widget values. The binding still reads model-dependent properties of a collapsed body. The panel
 uses native BUI buttons and boxes. It does not animate the body or drag other panels open or closed.
+
+## Numeric inputs
+
+Use `float_input` for decimals and `int_input` for whole numbers. Click the center to type a number
+or an expression such as `5 / 2`. Press Enter to commit the result, or Escape to discard the
+edit. BUI ignores invalid expressions and clamps valid results to the given limits.
+
+Click either edge of the field or use Ctrl+wheel to step the value. Drag sideways to change the
+number without typing it. `~step` sets the arrow and wheel step. A float step is positive and at
+most `1e30`. An integer step is a positive signed 32-bit value. The defaults are `0.1` and `1`.
+
+Float limits must increase within -1e30 to 1e30. Precision requests 0 to 16 decimal places for
+display. It does not round the stored value. Integer limits use signed 32-bit values. BUI rounds a
+typed integer result to the nearest integer and rounds ties toward positive infinity. The initial
+and model values must be within their limits.
 
 ## Color swatches
 

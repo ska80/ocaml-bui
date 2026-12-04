@@ -442,6 +442,65 @@ module Widget = struct
         edited number;
         on_change number))
 
+  let number_input ~enabled ~label ~min ~max ~step ~precision ~integer ~encode ~decode ~value ~on_change =
+    text_line label;
+    leaf "number" (fun m n ->
+      Native.set_text n "label" label;
+      Native.set_number n "min" min;
+      Native.set_number n "max" max;
+      Native.set_number n "step" step;
+      Native.set_number n "precision" (float_of_int precision);
+      set_bool n "integer" integer;
+      property m enabled (set_bool n "enabled");
+      let edited = bind m value (fun x -> Native.set_number n "value" (encode x)) in
+      listen m n Native.Number_change (fun number ->
+        let value = decode number in
+        edited value;
+        on_change value))
+
+  let float_input ?(enabled = Value.const true) ?(step = 0.1) ?(precision = 3)
+      ~label ~min ~max ~value ~on_change () =
+    if not (-1e30 <= min && min < max && max <= 1e30) then
+      invalid "Float input limits must increase within -1e30 to 1e30.";
+    if not (0. < step && step <= 1e30) then
+      invalid "A float input step must be positive and at most 1e30.";
+    if precision < 0 || precision > 16 then
+      invalid "Float input precision must be in 0 to 16.";
+    let within x = min <= x && x <= max in
+    let encode x =
+      if not (within x) then invalid "A float input value must be finite and within its limits.";
+      x
+    in
+    let decode x =
+      if not (within x) then failwith "Bui: The C kit returned an invalid float input value.";
+      x
+    in
+    number_input ~enabled ~label ~min ~max ~step ~precision ~integer:false
+      ~encode ~decode ~value ~on_change
+
+  let int_input ?(enabled = Value.const true) ?(step = 1) ~label ~min ~max ~value ~on_change () =
+    (* The kit formats integers using C's signed 32-bit int, not OCaml's int. *)
+    let int32_range x =
+      let x = Int64.of_int x in
+      -2147483648L <= x && x <= 2147483647L
+    in
+    if min >= max || not (int32_range min && int32_range max) then
+      invalid "Integer input limits must increase within the signed 32-bit range.";
+    if step < 1 || not (int32_range step) then
+      invalid "An integer input step must be positive and in the signed 32-bit range.";
+    let encode x =
+      if x < min || x > max then invalid "An integer input value must be within its limits.";
+      float_of_int x
+    in
+    let min = float_of_int min and max = float_of_int max in
+    let decode x =
+      if not (min <= x && x <= max && Float.is_integer x) then
+        failwith "Bui: The C kit returned an invalid integer input value.";
+      int_of_float x
+    in
+    number_input ~enabled ~label ~min ~max ~step:(float_of_int step) ~precision:0 ~integer:true
+      ~encode ~decode ~value ~on_change
+
   let bind_text m n validate value on_change =
     let native = m.runtime.native in
     let edited = bind m value (fun text ->
