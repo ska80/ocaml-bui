@@ -104,9 +104,9 @@ module Tree : sig
   type 'item t
   (** A tree item description with no native resources. *)
 
-  val item : ?expanded:bool -> label:string -> 'item -> 'item t list -> 'item t
-  (** Give an item a label, value, and children. The initial expansion state
-      defaults to true. Labels must be nonempty UTF-8 on one line. *)
+  val item : ?expanded:bool -> ?icon:Icon.t -> label:string -> 'item -> 'item t list -> 'item t
+  (** Give an item a label, value, children, and an optional icon. The initial
+      expansion state defaults to true. Labels must be nonempty UTF-8 on one line. *)
 end
 
 type ('model, 'msg) spec
@@ -298,13 +298,15 @@ module Widget : sig
       model does not send a message. *)
 
   val list_view :
-    ?enabled:('model, bool) Value.t -> ?rows:int ->
+    ?enabled:('model, bool) Value.t -> ?rows:int -> ?icon_of:('item -> Icon.t option) ->
     ?on_rename:('item -> string -> 'msg) -> equal:('item -> 'item -> bool) ->
     items:('item * string) list -> value:('model, 'item) Value.t ->
     on_change:('item -> 'msg) -> unit -> ('model, 'msg) element
   (** A scrollable single-selection list. [items] must be nonempty, with
       distinct values under the pure test [equal]. [value] must match a row.
-      Labels must be nonempty but can repeat. The requested height is [rows]
+      Labels must be nonempty but can repeat. The binding calls [icon_of]
+      once per item when you describe the list. Return [None] for no icon.
+      The requested height is [rows]
       (1 to 4096, default 5). Choosing a different row sends its value to
       [on_change]. A double click or F2 edits a row label in BUI. [on_rename]
       gets that row's value and new label. Renaming does not change its value. *)

@@ -34,9 +34,9 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | `text_area` | Multiline text value and edit handler, plus optional row count and enabled state | `textarea` |
 | `dropdown` | Label, fixed choices, equality function, selected value, change message, and optional enabled state | `dropdown` |
 | `segmented` | Label, fixed choices, equality function, selected value, change handler, and optional orientation and enabled state | `enum` |
-| `list_view` | Fixed rows, a selected value, selection and rename handlers, and an optional row count | `list` |
+| `list_view` | Fixed rows with optional icons, a selected value, handlers for selection and rename, and an optional row count | `list` |
 | `grid_view` | Fixed tiles, a selected value, selection and activation handlers, and optional preview colors | `gridview` |
-| `tree_view` | Tree items, a key function, an optional selection, and handlers for selection, rename, and expansion | `tree` |
+| `tree_view` | Tree items with optional icons, a key function, an optional selection, and handlers for selection, rename, and expansion | `tree` |
 | `progress` | A fraction between `0.` and `1.` | `progress` |
 
 `column`, `keyed_column`, `row`, and `box` take optional `~padding` and `~spacing`. Padding is the
@@ -282,13 +282,16 @@ pairs as `~items`. Values must be distinct under `~equal`. Labels must be nonemp
 repeat. The selected value must match one item. `~rows` requests a height of 1 to 4096 rows and
 defaults to five.
 
+Pass `~icon_of` to choose an icon for each row by its value. The binding calls the function once per
+item when you describe the list. Return `None` to leave a row without an icon.
+
 Click a row to select it. With the pointer over the list, use Up, Down, Home, or End. The wheel
 moves the visible rows without selecting one. A model change to the selected value scrolls that row
 into view without sending a message. A user change sends the row's value to `on_change`.
 
 Double-click a row or press F2 to edit its label. Press Enter to keep the label, or Escape to cancel
 the edit. BUI keeps the renamed label in the list. If you set `on_rename`, it receives the row's
-value and new label. The value does not change, and `~items` supplies only the initial labels.
+value and new label. The value and icon do not change. `~items` supplies only the initial labels.
 
 ## Grid views
 
@@ -307,9 +310,10 @@ before it sends the activation.
 
 ## Tree views
 
-Use `Tree.item` to give an item a label, a value, and a list of children. A branch is an item with
-children. Branches start open unless you set `~expanded:false`. A key identifies an item. Pass a
-`~key` function that returns a distinct, stable string for each item in the tree.
+Use `Tree.item` to give an item a label, a value, and a list of children. Pass `~icon` to show a
+fixed icon beside its label. A branch is an item with children. Branches start open unless you set
+`~expanded:false`. A key identifies an item. Pass a `~key` function that returns a distinct, stable
+string for each item in the tree.
 
 Click the arrow on a branch to open or close it. With the pointer over the tree, use Left or Right
 on a selected branch. BUI keeps the items when a branch closes. Selection messages give the item's

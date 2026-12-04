@@ -339,10 +339,13 @@ BUI_WINDOW_BACKEND=x11 opam exec -- dune exec ./examples/catalog.exe
 ```
 
 Each item pairs an asset ID with its initial label. BUI scrolls the rows without creating one button
-per item. A rename changes the label, not the ID passed to the callbacks.
+per item. `icon_of` supplies the mesh icon for each row. A rename changes the label, not the icon or
+the ID passed to the callbacks.
 
 ```ocaml
+let mesh_icon = Icon.of_name "OUTLINER_OB_MESH" in
 Widget.list_view ~rows:6 ~equal:( = ) ~items
+  ~icon_of:(fun _ -> mesh_icon)
   ~value:(Value.from_model (fun m -> m.selected))
   ~on_change:(fun item -> Choose item)
   ~on_rename:(fun item title -> Rename (item, title)) ()
@@ -359,13 +362,17 @@ highlight.
 BUI_WINDOW_BACKEND=x11 opam exec -- dune exec ./examples/outliner.exe
 ```
 
-A tree describes a hierarchy of items. The example starts Collection closed and uses entry values
-such as `Cube`. BUI can change their visible row numbers without changing these values.
+A tree describes a hierarchy of items. Each item can have its own icon. The example starts
+Collection closed and uses entry values such as `Cube`. BUI can change their visible row numbers
+without changing these values.
 
 ```ocaml
+let mesh = Icon.of_name "OUTLINER_OB_MESH" in
 let collection =
-  Tree.item ~label:"Collection" ~expanded:false Collection
-    [ Tree.item ~label:"Cube" Cube []; Tree.item ~label:"Sphere" Sphere [] ]
+  Tree.item ?icon:(Icon.of_name "OUTLINER_COLLECTION")
+    ~label:"Collection" ~expanded:false Collection
+    [ Tree.item ?icon:mesh ~label:"Cube" Cube [];
+      Tree.item ?icon:mesh ~label:"Sphere" Sphere [] ]
 in
 Widget.tree_view ~rows:7 ~key ~roots:[collection]
   ~selected:(Value.from_model (fun m -> m.selected))

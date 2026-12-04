@@ -26,16 +26,24 @@ let key = function
   | Light -> "light"
 
 let roots =
+  let mesh = Icon.of_name "OUTLINER_OB_MESH" in
   [
-    Tree.item ~label:"Scene" Scene
+    Tree.item
+      ?icon:(Icon.of_name "SCENE_DATA")
+      ~label:"Scene" Scene
       [
-        Tree.item ~label:"Collection" ~expanded:false Collection
+        Tree.item
+          ?icon:(Icon.of_name "OUTLINER_COLLECTION")
+          ~label:"Collection" ~expanded:false Collection
           [
-            Tree.item ~label:"Cube" Cube []; Tree.item ~label:"Sphere" Sphere [];
+            Tree.item ?icon:mesh ~label:"Cube" Cube [];
+            Tree.item ?icon:mesh ~label:"Sphere" Sphere [];
           ];
-        Tree.item ~label:"Camera" Camera [];
+        Tree.item
+          ?icon:(Icon.of_name "OUTLINER_OB_CAMERA")
+          ~label:"Camera" Camera [];
       ];
-    Tree.item ~label:"Light" Light [];
+    Tree.item ?icon:(Icon.of_name "OUTLINER_OB_LIGHT") ~label:"Light" Light [];
   ]
 
 let init = { selected = None; last_rename = None; last_expansion = None }

@@ -48,7 +48,7 @@ module Native = struct
     = "ocaml_bui_set_text_value"
 
   external set_items : node -> string array -> unit = "ocaml_bui_set_items"
-  external tab_icons : node -> string array -> unit = "ocaml_bui_tab_icons"
+  external set_icons : node -> string array -> unit = "ocaml_bui_set_icons"
   external file_filters : node -> string array -> unit = "ocaml_bui_file_filters"
   external grid_colors : node -> Float.Array.t option array -> unit = "ocaml_bui_grid_colors"
   external set_swatch : node -> Float.Array.t -> unit = "ocaml_bui_set_swatch"
@@ -57,7 +57,7 @@ module Native = struct
   external decode_image : string -> int -> int -> image_decode = "ocaml_bui_decode_image"
   external select_tab : node -> int -> unit = "ocaml_bui_select_tab"
   external select_list_row : node -> int -> unit = "ocaml_bui_select_list_row"
-  external tree_items : node -> (string * bool * int) array -> unit = "ocaml_bui_tree_items"
+  external tree_items : node -> (string * bool * int * int) array -> unit = "ocaml_bui_tree_items"
   external select_tree_item : node -> int -> unit = "ocaml_bui_select_tree_item"
   external listen : node -> 'a event_kind -> int -> unit = "ocaml_bui_listen"
   external next_event : session -> event = "ocaml_bui_next_event"
@@ -119,6 +119,7 @@ module Icon = struct
       | id -> Some { id; name }
 
   let name icon = icon.name
+  let optional_name = function None -> "" | Some icon -> icon.name
   let optional_id = function None -> 0 | Some icon -> icon.id
 
   let install node = function
@@ -266,12 +267,18 @@ module File_filter = struct
 end
 
 module Tree = struct
-  type 'item t = { value : 'item; label : string; expanded : bool; children : 'item t list }
+  type 'item t = {
+    value : 'item;
+    label : string;
+    expanded : bool;
+    icon : Icon.t option;
+    children : 'item t list;
+  }
 
-  let item ?(expanded = true) ~label value children =
+  let item ?(expanded = true) ?icon ~label value children =
     text_line label;
     if label = "" then invalid "Tree item labels must not be empty.";
-    { value; label; expanded; children }
+    { value; label; expanded; icon; children }
 end
 
 let max_dimension = 4096
@@ -717,14 +724,17 @@ module Widget = struct
       ~kind:"enum" ~name:"Segmented control" ~allow_dash:true
       ~label ~equal ~choices ~value ~on_change ()
 
-  let list_view ?(enabled = Value.const true) ?(rows = 5) ?on_rename
+  let list_view ?(enabled = Value.const true) ?(rows = 5) ?icon_of ?on_rename
       ~equal ~items ~value ~on_change () =
     let name = "List view" in
     if rows < 1 || rows > max_dimension then invalid "List rows must be in 1 to 4096.";
     let choices = check_choices ~distinct_labels:false ~name ~equal ~allow_dash:true items in
     let labels = Array.map snd choices in
+    let icons = Option.map (fun choose_icon ->
+      Array.map (fun (item, _) -> Icon.optional_name (choose_icon item)) choices) icon_of in
     leaf "list" (fun m n ->
       Native.set_items n labels;
+      Option.iter (Native.set_icons n) icons;
       Native.set_number n "rows" (float_of_int rows);
       Native.set_number n "max" (float_of_int (Array.length choices - 1));
       property m enabled (set_bool n "enabled");
@@ -757,13 +767,13 @@ module Widget = struct
     if rows < 1 || rows > max_dimension then invalid "Tree rows must be in 1 to 4096.";
     let indexes = Hashtbl.create 16 in
     let entries = ref [] in
-    let rec visit parent Tree.{ value; label; expanded; children } =
+    let rec visit parent Tree.{ value; label; expanded; icon; children } =
       let item_key = key value in
       if Hashtbl.mem indexes item_key then
         invalid (Printf.sprintf "Duplicate tree item key %S." item_key);
       let index = Hashtbl.length indexes in
       Hashtbl.add indexes item_key index;
-      entries := (value, (label, expanded, parent)) :: !entries;
+      entries := (value, (label, expanded, parent, Icon.optional_id icon)) :: !entries;
       List.iter (visit index) children
     in
     List.iter (visit (-1)) roots;
@@ -799,7 +809,7 @@ module Widget = struct
     let labels = Array.map snd choices in
     let install m n =
       Native.set_items n labels;
-      Option.iter (Native.tab_icons n) icons;
+      Option.iter (Native.set_icons n) icons;
       bind_choice m n ~name ~equal ~kind:Native.Tab_change choices
         (Native.select_tab n) selected on_change
     in

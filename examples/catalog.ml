@@ -11,6 +11,8 @@ type message = Choose of asset | Rename of asset * string | Jump | Close
 let items =
   List.init 24 (fun i -> (Asset (i + 1), Printf.sprintf "Mesh %02d" (i + 1)))
 
+let mesh_icon = Icon.of_name "OUTLINER_OB_MESH"
+
 let init = { selected = Asset 1; last_rename = None }
 
 let update model = function
@@ -33,6 +35,7 @@ let view : (state, message) element =
     [
       W.label (V.from_model status);
       W.list_view ~rows:6 ~equal:( = ) ~items
+        ~icon_of:(fun _ -> mesh_icon)
         ~value:(V.from_model (fun m -> m.selected))
         ~on_change:(fun item -> Choose item)
         ~on_rename:(fun item title -> Rename (item, title))

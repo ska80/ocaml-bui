@@ -16,12 +16,17 @@ let key = function
   | Outside -> "outside"
   | Missing -> "missing"
 
-let roots =
+let describe_roots ?blue_icon () =
   [
     Tree.item ~label:"Root" Root
-      [ Tree.item ~label:"Red" Red []; Tree.item ~label:"Blue" Blue [] ];
+      [
+        Tree.item ~label:"Red" Red [];
+        Tree.item ?icon:blue_icon ~label:"Blue" Blue [];
+      ];
     Tree.item ~label:"Outside" Outside [];
   ]
+
+let roots = describe_roots ()
 
 let tree ?(roots = roots) ?on_expansion_change selected =
   W.tree_view ~rows:4 ~key ~roots ~selected ?on_expansion_change
@@ -42,9 +47,15 @@ let update (selected, events) event =
   App.Continue (selected, event :: events)
 
 let test_identity_across_collapse () =
+  let plain =
+    with_view (Some Red, []) update (tree (V.from_model fst)) Offscreen.rgb
+  in
+  let blue_icon = Option.get (Icon.of_name "OUTLINER_OB_MESH") in
+  let roots = describe_roots ~blue_icon () in
   with_view (Some Red, []) update
-    (tree (V.from_model fst))
+    (tree ~roots (V.from_model fst))
     (fun t ->
+      assert (not (Bytes.equal plain (Offscreen.rgb t)));
       (* Hover the tree without selecting a row. Blue is row 2 only until Root closes. *)
       Offscreen.move_pointer t ~x:12 ~y:1;
       Offscreen.keys t

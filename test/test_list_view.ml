@@ -20,8 +20,8 @@ let with_view init update view use =
 
 let click t y = Offscreen.click t ~x:12 ~y
 
-let list ?(rows = 2) () =
-  W.list_view ~rows ~equal:( = ) ~items ~value:(V.from_model fst)
+let list ?(rows = 2) ?icon_of () =
+  W.list_view ~rows ?icon_of ~equal:( = ) ~items ~value:(V.from_model fst)
     ~on_change:(fun item -> Select item)
     ~on_rename:(fun item title -> Rename (item, title))
     ()
@@ -79,9 +79,22 @@ let test_model_updates () =
       assert (Offscreen.model t = (Kick, [ Select Fx; Select Fx ])))
 
 let test_rename_snapshots () =
+  let plain =
+    with_view (Kick, []) update (W.column [ list () ]) Offscreen.rgb
+  in
+  let snare_icon = Option.get (Icon.of_name "FILE_FOLDER") in
+  let icon_of = function
+    | Snare -> Some snare_icon
+    | _ -> None
+  in
+  let band y pixels = Bytes.sub pixels (y * 180 * 3) (16 * 180 * 3) in
   with_view (Kick, []) update
-    (W.column [ list () ])
+    (W.column [ list ~icon_of () ])
     (fun t ->
+      (* Both rows say "Sample", but the icon belongs only to Snare. *)
+      let decorated = Offscreen.rgb t in
+      assert (Bytes.equal (band 4 plain) (band 4 decorated));
+      assert (not (Bytes.equal (band 24 plain) (band 24 decorated)));
       click t 32;
       Offscreen.keys t [ F2; Text "Draft"; Enter; F2; Text "Final"; Enter ];
       Offscreen.keys t [ F2; Text "Discarded"; Escape ];

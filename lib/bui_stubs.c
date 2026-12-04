@@ -390,7 +390,7 @@ CAMLprim value ocaml_bui_set_items(value node, value strings)
   return set_strings(node, "items", strings);
 }
 
-CAMLprim value ocaml_bui_tab_icons(value node, value icons)
+CAMLprim value ocaml_bui_set_icons(value node, value icons)
 {
   return set_strings(node, "icons", icons);
 }
@@ -762,6 +762,7 @@ CAMLprim value ocaml_bui_tree_items(value node, value descriptions)
       count > (SIZE_MAX - sizeof(struct tree_items)) / sizeof(struct tree_entry)) {
     caml_invalid_argument("Bui: Too many tree items.");
   }
+  /* Match the description fields in Native.tree_items. */
   for (mlsize_t i = 0; i < count; ++i) {
     const intnat parent = Long_val(Field(Field(descriptions, i), 2));
     if (parent < -1 || parent >= (intnat)i) {
@@ -783,7 +784,7 @@ CAMLprim value ocaml_bui_tree_items(value node, value descriptions)
   tree->count = 0;
   for (mlsize_t i = 0; i < count; ++i) {
     const value d = Field(descriptions, i);
-    BKTreeItem *item = BK_tree_item_new(String_val(Field(d, 0)), 0);
+    BKTreeItem *item = BK_tree_item_new(String_val(Field(d, 0)), Int_val(Field(d, 3)));
     if (!item) {
       clear_tree_refs(tree);
       for (int root = 0; root < nroots; ++root) {
