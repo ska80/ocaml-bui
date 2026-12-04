@@ -34,8 +34,9 @@ reuse, focus, and removal.
 
 The module uses one UI thread. Load `Bui` on the main thread and run sessions on that thread. A
 domain is an OCaml unit of parallel execution. Use `App.Inbox.post` to send messages from another
-thread or domain. Do not call window or view functions from a worker. Do not run another BUI binding
-or nest sessions in the same process.
+thread or domain. Do not call window or view functions from a worker. Look up built-in icons with
+`Icon.of_name` on the UI thread because BUI shares the icon table across sessions. Do not run
+another BUI binding or nest sessions in the same process.
 
 A session owns the root widget, a BUI context, and a native window or a software raster. The context
 holds layout and input state. A raster is a buffer of pixels. The binding frees the window first,

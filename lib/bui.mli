@@ -20,6 +20,16 @@ module Theme : sig
   (** The two built-in Blender themes. *)
 end
 
+module Icon : sig
+  type t
+  (** A built-in BUI icon. *)
+
+  val of_name : string -> t option
+  (** Look up a case-sensitive icon name such as ["FILE_FOLDER"]. Return
+      [None] for an unknown name or one that contains a NUL byte. Call on
+      the UI thread, which is the thread that loaded [Bui]. *)
+end
+
 module Color : sig
   type t
   (** Red, green, blue, and alpha channels with BUI's single precision.
@@ -178,12 +188,15 @@ module Widget : sig
       exceeds the viewport height. The viewport does not send scroll-position
       messages. Its child can still handle scroll input. *)
 
-  val label : ('model, string) Value.t -> ('model, 'msg) element
+  val label : ?icon:Icon.t -> ('model, string) Value.t -> ('model, 'msg) element
+  (** Show text with an optional fixed icon. *)
+
   val separator : unit -> ('model, 'msg) element
 
   val button :
-    ?enabled:('model, bool) Value.t -> text:string -> on_click:'msg -> unit ->
-    ('model, 'msg) element
+    ?enabled:('model, bool) Value.t -> ?icon:Icon.t -> text:string ->
+    on_click:'msg -> unit -> ('model, 'msg) element
+  (** Show a button with text and an optional fixed icon. *)
 
   val menu_button :
     text:string -> items:'msg Menu.t list -> unit -> ('model, 'msg) element

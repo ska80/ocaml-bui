@@ -29,16 +29,19 @@ struct
       (W.grid ~columns:2
          [
            W.label (V.from_model line_count);
-           W.button ~text:"Clear" ~on_click:Clear ();
-           W.button ~text:"Reset" ~on_click:Reset ();
-           W.button ~text:"Close" ~on_click:Close ();
+           W.button ?icon:(Icon.of_name "REMOVE") ~text:"Clear" ~on_click:Clear
+             ();
+           W.button ?icon:(Icon.of_name "LOOP_BACK") ~text:"Reset"
+             ~on_click:Reset ();
+           W.button ?icon:(Icon.of_name "CANCEL") ~text:"Close" ~on_click:Close
+             ();
          ])
 end
 
 let view : (string, message) element =
   W.column ~padding:12 ~spacing:8
     [
-      W.label (V.const "Notes");
+      W.label ?icon:(Icon.of_name "FILE_TEXT") (V.const "Notes");
       (module Toolbar);
       W.text_area ~rows:8 ~value:(V.from_model Fun.id)
         ~on_change:(fun text -> Edit text)

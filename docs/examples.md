@@ -148,14 +148,15 @@ BUI_WINDOW_BACKEND=x11 opam exec -- dune exec ./examples/notes.exe
 
 The model is a string. `Edit text` replaces that string when the user changes the notes. The line
 count reads the same model. The toolbar and text area keep their places when text changes.
+`Icon.of_name` adds a built-in icon without changing the button text or message.
 
 ```ocaml
 Widget.column ~padding:12 ~spacing:8
   [ Widget.grid ~columns:2
       [ Widget.label (Value.from_model line_count);
-        Widget.button ~text:"Clear" ~on_click:Clear ();
-        Widget.button ~text:"Reset" ~on_click:Reset ();
-        Widget.button ~text:"Close" ~on_click:Close () ];
+        Widget.button ?icon:(Icon.of_name "REMOVE") ~text:"Clear" ~on_click:Clear ();
+        Widget.button ?icon:(Icon.of_name "LOOP_BACK") ~text:"Reset" ~on_click:Reset ();
+        Widget.button ?icon:(Icon.of_name "CANCEL") ~text:"Close" ~on_click:Close () ];
     Widget.text_area ~rows:8 ~value:(Value.from_model Fun.id)
       ~on_change:(fun text -> Edit text) () ]
 ```

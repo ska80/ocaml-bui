@@ -112,6 +112,12 @@ CAMLprim value ocaml_bui_version(value unit)
   return caml_copy_string(BK_version_string());
 }
 
+CAMLprim value ocaml_bui_icon_id(value name)
+{
+  require_version();
+  return Val_int(BK_icon_id(String_val(name)));
+}
+
 CAMLprim value ocaml_bui_create(value unit)
 {
   (void)unit;

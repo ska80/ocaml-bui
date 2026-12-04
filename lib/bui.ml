@@ -34,6 +34,7 @@ module Native = struct
   [@@warning "-37"]
 
   external version : unit -> string = "ocaml_bui_version"
+  external icon_id : string -> int = "ocaml_bui_icon_id"
   external create : unit -> session = "ocaml_bui_create"
   external destroy : session -> unit = "ocaml_bui_destroy"
   external set_theme : session -> bool -> unit = "ocaml_bui_set_theme"
@@ -96,6 +97,30 @@ module Theme = struct
 end
 
 let invalid what = invalid_arg ("Bui: " ^ what)
+
+(* Keep process-wide BUI state on the thread that loaded this module. *)
+let ui_domain = Domain.self ()
+let ui_thread = Thread.id (Thread.self ())
+
+let check_thread () =
+  if Domain.self () <> ui_domain || Thread.id (Thread.self ()) <> ui_thread then
+    invalid "Use BUI on the thread that loaded the module."
+
+module Icon = struct
+  type t = int
+
+  let of_name name =
+    check_thread ();
+    if String.contains name '\000' then None
+    else
+      match Native.icon_id name with
+      | 0 -> None
+      | id -> Some id
+
+  let install node = function
+    | None -> ()
+    | Some id -> Native.set_number node "icon" (float_of_int id)
+end
 
 module Shortcut = struct
   type key = Letter of char | Digit of int | Function of int | Escape
@@ -436,12 +461,18 @@ module Widget = struct
     element { kind = "scroll"; install; children = Fixed [ spec child ] }
 
   let leaf kind install = element { kind; install; children = Fixed [] }
-  let label text = leaf "label" (fun m n -> property m text (set_text n "text"))
+
+  let label ?icon text =
+    leaf "label" (fun m n ->
+      Icon.install n icon;
+      property m text (set_text n "text"))
+
   let separator () = leaf "separator" (fun _ _ -> ())
 
-  let button ?(enabled = Value.const true) ~text ~on_click () =
+  let button ?(enabled = Value.const true) ?icon ~text ~on_click () =
     no_nul text;
     leaf "button" (fun m n ->
+      Icon.install n icon;
       Native.set_text n "text" text;
       property m enabled (set_bool n "enabled");
       listen m n Native.Click (fun () -> on_click))
@@ -1083,14 +1114,7 @@ let dispatch ?inbox state =
   drain_native false;
   if state.stopped then Option.iter Inbox.close inbox
 
-(* Keep process-wide BUI state on the thread that loaded this module. *)
-let ui_domain = Domain.self ()
-let ui_thread = Thread.id (Thread.self ())
 let active = ref false
-
-let check_thread () =
-  if Domain.self () <> ui_domain || Thread.id (Thread.self ()) <> ui_thread then
-    invalid "Use BUI on the thread that loaded the module."
 
 let with_session f =
   check_thread ();

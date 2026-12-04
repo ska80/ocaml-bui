@@ -13,9 +13,9 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | `scroll` | One child and an optional height in standard button heights | `scroll` |
 | `tabs` | A fixed list of pages, a selected value, an equality function, and a change handler | `tabs` |
 | `panel` | A title, a function that reads the open state, a toggle message, and one body | `column`, `button`, `box` |
-| `label` | A string `Value.t` | `label` |
+| `label` | A string `Value.t` and an optional icon | `label` |
 | `separator` | No parameters apart from `()` | `separator` |
-| `button` | Text, a message to send on click, and optional enabled state | `button` |
+| `button` | Text, a message to send on click, an optional icon, and optional enabled state | `button` |
 | `menu_button` | Text and a fixed list of menu entries | `menubutton` |
 | `menu_bar` | Titled menus and optional status text | `menubar`, `menubutton` |
 | `checkbox` | Label, `bool` value, `bool`-to-message function, and optional enabled state | `checkbox` |
@@ -63,6 +63,12 @@ event.
 If an editable value uses `Value.const`, BUI keeps the edited value. If it uses `Value.from_model`,
 the model controls the value. When an update returns the old model, the binding restores the old
 value if input changed it. Use the value from `on_change` to accept the edit.
+
+## Icons
+
+`Icon.of_name` looks up a built-in BUI icon by its case-sensitive name. It returns `None` for an
+unknown name. Look up the icon on the UI thread. Pass the result with `?icon` to `Widget.label` or
+`Widget.button`. The icon does not change the button message.
 
 ## Scroll views
 
