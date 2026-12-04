@@ -20,6 +20,23 @@ module Theme : sig
   (** The two built-in Blender themes. *)
 end
 
+module Color : sig
+  type t
+  (** Red, green, blue, and alpha channels with BUI's single precision.
+      Alpha is opacity: 0 is transparent and 1 is opaque. *)
+
+  val rgba : r:float -> g:float -> b:float -> a:float -> t
+  (** The channels must be finite and between 0 and 1, inclusive. *)
+
+  val rgb : r:float -> g:float -> b:float -> t
+  (** An opaque color. *)
+
+  val channels : t -> float * float * float * float
+  (** Read the red, green, blue, and alpha channels in that order. *)
+
+  val equal : t -> t -> bool
+end
+
 type ('model, 'msg) spec
 (** A widget description. It holds no native resources. *)
 
@@ -130,6 +147,14 @@ module Widget : sig
       titles must be nonempty and distinct. [selected] must match a page.
       [on_change] receives the page value when native input selects a new
       page. Hidden pages stay mounted, but leaving a page ends its edit. *)
+
+  val swatch :
+    ?enabled:('model, bool) Value.t -> label:string ->
+    value:('model, Color.t) Value.t -> on_change:(Color.t -> 'msg) -> unit ->
+    ('model, 'msg) element
+  (** A color sample that opens BUI's picker. [on_change] receives the
+      color at each edit. Accepting an edit can leave the picker open.
+      Replacing the color from the model closes its picker. *)
 
   val panel :
     title:string -> expanded:('model -> bool) -> on_toggle:'msg ->

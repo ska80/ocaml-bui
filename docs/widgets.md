@@ -18,6 +18,7 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | `button` | Text, a message to send on click, and optional enabled state | `button` |
 | `checkbox` | Label, `bool` value, `bool`-to-message function, and optional enabled state | `checkbox` |
 | `slider` | Label, limits, `float` value, `float`-to-message function, and optional enabled state | `slider` |
+| `swatch` | Label, `Color.t` value, color change handler, and optional enabled state | `swatch` |
 | `text_input` | Text value and edit handler, plus optional placeholder, submit handler, and enabled state | `text` |
 | `text_area` | Multiline text value and edit handler, plus optional row count and enabled state | `textarea` |
 | `dropdown` | Label, fixed choices, equality function, selected value, change message, and optional enabled state | `dropdown` |
@@ -87,6 +88,20 @@ state. Use a `column` in the body to hold several controls.
 A collapsed body takes no layout space. It loses keyboard focus but stays mounted and keeps its
 widget values. The binding still reads model-dependent properties of a collapsed body. The panel
 uses native BUI buttons and boxes. It does not animate the body or drag other panels open or closed.
+
+## Color swatches
+
+A swatch is a color sample. Click it to open BUI's color picker. Build an opaque color with
+`Color.rgb`. Use `Color.rgba` to set alpha, which controls opacity. Every channel takes a finite
+number from 0 to 1. The binding rounds channels to the precision BUI uses.
+
+`on_change` receives a `Color.t` for each edit, including edits during a drag. Use `Color.channels`
+to read the red, green, blue, and alpha channels. If the model accepts the color, the picker can
+stay open. If the model sets a different color, the binding closes the picker. Reopening it shows
+the new color.
+
+The eyedropper reads a color from a pixel in the window. If the picker closes while the eyedropper
+waits for a click, the binding cancels the sample.
 
 ## Text input
 

@@ -7,9 +7,12 @@ module Native = struct
     | Text_change : string event_kind
     | Submit : string event_kind
     | Tab_change : float event_kind
+    | Color_change : Float.Array.t event_kind
 
   (* Only the C stubs construct these events. *)
-  type event = Empty | Clicked of int | Number of int * float | Text of int * string
+  type event =
+    | Empty | Clicked of int | Number of int * float | Text of int * string
+    | Color of int * Float.Array.t
   [@@warning "-37"]
 
   external version : unit -> string = "ocaml_bui_version"
@@ -26,6 +29,7 @@ module Native = struct
     = "ocaml_bui_set_text_value"
 
   external set_items : node -> string array -> unit = "ocaml_bui_set_items"
+  external set_swatch : node -> Float.Array.t -> unit = "ocaml_bui_set_swatch"
   external select_tab : node -> int -> unit = "ocaml_bui_select_tab"
   external listen : node -> 'a event_kind -> int -> unit = "ocaml_bui_listen"
   external next_event : session -> event = "ocaml_bui_next_event"
@@ -59,6 +63,32 @@ module Theme = struct
 end
 
 let invalid what = invalid_arg ("Bui: " ^ what)
+
+module Color = struct
+  (* The native picker uses single-precision channels. Keep that precision
+     in the model so accepting a color never looks like a replacement. *)
+  type t = Float.Array.t
+
+  let valid x = 0. <= x && x <= 1.
+
+  let channel x =
+    if not (valid x) then invalid "Color channels must be finite and in 0 to 1.";
+    Int32.float_of_bits (Int32.bits_of_float x)
+
+  let rgba ~r ~g ~b ~a = Float.Array.of_list [channel r; channel g; channel b; channel a]
+  let rgb ~r ~g ~b = rgba ~r ~g ~b ~a:1.
+
+  let channels color =
+    let get = Float.Array.get color in
+    (get 0, get 1, get 2, get 3)
+
+  let equal (left : t) (right : t) = left = right
+
+  let of_native channels =
+    if not (Float.Array.for_all valid channels) then
+      failwith "Bui: The C kit returned an invalid color.";
+    channels
+end
 
 let no_nul text =
   if String.contains text '\000' then invalid "Text must not contain NUL bytes."
@@ -329,6 +359,17 @@ module Widget = struct
     let children = List.map (fun (_, _, page) -> spec page) pages in
     element { kind = "tabs"; install; children = Fixed children }
 
+  let swatch ?(enabled = Value.const true) ~label ~value ~on_change () =
+    text_line label;
+    leaf "swatch" (fun m n ->
+      Native.set_text n "label" label;
+      property m enabled (set_bool n "enabled");
+      let edited = bind ~equal:Color.equal m value (Native.set_swatch n) in
+      listen m n Native.Color_change (fun channels ->
+        let color = Color.of_native channels in
+        edited color;
+        on_change color))
+
   let panel ~title ~expanded ~on_toggle child =
     text_line title;
     let opened = "▾ " ^ title and closed = "▸ " ^ title in
@@ -470,13 +511,14 @@ let to_message : type msg. msg listener -> Native.event -> msg =
     | Native.Tab_change, Native.Number (_, number) -> f number
     | Native.Text_change, Native.Text (_, text) -> f text
     | Native.Submit, Native.Text (_, text) -> f text
+    | Native.Color_change, Native.Color (_, channels) -> f channels
     | _ -> failwith "Bui: The C kit returned an unexpected event payload."
 
 let dispatch state =
   let rec drain changed =
     match Native.next_event state.session with
     | Native.Empty -> if changed then refresh_all state.model state.refresh
-    | (Native.Clicked id | Native.Number (id, _) | Native.Text (id, _)) as event ->
+    | (Native.Clicked id | Native.Number (id, _) | Native.Text (id, _) | Native.Color (id, _)) as event ->
         match Hashtbl.find state.listeners id with
         | exception Not_found -> drain changed
         | listener ->

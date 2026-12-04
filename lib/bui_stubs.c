@@ -26,9 +26,10 @@ enum subscription {
   ON_TEXT_CHANGE,
   ON_TEXT_SUBMIT,
   ON_TAB_CHANGE,
+  ON_COLOR_CHANGE,
   SUBSCRIPTION_COUNT
 };
-enum event_tag { EVENT_CLICKED, EVENT_NUMBER, EVENT_TEXT };
+enum event_tag { EVENT_CLICKED, EVENT_NUMBER, EVENT_TEXT, EVENT_COLOR };
 
 struct listener {
   intnat ids[SUBSCRIPTION_COUNT];
@@ -41,6 +42,7 @@ struct event {
   union {
     double number;
     struct { size_t offset, length; } text;
+    float rgba[4];
   } payload;
 };
 
@@ -113,6 +115,36 @@ CAMLprim value ocaml_bui_set_theme(value handle, value light)
   return Val_unit;
 }
 
+static bool owns_popup(BKContext *ctx, const BKNode *subtree)
+{
+  const int count = BK_popup_count(ctx);
+  for (int i = 0; i < count; ++i) {
+    for (BKNode *owner = BK_popup_owner(ctx, i); owner; owner = BK_node_parent(owner)) {
+      if (owner == subtree) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+static void cancel_modal(BKContext *ctx)
+{
+  if (ctx && BK_modal_active(ctx)) {
+    BK_cancel(ctx, 0);
+  }
+}
+
+/* The native eyedropper borrows its picker. End sampling before the kit
+   closes that popup as part of hiding or removing its owner. */
+static void cancel_popup_modal(BKNode *node)
+{
+  BKContext *ctx = BK_node_context(node);
+  if (ctx && BK_modal_active(ctx) && owns_popup(ctx, node)) {
+    BK_cancel(ctx, 0);
+  }
+}
+
 /* A non-null ref marks a node as host-owned in BUI. Clear those refs in
    the subtree before the kit frees it recursively. */
 static void clear_listeners(BKNode *node)
@@ -139,6 +171,7 @@ static void free_subtree(BKNode *node)
 CAMLprim value ocaml_bui_destroy(value handle)
 {
   struct session *s = Session_val(handle);
+  cancel_modal(s->context);
   if (s->window) {
     BK_window_free(s->window);
   }
@@ -194,6 +227,7 @@ CAMLprim value ocaml_bui_remove(value node)
     caml_failwith("Bui: Only attached child widgets can be removed.");
   }
   /* BK_node_free detaches the child and clears the context's input state. */
+  cancel_popup_modal(n);
   free_subtree(n);
   Node_val(node) = NULL;
   return Val_unit;
@@ -217,7 +251,13 @@ CAMLprim value ocaml_bui_move(value parent, value child, value index)
 
 CAMLprim value ocaml_bui_set_number(value node, value key, value number)
 {
-  if (!BK_set_num(Node_val(node), String_val(key), Double_val(number))) {
+  BKNode *n = Node_val(node);
+  const char *property = String_val(key);
+  const double number_value = Double_val(number);
+  if (number_value == 0 && (strcmp(property, "visible") == 0 || strcmp(property, "enabled") == 0)) {
+    cancel_popup_modal(n);
+  }
+  if (!BK_set_num(n, property, number_value)) {
     caml_failwith("Bui: The C kit refused a numeric property.");
   }
   return Val_unit;
@@ -278,6 +318,26 @@ CAMLprim value ocaml_bui_set_items(value node, value strings)
   return Val_unit;
 }
 
+CAMLprim value ocaml_bui_set_swatch(value node, value color)
+{
+  BKNode *n = Node_val(node);
+  float rgba[4];
+  for (int i = 0; i < 4; ++i) {
+    rgba[i] = (float)Double_flat_field(color, i);
+  }
+  BKContext *ctx = BK_node_context(n);
+  if (ctx && owns_popup(ctx, n)) {
+    /* The picker keeps its own HSV and alpha. Close it before a silent
+       replacement instead of leaving its controls on the old color. */
+    cancel_modal(ctx);
+    BK_close_popups(ctx);
+  }
+  if (!BK_set_color(n, "value", rgba)) {
+    caml_failwith("Bui: The C kit refused the swatch color.");
+  }
+  return Val_unit;
+}
+
 static void hide_tab_page(BKNode *tabs, int previous)
 {
   BKNode *page = BK_node_child(tabs, previous);
@@ -285,6 +345,7 @@ static void hide_tab_page(BKNode *tabs, int previous)
     /* Native tab layout hides inactive pages but does not clear their input
        state. Set the public visibility property to make it forget the edit,
        grab, and popups before further input can reach the old page. */
+    cancel_popup_modal(page);
     BK_set_num(page, "visible", 0);
   }
 }
@@ -430,6 +491,13 @@ static void emit(void *data, BKNode *node, int kind, void *ref, double a, double
     event.id = l->ids[ON_TEXT_CHANGE];
     text_key = "value";
   }
+  else if (l->ids[ON_COLOR_CHANGE] >= 0) {
+    event.tag = EVENT_COLOR;
+    event.id = l->ids[ON_COLOR_CHANGE];
+    if (!BK_get_color(node, "value", event.payload.rgba)) {
+      return;
+    }
+  }
   else {
     event.tag = EVENT_NUMBER;
     event.id = l->ids[ON_NUMBER];
@@ -466,6 +534,13 @@ CAMLprim value ocaml_bui_next_event(value handle)
       const size_t length = event.payload.text.length;
       const char *text = length ? s->event_text + event.payload.text.offset : "";
       payload = caml_alloc_initialized_string(length, text);
+    }
+    else if (event.tag == EVENT_COLOR) {
+      /* Float.Array.t is flat even in OCaml builds with boxed float arrays. */
+      payload = caml_alloc_small(4 * Double_wosize, Double_array_tag);
+      for (int i = 0; i < 4; ++i) {
+        Store_double_flat_field(payload, i, event.payload.rgba[i]);
+      }
     }
     else {
       payload = caml_copy_double(event.payload.number);

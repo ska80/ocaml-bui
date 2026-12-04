@@ -466,6 +466,48 @@ let theme_selection =
         (snapshot ());
       true)
 
+let swatch_events =
+  let input = Gen.pair (Gen.int_range 0 255) (Gen.int_range 10 60) in
+  let show color =
+    let r, g, b, a = Color.channels color in
+    Printf.sprintf "(%g, %g, %g, %g)" r g b a
+  in
+  Test.make ~name:"Swatches report both drag colors and preserve alpha"
+    ~count:100 ~print:(Print.pair Print.int Print.int) input
+    (fun (alpha, distance) ->
+      let a = float_of_int alpha /. 255. in
+      let initial = Color.rgba ~r:1. ~g:0. ~b:0. ~a in
+      let view =
+        Widget.column
+          [
+            Widget.swatch ~label:"Accent" ~value:(Value.from_model fst)
+              ~on_change:Fun.id ();
+          ]
+      in
+      let update (_, events) color = App.Continue (color, color :: events) in
+      Offscreen.with_view ~width:320 ~height:420 ~init:(initial, []) ~update
+        view (fun t ->
+          Offscreen.click t ~x:12 ~y:10;
+          (* The picker starts at y=20. The HSV wheel center is (146,103)
+           in this layout at scale 1. Zero saturation at value 1 is white. *)
+          Offscreen.drag t ~from:(146, 103) ~to_:(146 + distance, 103);
+          match List.rev (snd (Offscreen.model t)) with
+          | [ first; last ] ->
+              let white = Color.rgba ~r:1. ~g:1. ~b:1. ~a in
+              check_equal "Wheel center" show white first;
+              if Color.equal first last then
+                Test.fail_report "The drag did not change the color.";
+              let alpha_of color =
+                let _, _, _, a = Color.channels color in
+                a
+              in
+              check_equal "Alpha after a wheel drag" Print.float
+                (alpha_of initial) (alpha_of last)
+          | got ->
+              Test.fail_reportf "Expected two color events, got %s"
+                (Print.list show got));
+      true)
+
 let () =
   QCheck_base_runner.run_tests_main
     [
@@ -477,4 +519,5 @@ let () =
       tab_selection;
       panel_visibility;
       theme_selection;
+      swatch_events;
     ]

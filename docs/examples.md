@@ -208,6 +208,24 @@ Widget.panel ~title:"Notes" ~expanded:(fun m -> m.notes_open)
      ~on_change:(fun text -> Notes text) ())
 ```
 
+## Pick an accent color
+
+Run [`examples/palette.ml`](../examples/palette.ml). Click Accent to open the color picker. Drag in
+the color wheel or move the alpha slider. The line below the swatch shows the four channels.  Close
+the picker before clicking Reset.
+
+```sh
+BUI_WINDOW_BACKEND=x11 opam exec -- dune exec ./examples/palette.exe
+```
+
+The model stores a `Color.t`. `Set_color` carries the current color back to the update function.
+Each accepted edit keeps the swatch in the same place. Reset sets a different color from the model.
+
+```ocaml
+Widget.swatch ~label:"Accent" ~value:(Value.from_model Fun.id)
+  ~on_change:(fun color -> Set_color color) ()
+```
+
 ## Draw without a display
 
 The dashboard also writes a PPM image, a file that holds raw color pixels. This mode uses
