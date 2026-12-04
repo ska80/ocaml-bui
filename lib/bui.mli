@@ -468,6 +468,14 @@ module Offscreen : sig
       point must be inside the raster. After [Quit], no more input is allowed.
       If input handling raises an exception, the view becomes unusable. *)
 
+  val move_pointer : ('model, 'msg) t -> x:int -> y:int -> unit
+  (** Move the pointer without pressing a button. Coordinates and session
+      rules are the same as for [click]. *)
+
+  val context_menu : ('model, 'msg) t -> x:int -> y:int -> unit
+  (** Send a right click to request BUI's context menu at the point.
+      Coordinates and session rules are the same as for [click]. *)
+
   val scroll : ?ctrl:bool -> ('model, 'msg) t -> x:int -> y:int -> scroll_delta -> unit
   (** Send one vertical scroll event at a point inside the raster. Positive
       deltas scroll toward the bottom. Negative deltas scroll toward the top.

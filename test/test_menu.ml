@@ -111,7 +111,9 @@ let test_bar_actions_and_status () =
       Offscreen.keys t [ Down; Enter ];
       assert (Offscreen.model t = [ `Reset ]);
       assert (right_pixels t <> initial);
-      Offscreen.click t ~x:50 ~y:14;
+      Offscreen.click t ~x:12 ~y:14;
+      Offscreen.move_pointer t ~x:50 ~y:14;
+      assert (Offscreen.model t = [ `Reset ]);
       Offscreen.keys t [ Down; Right; Down; Enter ];
       assert (Offscreen.model t = [ `Run; `Reset ]))
 

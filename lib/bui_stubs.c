@@ -1328,6 +1328,24 @@ CAMLprim value ocaml_bui_gesture(value handle, value x0, value y0, value x1, val
   return Val_unit;
 }
 
+CAMLprim value ocaml_bui_move_pointer(value handle, value x, value y)
+{
+  struct session *s = Session_val(handle);
+  (void)render(s);
+  BK_motion(s->context, Int_val(x), Int_val(y), 0);
+  return Val_unit;
+}
+
+CAMLprim value ocaml_bui_context_menu(value handle, value x, value y)
+{
+  struct session *s = Session_val(handle);
+  (void)render(s);
+  const int px = Int_val(x), py = Int_val(y);
+  BK_context_menu(s->context, px, py, 0);
+  BK_button(s->context, px, py, 3, 1, 0);
+  return Val_unit;
+}
+
 CAMLprim value ocaml_bui_wheel(value handle, value x, value y, value delta, value ctrl)
 {
   struct session *s = Session_val(handle);

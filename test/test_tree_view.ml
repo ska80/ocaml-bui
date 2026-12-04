@@ -46,7 +46,7 @@ let test_identity_across_collapse () =
     (tree (V.from_model fst))
     (fun t ->
       (* Hover the tree without selecting a row. Blue is row 2 only until Root closes. *)
-      Offscreen.click t ~x:12 ~y:1;
+      Offscreen.move_pointer t ~x:12 ~y:1;
       Offscreen.keys t
         [
           Down;
@@ -119,6 +119,20 @@ let test_disclosure_click () =
         Offscreen.model t
         = (None, [ Expansion (Root, true); Expansion (Root, false) ])))
 
+let test_context_menu () =
+  with_view (Some Root, []) update
+    (tree ~on_expansion_change:notify (V.from_model fst))
+    (fun t ->
+      Offscreen.context_menu t ~x:42 ~y:12;
+      assert (Offscreen.model t = (Some Root, []));
+      Offscreen.keys t [ Down; Down; Enter ];
+      assert (Offscreen.model t = (Some Root, [ Expansion (Root, false) ]));
+      Offscreen.context_menu t ~x:42 ~y:12;
+      Offscreen.keys t [ Down; Enter ];
+      assert (
+        Offscreen.model t
+        = (Some Root, [ Expansion (Root, true); Expansion (Root, false) ])))
+
 let test_none_and_rejection () =
   let reject (selected, events) event =
     App.Continue (selected, event :: events)
@@ -172,6 +186,7 @@ let () =
   test_identity_across_collapse ();
   test_expansion_snapshots ();
   test_disclosure_click ();
+  test_context_menu ();
   test_none_and_rejection ();
   test_remove_tree ();
   test_validation ();

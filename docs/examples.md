@@ -504,10 +504,15 @@ opam exec -- dune exec ./examples/dashboard.exe -- --ppm dashboard.ppm
 ```
 
 `Offscreen.rgb` returns red, green, and blue bytes for each pixel. The example writes a PPM header
-before the bytes. For pointer tests, use `Offscreen.click` or `Offscreen.drag`. Click the text field
-before sending `Offscreen.keys t [Text "flower"; Enter]`. Open a dropdown with a click, then send
-`[Down; Enter]` to pick the next choice. See [`test/test_inputs.ml`](../test/test_inputs.ml) for
-complete tests that read the model after input. To scroll a view without a mouse, send
-`Offscreen.scroll t ~x:20 ~y:48 (Notches 1)`. Set the point inside the viewport and use a positive
-delta to see later rows. Use `Pixels` for a precise delta, such as `Pixels 20.5`. Pass
-`~ctrl:true` with a point on the tab bar to test Ctrl+wheel tab selection.
+before the bytes. For pointer tests, use `Offscreen.click` or `Offscreen.drag`. To hover without
+clicking, use `Offscreen.move_pointer`. Use `Offscreen.context_menu` to send a right click. See
+[`test/test_menu.ml`](../test/test_menu.ml) for menu switching on hover and
+[`test/test_tree_view.ml`](../test/test_tree_view.ml) for a context menu test.
+
+Click the text field before sending `Offscreen.keys t [Text "flower"; Enter]`. Open a dropdown with
+a click, then send `[Down; Enter]` to pick the next choice. See
+[`test/test_inputs.ml`](../test/test_inputs.ml) for complete tests that read the model after input.
+To scroll a view without a mouse, send `Offscreen.scroll t ~x:20 ~y:48 (Notches 1)`. Set the point
+inside the viewport and use a positive delta to see later rows. Use `Pixels` for a precise delta,
+such as `Pixels 20.5`. Pass `~ctrl:true` with a point on the tab bar to test Ctrl+wheel tab
+selection.

@@ -172,10 +172,14 @@ let test_lifetime () =
       | _ -> ()) ());
     assert !rejected;
     expect_invalid (fun () -> Offscreen.click t ~x:(-1) ~y:0);
+    expect_invalid (fun () -> Offscreen.move_pointer t ~x:(-1) ~y:0);
+    expect_invalid (fun () -> Offscreen.context_menu t ~x:0 ~y:(-1));
     click t);
   with_view () (fun () () -> App.Quit) view (fun t ->
     click t;
-    expect_invalid (fun () -> click t));
+    expect_invalid (fun () -> click t);
+    expect_invalid (fun () -> Offscreen.move_pointer t ~x:10 ~y:10);
+    expect_invalid (fun () -> Offscreen.context_menu t ~x:10 ~y:10));
   with_view () (fun () () -> raise Exit) view (fun t ->
     (match click t with exception Exit -> () | _ -> failwith "Expected Exit");
     expect_invalid (fun () -> Offscreen.rgb t));

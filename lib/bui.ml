@@ -75,6 +75,8 @@ module Native = struct
   external render : session -> int = "ocaml_bui_render"
   external rgb : session -> bytes = "ocaml_bui_rgb"
   external gesture : session -> int -> int -> int -> int -> unit = "ocaml_bui_gesture"
+  external move_pointer : session -> int -> int -> unit = "ocaml_bui_move_pointer"
+  external context_menu : session -> int -> int -> unit = "ocaml_bui_context_menu"
   external wheel : session -> int -> int -> int -> bool -> unit = "ocaml_bui_wheel"
   external scroll_px : session -> int -> int -> float -> bool -> unit = "ocaml_bui_scroll_px"
   external key : session -> string -> string -> int -> unit = "ocaml_bui_key"
@@ -1198,6 +1200,12 @@ module Offscreen = struct
       (fun session -> Native.gesture session x0 y0 x1 y1)
 
   let click t ~x ~y = drag t ~from:(x, y) ~to_:(x, y)
+
+  let move_pointer t ~x ~y =
+    input t (fun () -> inside t x y) (fun session -> Native.move_pointer session x y)
+
+  let context_menu t ~x ~y =
+    input t (fun () -> inside t x y) (fun session -> Native.context_menu session x y)
 
   let scroll ?(ctrl = false) t ~x ~y delta =
     let prepare () =
