@@ -95,9 +95,9 @@ the app. The click count appears at the right of the menu bar.
 let reset_key = Shortcut.make ~ctrl:true (Shortcut.Letter 'r')
 
 let actions =
-  [ Menu.action ~label:"Reset" ~shortcut:reset_key Reset;
+  [ Menu.action ?icon:(Icon.of_name "LOOP_BACK") ~label:"Reset" ~shortcut:reset_key Reset;
     Menu.separator;
-    Menu.submenu ~label:"Slider"
+    Menu.submenu ?icon:(Icon.of_name "PREFERENCES") ~label:"Slider"
       [ Menu.action ~label:"Enable slider" (Enable true);
         Menu.action ~label:"Disable slider" (Enable false) ] ]
 
@@ -107,7 +107,9 @@ let bar =
     ~status:(Value.from_model (fun m -> Printf.sprintf "Clicks: %d" m.clicks)) ()
 ```
 
-For a stand-alone menu button, pass `~text:"Actions"` and `~items:actions` to `Widget.menu_button`.
+`Icon.of_name` adds icons beside the menu labels. For a stand-alone button, pass `~text:"Actions"`
+and `~items:actions` to `Widget.menu_button`.
+
 The shortcut hint is only text on the menu. Pass `(reset_key, Reset)` in `~shortcuts` to bind
 Ctrl+R. See [Menu buttons](widgets.md#menu-buttons) for menu navigation.
 

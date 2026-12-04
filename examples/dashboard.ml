@@ -21,12 +21,12 @@ let close_key = Shortcut.make Shortcut.Escape
 let shortcuts = [ increment_key, Increment; reset_key, Reset; close_key, Close ]
 
 let actions =
-  [ Menu.action ~label:"Add one" ~shortcut:increment_key Increment;
-    Menu.action ~label:"Reset" ~shortcut:reset_key Reset;
+  [ Menu.action ?icon:(Icon.of_name "ADD") ~label:"Add one" ~shortcut:increment_key Increment;
+    Menu.action ?icon:(Icon.of_name "LOOP_BACK") ~label:"Reset" ~shortcut:reset_key Reset;
     Menu.separator;
-    Menu.submenu ~label:"Slider"
-      [ Menu.action ~label:"Enable slider" (Enable true);
-        Menu.action ~label:"Disable slider" (Enable false) ] ]
+    Menu.submenu ?icon:(Icon.of_name "PREFERENCES") ~label:"Slider"
+      [ Menu.action ?icon:(Icon.of_name "CHECKMARK") ~label:"Enable slider" (Enable true);
+        Menu.action ?icon:(Icon.of_name "X") ~label:"Disable slider" (Enable false) ] ]
 
 module Controls : Element with type model = state and type msg = message = struct
   type model = state
@@ -48,7 +48,8 @@ let view : (state, message) element =
   W.column ~padding:12 ~spacing:8
     [ W.menu_bar
         ~menus:[ "Actions", actions;
-                 "Window", [Menu.action ~label:"Close" ~shortcut:close_key Close] ]
+                 "Window", [Menu.action ?icon:(Icon.of_name "CANCEL")
+                              ~label:"Close" ~shortcut:close_key Close] ]
         ~status:(V.from_model (fun m -> Printf.sprintf "Clicks: %d" m.clicks)) ();
       W.row ~spacing:8
         [ W.button ~text:"Add one" ~on_click:Increment ();

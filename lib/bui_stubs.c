@@ -695,21 +695,23 @@ static BKMenuSpec *build_menu_specs(value entries, struct menu_actions *actions,
     if (Is_long(entry)) { /* Native.Menu_separator */
       continue;
     }
+    /* Both native constructors start with the label, enabled flag, and icon. */
     item->text = String_val(Field(entry, 0));
     item->enabled = Bool_val(Field(entry, 1));
+    item->icon = Int_val(Field(entry, 2));
     if (Tag_val(entry) == 0) { /* Native.Menu_action */
       if (*next >= actions->count) {
         free_menu_specs(items, count);
         return NULL;
       }
-      const char *hint = String_val(Field(entry, 2));
+      const char *hint = String_val(Field(entry, 3));
       item->shortcut = hint[0] ? hint : NULL;
       intnat *id = &actions->ids[(*next)++];
-      *id = Long_val(Field(entry, 3));
+      *id = Long_val(Field(entry, 4));
       item->ref = id;
     }
     else { /* Native.Menu_submenu */
-      const value children = Field(entry, 2);
+      const value children = Field(entry, 3);
       item->sub = build_menu_specs(children, actions, next);
       if (!item->sub) {
         free_menu_specs(items, count);

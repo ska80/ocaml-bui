@@ -17,7 +17,7 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | `label` | A string `Value.t` and an optional icon | `label` |
 | `separator` | No parameters apart from `()` | `separator` |
 | `button` | Text, a message to send on click, an optional icon, and optional enabled state | `button` |
-| `menu_button` | Text and a fixed list of menu entries | `menubutton` |
+| `menu_button` | Text, a fixed list of menu entries, and an optional icon | `menubutton` |
 | `menu_bar` | Titled menus and optional status text | `menubar`, `menubutton` |
 | `checkbox` | Label, `bool` value, `bool`-to-message function, and optional enabled state | `checkbox` |
 | `slider` | Label, limits, `float` value, `float`-to-message function, and optional enabled state | `slider` |
@@ -213,7 +213,7 @@ folders and rename files. It requires a C kit built with `BUI_FILEBROWSER` enabl
 
 `Widget.menu_button` opens a BUI menu. Use `Menu.action` to give an entry a label and a message.
 Use `Menu.separator` to divide groups. Use `Menu.submenu` to place entries in a separate menu under
-a label.
+a label. A menu button, action, or submenu can also have an `~icon`.
 
 Pick an entry with the mouse or with Up, Down, and Enter. Right opens a highlighted submenu, and
 Left returns to its parent menu. Set `~enabled:false` on an action or submenu to disable it.

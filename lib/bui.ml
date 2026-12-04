@@ -7,8 +7,8 @@ module Native = struct
 
   type menu_entry =
     | Menu_separator
-    | Menu_action of string * bool * string * int
-    | Menu_submenu of string * bool * menu_entry array
+    | Menu_action of string * bool * int * string * int
+    | Menu_submenu of string * bool * int * menu_entry array
 
   type _ event_kind =
     | Click : unit event_kind
@@ -119,6 +119,7 @@ module Icon = struct
       | id -> Some { id; name }
 
   let name icon = icon.name
+  let optional_id = function None -> 0 | Some icon -> icon.id
 
   let install node = function
     | None -> ()
@@ -196,21 +197,32 @@ let text_line text =
 module Menu = struct
   type 'msg t =
     | Separator
-    | Action of string * bool * Shortcut.t option * 'msg
-    | Submenu of string * bool * 'msg t list
+    | Action of {
+        label : string;
+        enabled : bool;
+        icon : Icon.t option;
+        shortcut : Shortcut.t option;
+        message : 'msg;
+      }
+    | Submenu of {
+        label : string;
+        enabled : bool;
+        icon : Icon.t option;
+        children : 'msg t list;
+      }
 
   let check_label label =
     text_line label;
     if label = "" || label = "-" then invalid "A menu label must not be empty or a single hyphen."
 
-  let action ?(enabled = true) ?shortcut ~label message =
+  let action ?(enabled = true) ?icon ?shortcut ~label message =
     check_label label;
-    Action (label, enabled, shortcut, message)
+    Action { label; enabled; icon; shortcut; message }
 
-  let submenu ?(enabled = true) ~label entries =
+  let submenu ?(enabled = true) ?icon ~label children =
     check_label label;
-    if entries = [] then invalid "A submenu must contain an entry.";
-    Submenu (label, enabled, entries)
+    if children = [] then invalid "A submenu must contain an entry.";
+    Submenu { label; enabled; icon; children }
 
   let separator = Separator
 end
@@ -480,24 +492,25 @@ module Widget = struct
       property m enabled (set_bool n "enabled");
       listen m n Native.Click (fun () -> on_click))
 
-  let menu_button ~text ~items () =
+  let menu_button ?icon ~text ~items () =
     text_line text;
     if items = [] then invalid "A menu button must contain an entry.";
     leaf "menubutton" (fun m n ->
+      Icon.install n icon;
       Native.set_text n "text" text;
       let action_count = ref 0 in
       let rec pack enabled entries = Array.of_list (List.map (entry enabled) entries)
       and entry parent_enabled = function
         | Menu.Separator -> Native.Menu_separator
-        | Menu.Action (label, enabled, shortcut, message) ->
+        | Menu.Action { label; enabled; icon; shortcut; message } ->
             incr action_count;
             let id = register_mounted m Native.Click (fun () -> message) in
             let hint = match shortcut with None -> "" | Some key -> Shortcut.label key in
-            Native.Menu_action (label, parent_enabled && enabled, hint, id)
-        | Menu.Submenu (label, enabled, entries) ->
+            Native.Menu_action (label, parent_enabled && enabled, Icon.optional_id icon, hint, id)
+        | Menu.Submenu { label; enabled; icon; children } ->
             (* Native menu search flattens submenus into individual actions. *)
             let enabled = parent_enabled && enabled in
-            Native.Menu_submenu (label, enabled, pack enabled entries)
+            Native.Menu_submenu (label, enabled, Icon.optional_id icon, pack enabled children)
       in
       let native_items = pack true items in
       Native.menu_items n native_items !action_count)

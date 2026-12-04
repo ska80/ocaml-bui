@@ -14,18 +14,29 @@ let escape = S.make S.Escape
 
 let test_actions () =
   let menu =
-    W.menu_button ~text:"Actions"
+    W.menu_button
+      ?icon:(Icon.of_name "PREFERENCES")
+      ~text:"Actions"
       ~items:
         [
-          M.action ~label:"Unavailable" ~enabled:false `Disabled;
+          M.action ?icon:(Icon.of_name "CANCEL") ~label:"Unavailable"
+            ~enabled:false `Disabled;
           M.separator;
-          M.action ~label:"Reset" ~shortcut:reset `Reset;
-          M.submenu ~label:"Unavailable submenu" ~enabled:false
+          M.action ?icon:(Icon.of_name "LOOP_BACK") ~label:"Reset"
+            ~shortcut:reset `Reset;
+          M.submenu
+            ?icon:(Icon.of_name "FILE_FOLDER")
+            ~label:"Unavailable submenu" ~enabled:false
             [ M.action ~label:"Hidden action" `Disabled ];
           M.submenu ~label:"More"
             [
-              M.submenu ~label:"Tools"
-                [ M.action ~label:"Nested action" `Nested ];
+              M.submenu
+                ?icon:(Icon.of_name "PREFERENCES")
+                ~label:"Tools"
+                [
+                  M.action ?icon:(Icon.of_name "ADD") ~label:"Nested action"
+                    `Nested;
+                ];
             ];
         ]
       ()
@@ -144,6 +155,34 @@ let test_remove_open_bar () =
       Offscreen.keys t [ Down; Enter ];
       assert (not (Offscreen.model t)))
 
+let test_icons () =
+  let snapshots ?button ?action ?submenu () =
+    let menu =
+      W.menu_button ?icon:button ~text:"Actions"
+        ~items:
+          [
+            M.action ?icon:action ~label:"Run" ();
+            M.submenu ?icon:submenu ~label:"More" [ M.action ~label:"Tool" () ];
+          ]
+        ()
+    in
+    with_view ()
+      (fun () () -> App.Continue ())
+      (W.column [ menu ])
+      (fun t ->
+        let button = Offscreen.rgb t in
+        open_menu t;
+        (button, Offscreen.rgb t))
+  in
+  let plain_button, plain_menu = snapshots () in
+  let icon = Option.get (Icon.of_name "FILE_FOLDER") in
+  let with_button_icon, _ = snapshots ~button:icon () in
+  let _, with_action_icon = snapshots ~action:icon () in
+  let _, with_submenu_icon = snapshots ~submenu:icon () in
+  assert (not (Bytes.equal plain_button with_button_icon));
+  assert (not (Bytes.equal plain_menu with_action_icon));
+  assert (not (Bytes.equal plain_menu with_submenu_icon))
+
 let expect_invalid f =
   match f () with
   | exception Invalid_argument _ -> ()
@@ -167,5 +206,6 @@ let () =
   test_remove_open_menu ();
   test_bar_actions_and_status ();
   test_remove_open_bar ();
+  test_icons ();
   test_validation ();
   print_endline "BUI menu tests passed"

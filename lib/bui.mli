@@ -141,13 +141,16 @@ end
 module Menu : sig
   type 'msg t
 
-  val action : ?enabled:bool -> ?shortcut:Shortcut.t -> label:string -> 'msg -> 'msg t
+  val action :
+    ?enabled:bool -> ?icon:Icon.t -> ?shortcut:Shortcut.t -> label:string ->
+    'msg -> 'msg t
   (** An action sends its message when picked. The label must be nonempty
-      and cannot be ["-"]. [shortcut] only adds a display hint. Register
-      the binding with {!App.run} to handle the key. *)
+      and cannot be ["-"]. An optional icon appears beside the label.
+      [shortcut] only adds a display hint. Register the binding with
+      {!App.run} to handle the key. *)
 
-  val submenu : ?enabled:bool -> label:string -> 'msg t list -> 'msg t
-  (** A nonempty group of entries that opens as a submenu. *)
+  val submenu : ?enabled:bool -> ?icon:Icon.t -> label:string -> 'msg t list -> 'msg t
+  (** A nonempty group of entries that opens as a submenu, with an optional icon. *)
 
   val separator : 'msg t
 end
@@ -199,8 +202,10 @@ module Widget : sig
   (** Show a button with text and an optional fixed icon. *)
 
   val menu_button :
-    text:string -> items:'msg Menu.t list -> unit -> ('model, 'msg) element
-  (** Open a native menu with a fixed, nonempty list of entries. *)
+    ?icon:Icon.t -> text:string -> items:'msg Menu.t list -> unit -> ('model, 'msg) element
+  (** Open a native menu with a fixed, nonempty list of entries. The optional
+      icon appears on the button. Use [Menu.action] and [Menu.submenu] to
+      set icons on entries. *)
 
   val menu_bar :
     ?status:('model, string) Value.t -> menus:(string * 'msg Menu.t list) list ->
