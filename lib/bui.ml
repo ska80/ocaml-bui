@@ -780,25 +780,43 @@ module Widget = struct
       property ~equal:( == ) m value (fun Image.{ width; height; pixels } ->
         Native.set_image n width height pixels))
 
-  let browser ?directory ?(filters = []) ~multiple ~kind ~on_result () =
-    Option.iter (fun path ->
-      if String.contains path '\000' then invalid "A directory path must not contain NUL bytes.";
-      if String.length path >= 4096 then
-        invalid "A file browser directory must be shorter than 4096 bytes.") directory;
-    let filters = File_filter.encode filters in
-    leaf "filebrowser" (fun m n ->
-      (* The kit starts in single-file open mode. Keep browsing history in memory. *)
-      Native.set_text n "bookmarks_file" "";
-      if multiple then set_bool n "multiple" true;
-      if Array.length filters <> 0 then Native.file_filters n filters;
-      Option.iter (Native.set_text n "dir") directory;
-      listen m n kind on_result)
+  type _ browser_mode =
+    | Open_file : string browser_mode
+    | Open_files : string list browser_mode
+    | Choose_directory : string browser_mode
+
+  let browser : type result model msg.
+      ?directory:string -> ?filters:File_filter.t list -> result browser_mode ->
+      on_result:(result option -> msg) -> unit -> (model, msg) element =
+    fun ?directory ?(filters = []) mode ~on_result () ->
+      Option.iter (fun path ->
+        if String.contains path '\000' then invalid "A directory path must not contain NUL bytes.";
+        if String.length path >= 4096 then
+          invalid "A file browser directory must be shorter than 4096 bytes.") directory;
+      let filters = File_filter.encode filters in
+      leaf "filebrowser" (fun m n ->
+        Native.set_text n "bookmarks_file" "";
+        let kind : result option Native.event_kind = match mode with
+          | Open_file -> Native.File_result (* the kit's default mode *)
+          | Open_files ->
+              set_bool n "multiple" true;
+              Native.File_results
+          | Choose_directory ->
+              Native.set_number n "mode" 2.; (* BUI directory mode *)
+              Native.File_result
+        in
+        if Array.length filters <> 0 then Native.file_filters n filters;
+        Option.iter (Native.set_text n "dir") directory;
+        listen m n kind on_result)
 
   let file_browser ?directory ?filters ~on_result () =
-    browser ?directory ?filters ~multiple:false ~kind:Native.File_result ~on_result ()
+    browser ?directory ?filters Open_file ~on_result ()
 
   let file_browser_multiple ?directory ?filters ~on_result () =
-    browser ?directory ?filters ~multiple:true ~kind:Native.File_results ~on_result ()
+    browser ?directory ?filters Open_files ~on_result ()
+
+  let directory_browser ?directory ~on_result () =
+    browser ?directory Choose_directory ~on_result ()
 
   let panel ~title ~expanded ~on_toggle child =
     text_line title;

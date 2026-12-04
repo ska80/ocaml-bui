@@ -26,6 +26,7 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | `image` | An `Image.t` value, optional fit mode, and optional size request | `image` |
 | `file_browser` | One file choice or cancellation, with an optional initial directory and filters | `filebrowser` |
 | `file_browser_multiple` | One or more file choices or cancellation, with the same options as `file_browser` | `filebrowser` |
+| `directory_browser` | One folder choice or cancellation, with an optional initial directory | `filebrowser` |
 | `text_input` | Text value and edit handler, plus optional placeholder, submit handler, and enabled state | `text` |
 | `search_input` | Query value and edit handler, with the same options as `text_input` | `search` |
 | `text_area` | Multiline text value and edit handler, plus optional row count and enabled state | `textarea` |
@@ -180,6 +181,10 @@ that does not match. Use `update` to decide what to do with the path.
 With `Widget.file_browser_multiple`, use Ctrl+click to add or remove a file from the selection.
 Press A over the list to select all shown files. Open sends `Some paths` in the browser's list
 order, even if you chose only one file. Cancel still sends `None`.
+
+`Widget.directory_browser` lists folders instead of files. Double-click a folder to enter it.
+Choose Accept to return the selected folder, or the current folder if you did not select one.
+`on_result` receives `Some path` when you accept and `None` when you cancel.
 
 The browser does not save bookmarks or recent directories. Its native commands can still create
 folders and rename files. It requires a C kit built with `BUI_FILEBROWSER` enabled.

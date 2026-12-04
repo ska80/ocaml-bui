@@ -468,6 +468,19 @@ Omit the directory to start in the working directory. `Widget.file_browser_multi
 paths` for a choice or `None` for Cancel. The paths follow the order shown in the browser.  The
 example does not read the chosen files.
 
+## Choose a folder
+
+Run the same example with `--folder` to use `Widget.directory_browser`. The browser lists folders
+and hides files. Select a folder and choose Accept to print its path. If you choose Accept without
+selecting a row, the example prints the current folder instead.
+
+```sh
+opam exec -- dune exec ./examples/select_files.exe -- --folder /path/to/directory
+```
+
+Omit the directory to start in the working directory. Double-click a folder to enter it.  Cancel
+closes the chooser without printing a path.
+
 ## Draw without a display
 
 The dashboard also writes a PPM image, a file that holds raw color pixels. This mode uses

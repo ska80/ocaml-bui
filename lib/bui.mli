@@ -367,6 +367,13 @@ module Widget : sig
       sends [Some paths] with a nonempty list in the browser's listing order.
       One selected file gives a one-element list. Canceling sends [None]. *)
 
+  val directory_browser :
+    ?directory:string -> on_result:(string option -> 'msg) -> unit ->
+    ('model, 'msg) element
+  (** Like [file_browser], but only directories appear in the list.
+      Confirming sends [Some path] for the selected directory, or for the
+      current directory if none is selected. Canceling sends [None]. *)
+
   val panel :
     title:string -> expanded:('model -> bool) -> on_toggle:'msg ->
     ('model, 'msg) element -> ('model, 'msg) element

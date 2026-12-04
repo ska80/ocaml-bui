@@ -52,6 +52,25 @@ let test_multiple_results () =
             List.rev (Offscreen.model t)
             = [ Some [ first; second ]; Some [ second ]; None ])))
 
+let test_directory_results () =
+  with_files (fun directory _ _ ->
+      let child = Filename.concat directory "child" in
+      Unix.mkdir child 0o700;
+      Fun.protect
+        ~finally:(fun () -> Unix.rmdir child)
+        (fun () ->
+          let view = Widget.directory_browser ~directory ~on_result:Fun.id () in
+          let update results result = App.Continue (result :: results) in
+          Offscreen.with_view ~width:620 ~height:380 ~init:[] ~update view
+            (fun t ->
+              Offscreen.click t ~x:360 ~y:160;
+              (* Accept without a selection chooses the current directory.
+                 End picks the child because the files are not listed. *)
+              Offscreen.keys t [ Enter; End; Enter; Escape ];
+              assert (
+                List.rev (Offscreen.model t)
+                = [ Some directory; Some child; None ]))))
+
 let test_filters () =
   with_files (fun directory first second ->
       let filters =
@@ -108,6 +127,7 @@ let () =
   assert (bookmarks <> "" && not (Sys.file_exists bookmarks));
   test_results ();
   test_multiple_results ();
+  test_directory_results ();
   test_filters ();
   test_invalid_filters ();
   assert (not (Sys.file_exists bookmarks));
