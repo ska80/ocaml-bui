@@ -5,9 +5,8 @@ module you can pass as a value. These bindings use first-class modules for widge
 for their input and output.
 
 The bindings cover one window, layouts such as grids and scroll views, and common controls. These
-include buttons, sliders, dropdowns, and single-line and multiline text inputs. You can also draw to
-an image without a display. The build and tests run on Linux. This is not a binding for the full BUI
-API.
+include tabs, buttons, sliders, dropdowns, and text inputs. You can also draw to an image without a
+display. The build and tests run on Linux. This is not a binding for the full BUI API.
 
 - [Build the C kit and the OCaml bindings](docs/build.md)
 - [Read the design and ownership rules](docs/design.md)

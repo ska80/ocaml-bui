@@ -159,6 +159,26 @@ If you use a list index as a key, a move can make one widget look like a differe
 that belongs to the task instead. See [widget identity](identity.md) for the behavior of focused
 fields when rows move or disappear.
 
+## Switch between preferences pages
+
+Run [`examples/preferences.ml`](../examples/preferences.ml). Enter a name on Profile. Switch to
+Display and change the grid or opacity. Go back to Profile to see the same name.
+
+```sh
+BUI_WINDOW_BACKEND=x11 opam exec -- dune exec ./examples/preferences.exe
+```
+
+`Profile` and `Display` are OCaml values of type `page`. `profile` and `display` describe their
+contents. The `Choose` message updates `model.page`. Switching pages does not rebuild their
+widgets.
+
+```ocaml
+Widget.tabs ~equal:( = )
+  ~pages:[ (Profile, "Profile", profile); (Display, "Display", display) ]
+  ~selected:(Value.from_model (fun m -> m.page))
+  ~on_change:(fun page -> Choose page) ()
+```
+
 ## Draw without a display
 
 The dashboard also writes a PPM image, a file that holds raw color pixels. This mode uses
@@ -174,4 +194,5 @@ before sending `Offscreen.keys t [Text "flower"; Enter]`. Open a dropdown with a
 `[Down; Enter]` to pick the next choice. See [`test/test_inputs.ml`](../test/test_inputs.ml) for
 complete tests that read the model after input. To scroll a view without a mouse, send
 `Offscreen.scroll t ~x:20 ~y:48 (Notches 1)`. Set the point inside the viewport and use a positive
-delta to see later rows. Use `Pixels` for a precise delta, such as `Pixels 20.5`.
+delta to see later rows. Use `Pixels` for a precise delta, such as `Pixels 20.5`. Pass
+`~ctrl:true` with a point on the tab bar to test Ctrl+wheel tab selection.

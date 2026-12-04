@@ -20,11 +20,19 @@
 
 /* Match the constructor order in Native.event_kind and the block tags in
    Native.event. Empty is an immediate value, not a block. */
-enum subscription { ON_CLICK, ON_NUMBER, ON_TEXT_CHANGE, ON_TEXT_SUBMIT, SUBSCRIPTION_COUNT };
+enum subscription {
+  ON_CLICK,
+  ON_NUMBER,
+  ON_TEXT_CHANGE,
+  ON_TEXT_SUBMIT,
+  ON_TAB_CHANGE,
+  SUBSCRIPTION_COUNT
+};
 enum event_tag { EVENT_CLICKED, EVENT_NUMBER, EVENT_TEXT };
 
 struct listener {
   intnat ids[SUBSCRIPTION_COUNT];
+  int tab_page;
 };
 
 struct event {
@@ -224,7 +232,7 @@ CAMLprim value ocaml_bui_set_items(value node, value strings)
 {
   const mlsize_t count = Wosize_val(strings);
   if (count == 0 || count > INT_MAX || count > SIZE_MAX / sizeof(const char *)) {
-    caml_invalid_argument("Bui: Invalid number of dropdown choices.");
+    caml_invalid_argument("Bui: Invalid number of choice labels.");
   }
   const char **items = malloc(count * sizeof(*items));
   if (!items) {
@@ -237,7 +245,39 @@ CAMLprim value ocaml_bui_set_items(value node, value strings)
   const int ok = BK_set_strs(Node_val(node), "items", items, (int)count);
   free(items);
   if (!ok) {
-    caml_failwith("Bui: The C kit refused the dropdown choices.");
+    caml_failwith("Bui: The C kit refused the choice labels.");
+  }
+  return Val_unit;
+}
+
+static void hide_tab_page(BKNode *tabs, int previous)
+{
+  BKNode *page = BK_node_child(tabs, previous);
+  if (page) {
+    /* Native tab layout hides inactive pages but does not clear their input
+       state. Set the public visibility property to make it forget the edit,
+       grab, and popups before further input can reach the old page. */
+    BK_set_num(page, "visible", 0);
+  }
+}
+
+CAMLprim value ocaml_bui_select_tab(value node, value selection)
+{
+  BKNode *tabs = Node_val(node);
+  const intnat index = Long_val(selection);
+  if (index < 0 || index >= BK_strs_count(tabs, "items")) {
+    caml_failwith("Bui: Invalid selected tab index.");
+  }
+  const int previous = (int)BK_get_num(tabs, "value");
+  if (!BK_set_num(tabs, "value", (double)index)) {
+    caml_failwith("Bui: The C kit refused the selected tab.");
+  }
+  struct listener *l = BK_node_ref(tabs);
+  if (l && l->ids[ON_TAB_CHANGE] >= 0) {
+    l->tab_page = (int)index;
+  }
+  if (previous != index) {
+    hide_tab_page(tabs, previous);
   }
   return Val_unit;
 }
@@ -258,12 +298,16 @@ CAMLprim value ocaml_bui_listen(value node, value event_kind, value id)
     for (int i = 0; i < SUBSCRIPTION_COUNT; ++i) {
       l->ids[i] = -1;
     }
+    l->tab_page = -1;
     BK_node_set_ref(n, l);
   }
   if (l->ids[slot] >= 0) {
     caml_failwith("Bui: A widget already listens for this event.");
   }
   l->ids[slot] = Long_val(id);
+  if (slot == ON_TAB_CHANGE) {
+    l->tab_page = (int)BK_get_num(n, "value");
+  }
   return Val_unit;
 }
 
@@ -326,7 +370,7 @@ static void emit(void *data, BKNode *node, int kind, void *ref, double a, double
       (kind != BK_EV_CLICK && kind != BK_EV_CHANGE && kind != BK_EV_SUBMIT)) {
     return;
   }
-  const struct listener *l = BK_node_ref(node);
+  struct listener *l = BK_node_ref(node);
   if (!l) {
     return;
   }
@@ -341,6 +385,17 @@ static void emit(void *data, BKNode *node, int kind, void *ref, double a, double
     event.tag = EVENT_TEXT;
     event.id = l->ids[ON_TEXT_SUBMIT];
     text_key = "edit"; /* Return emits before BUI closes the editing buffer. */
+  }
+  else if (l->ids[ON_TAB_CHANGE] >= 0) {
+    event.tag = EVENT_NUMBER;
+    event.id = l->ids[ON_TAB_CHANGE];
+    event.payload.number = a;
+    const int previous = l->tab_page;
+    const int current = (int)BK_get_num(node, "value");
+    l->tab_page = current;
+    if (previous != current) {
+      hide_tab_page(node, previous);
+    }
   }
   else if (l->ids[ON_TEXT_CHANGE] >= 0) {
     event.tag = EVENT_TEXT;
@@ -510,19 +565,20 @@ CAMLprim value ocaml_bui_gesture(value handle, value x0, value y0, value x1, val
   return Val_unit;
 }
 
-CAMLprim value ocaml_bui_wheel(value handle, value x, value y, value delta)
+CAMLprim value ocaml_bui_wheel(value handle, value x, value y, value delta, value ctrl)
 {
   struct session *s = Session_val(handle);
   (void)render(s);
-  BK_wheel(s->context, Int_val(x), Int_val(y), Int_val(delta), 0);
+  BK_wheel(s->context, Int_val(x), Int_val(y), Int_val(delta), Bool_val(ctrl) ? BK_CTRL : 0);
   return Val_unit;
 }
 
-CAMLprim value ocaml_bui_scroll_px(value handle, value x, value y, value dy)
+CAMLprim value ocaml_bui_scroll_px(value handle, value x, value y, value dy, value ctrl)
 {
   struct session *s = Session_val(handle);
   (void)render(s);
-  BK_scroll_px(s->context, Int_val(x), Int_val(y), 0.0f, (float)Double_val(dy), 0);
+  BK_scroll_px(s->context, Int_val(x), Int_val(y), 0.0f, (float)Double_val(dy),
+               Bool_val(ctrl) ? BK_CTRL : 0);
   return Val_unit;
 }
 

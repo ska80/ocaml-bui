@@ -61,6 +61,9 @@ For text edits and submits, the stubs copy the text into a reusable buffer at th
 event. A later edit cannot change a message that is already queued. Dispatch copies the text into an
 OCaml string. Buttons and numeric events do not use the text buffer.
 
+If native input changes tabs, the C stubs clear focus in the old page before they queue the
+selection. A key that arrives in the same native batch cannot edit the hidden page.
+
 The binding reads model-dependent properties and child keys after each batch. It skips native writes
 for values that did not change. It does not rebuild the root or unpack modules on each frame. A call
 to `Offscreen.rgb` copies one frame into an OCaml byte buffer. A window does not copy its frames

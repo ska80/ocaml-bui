@@ -314,8 +314,64 @@ let keyed_order =
           ignore (List.fold_left step [] orders));
       true)
 
+type tab_message = Select_tab of bool | Visit_page of bool
+
+let tab_selection =
+  let attempts = Gen.list_size (Gen.int_range 1 20) Gen.bool in
+  let input = Gen.pair Gen.bool (Gen.pair Gen.bool attempts) in
+  let show message =
+    match message with
+    | Select_tab b -> Printf.sprintf "Select %b" b
+    | Visit_page b -> Printf.sprintf "Visit %b" b
+  in
+  Test.make ~name:"Tabs route clicks to the model's selected page" ~count:100
+    ~print:
+      (Print.pair Print.bool (Print.pair Print.bool (Print.list Print.bool)))
+    input
+    (fun (accept, (initial, attempts)) ->
+      let page b label =
+        (b, label, Widget.button ~text:label ~on_click:(Visit_page b) ())
+      in
+      let view =
+        Widget.tabs ~equal:Bool.equal
+          ~pages:[ page false "A"; page true "B" ]
+          ~selected:(Value.from_model fst)
+          ~on_change:(fun b -> Select_tab b)
+          ()
+      in
+      let update (selected, events) msg =
+        let selected =
+          match msg with
+          | Select_tab b when accept -> b
+          | _ -> selected
+        in
+        App.Continue (selected, msg :: events)
+      in
+      with_view (initial, []) update view (fun t ->
+          let step (current, events) requested =
+            Offscreen.click t ~x:(if requested then 65 else 10) ~y:10;
+            Offscreen.click t ~x:12 ~y:35;
+            let events =
+              if current = requested then events
+              else Select_tab requested :: events
+            in
+            let selected = if accept then requested else current in
+            let expected = (selected, Visit_page selected :: events) in
+            check_equal "Tab selection and routing"
+              (Print.pair Print.bool (Print.list show))
+              expected (Offscreen.model t);
+            expected
+          in
+          ignore (List.fold_left step (initial, []) attempts));
+      true)
+
 let () =
   QCheck_base_runner.run_tests_main
     [
-      text_events; text_area_events; dropdown_events; scroll_events; keyed_order;
+      text_events;
+      text_area_events;
+      dropdown_events;
+      scroll_events;
+      keyed_order;
+      tab_selection;
     ]

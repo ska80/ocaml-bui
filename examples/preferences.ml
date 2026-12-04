@@ -1,0 +1,67 @@
+open Bui
+module W = Widget
+module V = Value
+
+type page = Profile | Display
+
+type state = { page : page; name : string; show_grid : bool; opacity : float }
+
+type message =
+  | Choose of page
+  | Name of string
+  | Grid of bool
+  | Opacity of float
+  | Close
+
+let init = { page = Profile; name = ""; show_grid = true; opacity = 0.8 }
+
+let update model = function
+  | Choose page -> App.Continue { model with page }
+  | Name name -> App.Continue { model with name }
+  | Grid show_grid -> App.Continue { model with show_grid }
+  | Opacity opacity -> App.Continue { model with opacity }
+  | Close -> App.Quit
+
+let profile =
+  W.column ~padding:10 ~spacing:8
+    [
+      W.label (V.const "Display name");
+      W.text_input ~placeholder:"Name"
+        ~value:(V.from_model (fun m -> m.name))
+        ~on_change:(fun name -> Name name)
+        ();
+    ]
+
+let display =
+  W.column ~padding:10 ~spacing:8
+    [
+      W.checkbox ~label:"Show grid"
+        ~value:(V.from_model (fun m -> m.show_grid))
+        ~on_change:(fun checked -> Grid checked)
+        ();
+      W.slider ~label:"Opacity" ~min:0. ~max:1.
+        ~value:(V.from_model (fun m -> m.opacity))
+        ~on_change:(fun opacity -> Opacity opacity)
+        ();
+    ]
+
+module Pages : Element with type model = state and type msg = message = struct
+  type model = state
+
+  type msg = message
+
+  let spec =
+    spec
+      (W.tabs ~equal:( = )
+         ~pages:[ (Profile, "Profile", profile); (Display, "Display", display) ]
+         ~selected:(V.from_model (fun m -> m.page))
+         ~on_change:(fun page -> Choose page)
+         ())
+end
+
+let view : (state, message) element =
+  W.column ~padding:12 ~spacing:8
+    [ (module Pages); W.button ~text:"Close" ~on_click:Close () ]
+
+let () =
+  App.run ~title:"BUI preferences" ~width:420 ~height:180 ~init ~update view

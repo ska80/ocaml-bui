@@ -27,10 +27,11 @@ makes a new child. The old BUI state does not return.
 ## Keep native and OCaml lifetimes separate
 
 The binding applies changes after BUI returns and the OCaml code reads the last event in the batch.
-No tree changes run inside a C callback. When a child goes away, the binding forgets its message
-handlers and clears the native listener records before it frees the child tree. Event indices are
-not reused during a session. If a queued event refers to a handler that is gone, the binding drops
-it. If a key function or child factory raises an exception, the session cannot continue.
+The binding does not add, move, or remove children inside a C callback. When a child goes away,
+the binding forgets its message handlers and clears the native listener records before it frees
+the child tree. Event indices are not reused during a session. If a queued event refers to a
+handler that is gone, the binding drops it. If a key function or child factory raises an
+exception, the session cannot continue.
 
 An unchanged key list does not trigger writes to the native child order. The binding reads only
 model-dependent properties for retained children. New children get their initial properties from the

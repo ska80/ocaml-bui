@@ -86,8 +86,8 @@ bytecode. See [the examples](examples.md) to open a window or save an image afte
 
 ## Replay a property test
 
-QCheck2 generates input sequences and makes sure that their results match a small model.  [The
-property tests](../test/test_properties.ml) cover text edits, dropdown navigation, scrolling, and
+QCheck2 generates input sequences and makes sure that their results match a small model.
+[The property tests](../test/test_properties.ml) cover text edits, dropdowns, tabs, scrolling, and
 changes to keyed lists. They compare messages, not screenshots. `qcheck-core` is only a test
 dependency. If you only want to build the library, omit `--with-test` and build `@install` instead
 of `@all`.

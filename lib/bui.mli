@@ -115,6 +115,17 @@ module Widget : sig
       label cannot be empty or a single hyphen. The selected value must
       match one of the choices. [on_change] receives the value, not an index. *)
 
+  val tabs :
+    equal:('page -> 'page -> bool) ->
+    pages:('page * string * ('model, 'msg) element) list ->
+    selected:('model, 'page) Value.t -> on_change:('page -> 'msg) -> unit ->
+    ('model, 'msg) element
+  (** A nonempty fixed list of pages. Each entry gives a value, a title,
+      and a child. Values must be distinct under the pure test [equal], and
+      titles must be nonempty and distinct. [selected] must match a page.
+      [on_change] receives the page value when native input selects a new
+      page. Hidden pages stay mounted, but leaving a page ends its edit. *)
+
   val progress : ('model, float) Value.t -> ('model, 'msg) element
   (** The fraction must be finite and between 0 and 1, inclusive. *)
 end
@@ -163,13 +174,13 @@ module Offscreen : sig
       point must be inside the raster. After [Quit], no more input is allowed.
       If input handling raises an exception, the view becomes unusable. *)
 
-  val scroll : ('model, 'msg) t -> x:int -> y:int -> scroll_delta -> unit
+  val scroll : ?ctrl:bool -> ('model, 'msg) t -> x:int -> y:int -> scroll_delta -> unit
   (** Send one vertical scroll event at a point inside the raster. Positive
       deltas scroll toward the bottom. Negative deltas scroll toward the top.
       [Notches] sends a wheel delta. [Pixels] sends a precise delta, and BUI
-      can accumulate fractions of a pixel. Deltas must be finite and in
-      -4096 to 4096. Zero has no effect. The same rules for [Quit] and
-      exceptions apply. *)
+      can accumulate fractions of a pixel. Set [ctrl] to simulate holding Ctrl.
+      Deltas must be finite and in -4096 to 4096. Zero has no effect. The
+      same rules for [Quit] and exceptions apply. *)
 
   val keys : ('model, 'msg) t -> key list -> unit
   (** Send keyboard input without modifiers. Use [click] to focus a text

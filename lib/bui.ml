@@ -6,6 +6,7 @@ module Native = struct
     | Number_change : float event_kind
     | Text_change : string event_kind
     | Submit : string event_kind
+    | Tab_change : float event_kind
 
   (* Only the C stubs construct these events. *)
   type event = Empty | Clicked of int | Number of int * float | Text of int * string
@@ -24,6 +25,7 @@ module Native = struct
     = "ocaml_bui_set_text_value"
 
   external set_items : node -> string array -> unit = "ocaml_bui_set_items"
+  external select_tab : node -> int -> unit = "ocaml_bui_select_tab"
   external listen : node -> 'a event_kind -> int -> unit = "ocaml_bui_listen"
   external next_event : session -> event = "ocaml_bui_next_event"
   external context : session -> unit = "ocaml_bui_context"
@@ -37,8 +39,8 @@ module Native = struct
   external render : session -> int = "ocaml_bui_render"
   external rgb : session -> bytes = "ocaml_bui_rgb"
   external gesture : session -> int -> int -> int -> int -> unit = "ocaml_bui_gesture"
-  external wheel : session -> int -> int -> int -> unit = "ocaml_bui_wheel"
-  external scroll_px : session -> int -> int -> float -> unit = "ocaml_bui_scroll_px"
+  external wheel : session -> int -> int -> int -> bool -> unit = "ocaml_bui_wheel"
+  external scroll_px : session -> int -> int -> float -> bool -> unit = "ocaml_bui_scroll_px"
   external key : session -> string -> string -> unit = "ocaml_bui_key"
 end
 
@@ -266,40 +268,61 @@ module Widget = struct
       property m enabled (set_bool n "enabled");
       bind_text m n utf8_text value on_change)
 
-  let dropdown ?(enabled = Value.const true) ~label ~equal ~choices ~value
-      ~on_change () =
-    text_line label;
-    let choices = Array.of_list choices in
-    let count = Array.length choices in
-    if count = 0 then invalid "A dropdown needs at least one choice.";
+  let check_choices ~name ~equal ~allow_dash entries =
+    let choices = Array.of_list entries in
+    if Array.length choices = 0 then invalid (name ^ " needs at least one choice.");
     Array.iteri (fun i (choice, text) ->
       text_line text;
-      if text = "" || text = "-" then
-        invalid "A dropdown label must not be empty or a single hyphen.";
+      if text = "" then invalid (name ^ " labels must not be empty.");
+      if not allow_dash && text = "-" then
+        invalid (name ^ " labels must not be a single hyphen.");
       for j = 0 to i - 1 do
         let other, other_text = choices.(j) in
         if equal choice other || String.equal text other_text then
-          invalid "Dropdown choices and their labels must be distinct."
+          invalid (name ^ " choices and their labels must be distinct.")
       done) choices;
-    let labels = Array.map snd choices in
+    choices
+
+  let bind_choice m n ~name ~equal ~kind choices write value on_change =
+    let count = Array.length choices in
     let rec index choice i =
-      if i = count then invalid "A dropdown value must match one of its choices.";
+      if i = count then invalid (name ^ " selection must match one of its choices.");
       if equal choice (fst choices.(i)) then i else index choice (i + 1)
     in
+    let edited = bind ~equal m value (fun choice -> write (index choice 0)) in
+    listen m n kind (fun i ->
+      if not (0. <= i && i < float_of_int count && Float.is_integer i) then
+        failwith ("Bui: The C kit returned an invalid index for " ^ name ^ ".");
+      let choice = fst choices.(int_of_float i) in
+      edited choice;
+      on_change choice)
+
+  let dropdown ?(enabled = Value.const true) ~label ~equal ~choices ~value
+      ~on_change () =
+    let name = "Dropdown" in
+    text_line label;
+    let choices = check_choices ~name ~equal ~allow_dash:false choices in
+    let labels = Array.map snd choices in
     leaf "dropdown" (fun m n ->
       Native.set_text n "label" label;
       Native.set_items n labels;
-      Native.set_number n "max" (float_of_int (count - 1));
+      Native.set_number n "max" (float_of_int (Array.length choices - 1));
       property m enabled (set_bool n "enabled");
-      let edited = bind ~equal m value (fun choice ->
-        Native.set_number n "value" (float_of_int (index choice 0)))
-      in
-      listen m n Native.Number_change (fun i ->
-        if not (0. <= i && i < float_of_int count && Float.is_integer i) then
-          failwith "Bui: The C kit returned an invalid dropdown index.";
-        let choice = fst choices.(int_of_float i) in
-        edited choice;
-        on_change choice))
+      let write i = Native.set_number n "value" (float_of_int i) in
+      bind_choice m n ~name ~equal ~kind:Native.Number_change choices write value on_change)
+
+  let tabs ~equal ~pages ~selected ~on_change () =
+    let name = "Tab set" in
+    let choices = List.map (fun (choice, label, _) -> (choice, label)) pages in
+    let choices = check_choices ~name ~equal ~allow_dash:true choices in
+    let labels = Array.map snd choices in
+    let install m n =
+      Native.set_items n labels;
+      bind_choice m n ~name ~equal ~kind:Native.Tab_change choices
+        (Native.select_tab n) selected on_change
+    in
+    let children = List.map (fun (_, _, page) -> spec page) pages in
+    element { kind = "tabs"; install; children = Fixed children }
 
   let progress fraction =
     leaf "progress" (fun m n ->
@@ -416,6 +439,7 @@ let to_message : type msg. msg listener -> Native.event -> msg =
     match kind, event with
     | Native.Click, Native.Clicked _ -> f ()
     | Native.Number_change, Native.Number (_, number) -> f number
+    | Native.Tab_change, Native.Number (_, number) -> f number
     | Native.Text_change, Native.Text (_, text) -> f text
     | Native.Submit, Native.Text (_, text) -> f text
     | _ -> failwith "Bui: The C kit returned an unexpected event payload."
@@ -528,7 +552,7 @@ module Offscreen = struct
 
   let click t ~x ~y = drag t ~from:(x, y) ~to_:(x, y)
 
-  let scroll t ~x ~y delta =
+  let scroll ?(ctrl = false) t ~x ~y delta =
     let prepare () =
       inside t x y;
       match delta with
@@ -542,8 +566,8 @@ module Offscreen = struct
     input t prepare (fun session ->
       (* The public sign is the change in position. BUI uses content motion. *)
       match delta with
-      | Notches n -> if n <> 0 then Native.wheel session x y (-n)
-      | Pixels dy -> if dy <> 0. then Native.scroll_px session x y (-.dy))
+      | Notches n -> if n <> 0 then Native.wheel session x y (-n) ctrl
+      | Pixels dy -> if dy <> 0. then Native.scroll_px session x y (-.dy) ctrl)
 
   let keys t keys =
     let prepare () = List.iter (function Text text -> text_line text | _ -> ()) keys in

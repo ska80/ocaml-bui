@@ -11,6 +11,7 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | `box` | Children in a column with a background and border | `box` |
 | `grid` | Children arranged in a fixed number of equal-width columns | `grid` |
 | `scroll` | One child and an optional height in standard button heights | `scroll` |
+| `tabs` | A fixed list of pages, a selected value, an equality function, and a change handler | `tabs` |
 | `label` | A string `Value.t` | `label` |
 | `separator` | No parameters apart from `()` | `separator` |
 | `button` | Text, a message to send on click, and optional enabled state | `button` |
@@ -60,6 +61,21 @@ BUI keeps the scroll position and shows a scrollbar when the child is taller tha
 inner scroll view passes wheel input to its parent when it reaches the end in that direction.
 Scrolling does not send a position message. The child stays mounted and can still send its own
 messages, such as a click or slider change.
+
+## Tabs
+
+A tab set shows one page at a time. Pass a nonempty list of `(value, title, child)` triples.
+Use `~equal` to compare page values. Each value and each title must be distinct. Use nonempty
+UTF-8 titles without NUL bytes or line breaks. The selected value must match a page.
+
+Click a tab title or use Ctrl+wheel over the tab bar to select a page. `on_change` receives the
+page value, not its index. Selecting the current page again does not send a message. A selection
+that comes from the model does not send a message either.
+
+BUI requests room for the largest page. Hidden pages stay mounted and can update from the model.
+Their values stay with them. Leaving a page ends its active edit, and keyboard input no longer
+reaches that editor. If you reject the selection in `update`, the binding restores the old page.
+It does not restore the edit that ended.
 
 ## Text input
 
