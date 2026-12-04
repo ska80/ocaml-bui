@@ -83,6 +83,65 @@ let test_remove_open_menu () =
       Offscreen.keys t [ Down; Enter ];
       assert (not (Offscreen.model t)))
 
+let test_bar_actions_and_status () =
+  let view =
+    W.column ~padding:0 ~spacing:0
+      [
+        W.menu_bar
+          ~menus:
+            [
+              ("A", [ M.action ~label:"Reset" `Reset ]);
+              ("B", [ M.submenu ~label:"More" [ M.action ~label:"Run" `Run ] ]);
+            ]
+          ~status:
+            (Value.from_model (fun events ->
+                 Printf.sprintf "Actions: %d" (List.length events)))
+          ();
+      ]
+  in
+  let update events event = App.Continue (event :: events) in
+  let right_pixels t =
+    let rgb = Offscreen.rgb t in
+    List.init 28 (fun y ->
+        Bytes.sub_string rgb (((y * 320) + 160) * 3) (160 * 3))
+  in
+  with_view [] update view (fun t ->
+      let initial = right_pixels t in
+      Offscreen.click t ~x:12 ~y:14;
+      Offscreen.keys t [ Down; Enter ];
+      assert (Offscreen.model t = [ `Reset ]);
+      assert (right_pixels t <> initial);
+      Offscreen.click t ~x:50 ~y:14;
+      Offscreen.keys t [ Down; Right; Down; Enter ];
+      assert (Offscreen.model t = [ `Run; `Reset ]))
+
+let test_remove_open_bar () =
+  let view =
+    W.keyed_column ~padding:0
+      ~keys:(fun visible -> if visible then [ "bar" ] else [])
+      ~item:(fun _ ->
+        W.menu_bar
+          ~menus:
+            [
+              ("A", [ M.action ~label:"Run" `Run ]);
+              ("B", [ M.submenu ~label:"More" [ M.action ~label:"Run" `Run ] ]);
+            ]
+          ())
+      ()
+  in
+  let update _ = function
+    | `Hide -> App.Continue false
+    | `Run -> failwith "Removed menu bar sent an action"
+  in
+  with_view true update view (fun t ->
+      Offscreen.click t ~x:50 ~y:14;
+      assert (App.Inbox.post (Offscreen.inbox t) `Hide);
+      (* Open the submenu in native input before handling the posted removal. *)
+      Offscreen.keys t [ Down; Right ];
+      assert (not (Offscreen.model t));
+      Offscreen.keys t [ Down; Enter ];
+      assert (not (Offscreen.model t)))
+
 let expect_invalid f =
   match f () with
   | exception Invalid_argument _ -> ()
@@ -92,10 +151,19 @@ let test_validation () =
   expect_invalid (fun () -> M.action ~label:"-" ());
   expect_invalid (fun () -> M.action ~label:"" ());
   expect_invalid (fun () -> M.submenu ~label:"Submenu" []);
-  expect_invalid (fun () -> W.menu_button ~text:"Empty" ~items:[] ())
+  expect_invalid (fun () -> W.menu_button ~text:"Empty" ~items:[] ());
+  let entries = [ M.action ~label:"Run" () ] in
+  expect_invalid (fun () -> W.menu_bar ~menus:[] ());
+  expect_invalid (fun () -> W.menu_bar ~menus:[ ("", entries) ] ());
+  expect_invalid (fun () -> W.menu_bar ~menus:[ ("File\nEdit", entries) ] ());
+  expect_invalid (fun () ->
+      W.menu_bar ~menus:[ ("A", entries); ("A", entries) ] ());
+  expect_invalid (fun () -> W.menu_bar ~menus:[ ("Empty", []) ] ())
 
 let () =
   test_actions ();
   test_remove_open_menu ();
+  test_bar_actions_and_status ();
+  test_remove_open_bar ();
   test_validation ();
   print_endline "BUI menu tests passed"

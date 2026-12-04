@@ -17,6 +17,7 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | `separator` | No parameters apart from `()` | `separator` |
 | `button` | Text, a message to send on click, and optional enabled state | `button` |
 | `menu_button` | Text and a fixed list of menu entries | `menubutton` |
+| `menu_bar` | Titled menus and optional status text | `menubar`, `menubutton` |
 | `checkbox` | Label, `bool` value, `bool`-to-message function, and optional enabled state | `checkbox` |
 | `slider` | Label, limits, `float` value, `float`-to-message function, and optional enabled state | `slider` |
 | `float_input` | Label, limits, `float` value, change handler, and optional step and precision | `number` |
@@ -170,6 +171,13 @@ Actions under a disabled submenu stay disabled in menu search results.
 
 Menu entries stay fixed for the life of the button. An action's `~shortcut` displays a hint only.
 Register the key separately with `~shortcuts` to send the same message from the keyboard.
+
+`Widget.menu_bar` groups menu buttons on the left. Pass a nonempty list of `(title, entries)` pairs.
+Titles must be nonempty and distinct, and each menu must have at least one entry. If a menu is open,
+move the pointer to another title to switch menus.
+
+Pass `~status` to show text on the right. Use `Value.from_model` if the text changes with the
+model. Give the bar enough width for the menu titles and the status text.
 
 ## Text input
 

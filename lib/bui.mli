@@ -174,6 +174,14 @@ module Widget : sig
     text:string -> items:'msg Menu.t list -> unit -> ('model, 'msg) element
   (** Open a native menu with a fixed, nonempty list of entries. *)
 
+  val menu_bar :
+    ?status:('model, string) Value.t -> menus:(string * 'msg Menu.t list) list ->
+    unit -> ('model, 'msg) element
+  (** Lay out native menu buttons on the left and optional status text on
+      the right. Pass a nonempty list of menus with distinct, nonempty titles
+      and nonempty entry lists. Titles and entries stay fixed for the life
+      of the bar. Menu actions send the same typed messages as [menu_button]. *)
+
   val checkbox :
     ?enabled:('model, bool) Value.t -> label:string ->
     value:('model, bool) Value.t -> on_change:(bool -> 'msg) -> unit ->

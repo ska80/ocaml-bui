@@ -423,6 +423,21 @@ module Widget = struct
       let native_items = pack true items in
       Native.menu_items n native_items !action_count)
 
+  let menu_bar ?status ~menus () =
+    if menus = [] then invalid "A menu bar must contain a menu.";
+    let titles = Hashtbl.create (List.length menus) in
+    let buttons = List.map (fun (title, items) ->
+      if title = "" then invalid "Menu titles must not be empty.";
+      if Hashtbl.mem titles title then invalid "Menu titles must be distinct.";
+      Hashtbl.add titles title ();
+      spec (menu_button ~text:title ~items ())) menus
+    in
+    let children = match status with
+      | None -> buttons
+      | Some text -> buttons @ [spec (label text)]
+    in
+    element { kind = "menubar"; install = (fun _ _ -> ()); children = Fixed children }
+
   let checkbox ?(enabled = Value.const true) ~label ~value ~on_change () =
     no_nul label;
     leaf "checkbox" (fun m n ->

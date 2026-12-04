@@ -87,8 +87,9 @@ shortcuts](design.md#keyboard-shortcuts) for the rules.
 
 ## Group actions in a menu
 
-In the dashboard, open Actions. It offers Add one and Reset, plus a Slider submenu. The Reset entry
-shows Ctrl+R and sends the same `Reset` message as the shortcut.
+In the dashboard menu bar, open Actions. It offers Add one and Reset, plus a Slider submenu. The
+Reset entry shows Ctrl+R and sends the same `Reset` message as the shortcut. Open Window to close
+the app. The click count appears at the right of the menu bar.
 
 ```ocaml
 let reset_key = Shortcut.make ~ctrl:true (Shortcut.Letter 'r')
@@ -100,9 +101,13 @@ let actions =
       [ Menu.action ~label:"Enable slider" (Enable true);
         Menu.action ~label:"Disable slider" (Enable false) ] ]
 
-let menu = Widget.menu_button ~text:"Actions" ~items:actions ()
+let bar =
+  Widget.menu_bar
+    ~menus:[ ("Actions", actions); ("Window", [ Menu.action ~label:"Close" Close ]) ]
+    ~status:(Value.from_model (fun m -> Printf.sprintf "Clicks: %d" m.clicks)) ()
 ```
 
+For a stand-alone menu button, pass `~text:"Actions"` and `~items:actions` to `Widget.menu_button`.
 The shortcut hint is only text on the menu. Pass `(reset_key, Reset)` in `~shortcuts` to bind
 Ctrl+R. See [Menu buttons](widgets.md#menu-buttons) for menu navigation.
 

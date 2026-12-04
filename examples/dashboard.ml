@@ -46,10 +46,12 @@ end
 
 let view : (state, message) element =
   W.column ~padding:12 ~spacing:8
-    [ W.label (V.from_model (fun m -> Printf.sprintf "Clicks: %d" m.clicks));
+    [ W.menu_bar
+        ~menus:[ "Actions", actions;
+                 "Window", [Menu.action ~label:"Close" ~shortcut:close_key Close] ]
+        ~status:(V.from_model (fun m -> Printf.sprintf "Clicks: %d" m.clicks)) ();
       W.row ~spacing:8
-        [ W.menu_button ~text:"Actions" ~items:actions ();
-          W.button ~text:"Add one" ~on_click:Increment ();
+        [ W.button ~text:"Add one" ~on_click:Increment ();
           W.button ~text:"Reset" ~on_click:Reset () ];
       W.separator ();
       (module Controls);
