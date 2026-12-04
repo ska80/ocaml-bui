@@ -13,8 +13,9 @@ let items =
     (Clear, "Blank", Some (Color.rgba ~r:1. ~g:0. ~b:0. ~a:0.));
   ]
 
-let view ?rows () =
-  Widget.grid_view ?rows ~items ~equal:( = ) ~value:(Value.from_model fst)
+let view ?rows ?icon_of () =
+  Widget.grid_view ?rows ?icon_of ~items ~equal:( = )
+    ~value:(Value.from_model fst)
     ~on_change:(fun tile -> Choose tile)
     ~on_activate:(fun tile -> Activate tile)
     ()
@@ -60,6 +61,27 @@ let test_tiles_and_activation () =
             Activate Red;
           ]))
 
+let test_icon_fallback () =
+  let plain = with_grid ~height:270 (view ()) Offscreen.rgb in
+  let icon = Option.get (Icon.of_name "FILE_FOLDER") in
+  let icon_of = function
+    | Red | Blank | Clear -> Some icon
+    | _ -> None
+  in
+  let preview x y rgb =
+    List.init 32 (fun i ->
+        Bytes.sub_string rgb ((x + ((y + i) * width)) * 3) (32 * 3))
+  in
+  with_grid ~height:270 (view ~icon_of ()) (fun t ->
+      let decorated = Offscreen.rgb t in
+      (* The colored Red tile hides its icon. Blank and Clear use theirs. *)
+      assert (preview 40 22 plain = preview 40 22 decorated);
+      assert (preview 130 110 plain <> preview 130 110 decorated);
+      assert (preview 40 198 plain <> preview 40 198 decorated);
+      Offscreen.click t ~x:145 ~y:118;
+      Offscreen.keys t [ Enter ];
+      assert (Offscreen.model t = (Blank, [ Activate Blank; Choose Blank ])))
+
 let test_scroll_and_model_selection () =
   with_grid ~height:90 (view ~rows:1 ()) (fun t ->
       Offscreen.scroll t ~x:55 ~y:30 (Notches 1);
@@ -94,6 +116,7 @@ let test_invalid_items () =
 
 let () =
   test_tiles_and_activation ();
+  test_icon_fallback ();
   test_scroll_and_model_selection ();
   test_invalid_items ();
   print_endline "BUI grid view tests passed"

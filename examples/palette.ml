@@ -13,23 +13,28 @@ type message =
   | Reset
   | Close
 
-let ocean =
-  { label = "Ocean"; color = Color.rgba ~r:0.18 ~g:0.48 ~b:0.85 ~a:0.8 }
+let default =
+  { label = "Default"; color = Color.rgba ~r:0.18 ~g:0.48 ~b:0.85 ~a:0.8 }
 
 let preset label r g b = { label; color = Color.rgb ~r ~g ~b }
 
+let is_default p = String.equal p.label default.label
+
+let reset_icon = Icon.of_name "LOOP_BACK"
+
 let items =
   [
-    ocean;
+    default;
     preset "Moss" 0.22 0.56 0.31;
     preset "Gold" 0.96 0.66 0.16;
     preset "Plum" 0.58 0.32 0.68;
     preset "Coral" 0.92 0.33 0.28;
     preset "Slate" 0.36 0.45 0.51;
   ]
-  |> List.map (fun p -> (p, p.label, Some p.color))
+  |> List.map (fun p ->
+      (p, p.label, if is_default p then None else Some p.color))
 
-let initial = { selected = ocean; accent = ocean.color }
+let initial = { selected = default; accent = default.color }
 
 let update model = function
   | Select selected -> App.Continue { model with selected }
@@ -54,6 +59,7 @@ let view : (state, message) element =
       W.grid_view
         ~equal:(fun a b -> String.equal a.label b.label)
         ~items
+        ~icon_of:(fun p -> if is_default p then reset_icon else None)
         ~value:(V.from_model (fun m -> m.selected))
         ~on_change:(fun p -> Select p)
         ~on_activate:(fun p -> Apply p)

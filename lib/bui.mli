@@ -312,11 +312,14 @@ module Widget : sig
       gets that row's value and new label. Renaming does not change its value. *)
 
   val grid_view :
-    ?rows:int -> ?on_activate:('item -> 'msg) -> equal:('item -> 'item -> bool) ->
-    items:('item * string * Color.t option) list -> value:('model, 'item) Value.t ->
-    on_change:('item -> 'msg) -> unit -> ('model, 'msg) element
+    ?rows:int -> ?icon_of:('item -> Icon.t option) -> ?on_activate:('item -> 'msg) ->
+    equal:('item -> 'item -> bool) -> items:('item * string * Color.t option) list ->
+    value:('model, 'item) Value.t -> on_change:('item -> 'msg) -> unit ->
+    ('model, 'msg) element
   (** A scrollable grid of tiles. Each item pairs a value and label with an
-      optional color preview. [None] or zero alpha leaves the preview blank.
+      optional color preview. If the color is [None] or has zero alpha, BUI
+      draws the icon from [icon_of], or leaves the preview blank. The binding
+      calls [icon_of] once per item when you describe the grid.
       Items must be nonempty and distinct under the pure test [equal]. Labels
       must be nonempty but can repeat. [value] must match an item. [rows]
       requests the height in tile rows (1 to 4096, default 2).

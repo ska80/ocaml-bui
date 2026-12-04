@@ -307,7 +307,7 @@ BUI_WINDOW_BACKEND=x11 opam exec -- dune exec ./examples/palette.exe
 ```
 
 The model stores the accent as a `Color.t`. `Set_color` carries the current color back to the update
-function. Reset restores the first preset.
+function. Reset or the Default tile restores the starting color.
 
 ```ocaml
 Widget.swatch ~label:"Accent" ~value:(Value.from_model (fun m -> m.accent))
@@ -320,13 +320,15 @@ apply it to the swatch. The grid sends the same preset value for either action, 
 
 ```ocaml
 Widget.grid_view ~equal:(fun a b -> String.equal a.label b.label) ~items
+  ~icon_of:(fun p -> if is_default p then reset_icon else None)
   ~value:(Value.from_model (fun m -> m.selected))
   ~on_change:(fun p -> Select p)
   ~on_activate:(fun p -> Apply p) ()
 ```
 
-Each entry in `items` holds a preset, its label, and `Some color` for the preview. See [Grid
-views](widgets.md#grid-views) for navigation and size.
+Each entry in `items` holds a preset, its label, and an optional preview color. The Default tile
+uses `None` for its color preview, so BUI draws `reset_icon` instead. The other tiles use `Some
+color`. See [Grid views](widgets.md#grid-views) for navigation and size.
 
 ## Browse a catalog
 

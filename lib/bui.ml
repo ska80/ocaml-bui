@@ -724,14 +724,17 @@ module Widget = struct
       ~kind:"enum" ~name:"Segmented control" ~allow_dash:true
       ~label ~equal ~choices ~value ~on_change ()
 
+  let choice_icons choices icon_of =
+    Option.map (fun choose_icon ->
+      Array.map (fun (item, _) -> Icon.optional_name (choose_icon item)) choices) icon_of
+
   let list_view ?(enabled = Value.const true) ?(rows = 5) ?icon_of ?on_rename
       ~equal ~items ~value ~on_change () =
     let name = "List view" in
     if rows < 1 || rows > max_dimension then invalid "List rows must be in 1 to 4096.";
     let choices = check_choices ~distinct_labels:false ~name ~equal ~allow_dash:true items in
     let labels = Array.map snd choices in
-    let icons = Option.map (fun choose_icon ->
-      Array.map (fun (item, _) -> Icon.optional_name (choose_icon item)) choices) icon_of in
+    let icons = choice_icons choices icon_of in
     leaf "list" (fun m n ->
       Native.set_items n labels;
       Option.iter (Native.set_icons n) icons;
@@ -744,15 +747,17 @@ module Widget = struct
         listen m n Native.Row_rename (fun (row, title) -> rename (fst choices.(row)) title))
         on_rename)
 
-  let grid_view ?(rows = 2) ?on_activate ~equal ~items ~value ~on_change () =
+  let grid_view ?(rows = 2) ?icon_of ?on_activate ~equal ~items ~value ~on_change () =
     let name = "Grid view" in
     if rows < 1 || rows > max_dimension then invalid "Grid view rows must be in 1 to 4096.";
     let entries = List.map (fun (item, label, _) -> (item, label)) items in
     let choices = check_choices ~distinct_labels:false ~name ~equal ~allow_dash:true entries in
     let labels = Array.map snd choices in
+    let icons = choice_icons choices icon_of in
     let colors = Array.of_list (List.map (fun (_, _, color) -> color) items) in
     leaf "gridview" (fun m n ->
       Native.set_items n labels;
+      Option.iter (Native.set_icons n) icons;
       Native.grid_colors n colors;
       Native.set_number n "height" (float_of_int rows);
       Native.set_number n "max" (float_of_int (Array.length choices - 1));

@@ -423,7 +423,7 @@ CAMLprim value ocaml_bui_grid_colors(value node, value previews)
       read_rgba(Field(color, 0), colors[i]);
     }
   }
-  /* BUI copies the colors. An alpha of zero leaves the preview blank. */
+  /* BUI copies the colors. Zero alpha lets the tile show its icon instead. */
   BK_gridview_set_colors(Node_val(node), (const float (*)[4])colors, (int)count);
   free(colors);
   return Val_unit;

@@ -35,7 +35,7 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | `dropdown` | Label, fixed choices, equality function, selected value, change message, and optional enabled state | `dropdown` |
 | `segmented` | Label, fixed choices, equality function, selected value, change handler, and optional orientation and enabled state | `enum` |
 | `list_view` | Fixed rows with optional icons, a selected value, handlers for selection and rename, and an optional row count | `list` |
-| `grid_view` | Fixed tiles, a selected value, selection and activation handlers, and optional preview colors | `gridview` |
+| `grid_view` | Fixed tiles, optional color or icon previews, a selected value, and handlers for selection and activation | `gridview` |
 | `tree_view` | Tree items with optional icons, a key function, an optional selection, and handlers for selection, rename, and expansion | `tree` |
 | `progress` | A fraction between `0.` and `1.` | `progress` |
 
@@ -296,8 +296,9 @@ value and new label. The value and icon do not change. `~items` supplies only th
 ## Grid views
 
 `Widget.grid_view` shows a scrollable grid of tiles. Each tile has a value, a label, and an optional
-`Color.t` preview. Use `None` or a color with zero alpha for a blank preview. The list must contain
-at least one item. Values must be distinct under `~equal`, but labels can repeat.
+`Color.t` preview. Pass `~icon_of` to choose an icon by item value. BUI uses that icon when the
+color is `None` or has zero alpha. If there is no color or icon to draw, the preview is blank.  The
+list must contain at least one item. Values must be distinct under `~equal`, but labels can repeat.
 
 Click a tile to select it. With the pointer over the grid, use the arrow keys to move the
 selection. Use the wheel to scroll without changing the selection. `~rows` requests the height in
