@@ -15,6 +15,11 @@ module Value : sig
       The binding reads it at mount and after each batch of input messages. *)
 end
 
+module Theme : sig
+  type t = Dark | Light
+  (** The two built-in Blender themes. *)
+end
+
 type ('model, 'msg) spec
 (** A widget description. It holds no native resources. *)
 
@@ -142,12 +147,14 @@ module App : sig
   type 'model action = Continue of 'model | Quit
 
   val run :
-    ?gpu:bool -> title:string -> width:int -> height:int -> init:'model ->
-    update:('model -> 'msg -> 'model action) -> ('model, 'msg) element -> unit
+    ?gpu:bool -> ?theme:('model, Theme.t) Value.t -> title:string -> width:int ->
+    height:int -> init:'model -> update:('model -> 'msg -> 'model action) ->
+    ('model, 'msg) element -> unit
   (** Run one native window on the main thread, until it closes or [update]
       returns [Quit]. Width and height are in logical pixels (1 to 4096).
-      Omit [gpu] for the BUI default. A missing window host raises [Failure].
-      An exception from user code leaves the loop and frees the window. *)
+      Omit [gpu] and [theme] for the BUI defaults. An explicit theme applies
+      only to this session. A missing window host raises [Failure]. An
+      exception from user code leaves the loop and frees the window. *)
 end
 
 module Offscreen : sig
@@ -161,12 +168,13 @@ module Offscreen : sig
   type scroll_delta = Notches of int | Pixels of float
 
   val with_view :
-    width:int -> height:int -> init:'model ->
+    ?theme:('model, Theme.t) Value.t -> width:int -> height:int -> init:'model ->
     update:('model -> 'msg -> 'model App.action) -> ('model, 'msg) element ->
     (('model, 'msg) t -> 'a) -> 'a
   (** Mount a view without a display, at scale 1. Each dimension must be in
       1 to 4096 pixels. The view is valid only during the given function.
-      Do not nest sessions or call back into the view from [update]. *)
+      The optional [theme] works as in {!App.run}. Do not nest sessions or
+      call back into the view from [update]. *)
 
   val model : ('model, 'msg) t -> 'model
   val render : ('model, 'msg) t -> int

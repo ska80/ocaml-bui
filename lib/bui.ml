@@ -15,6 +15,7 @@ module Native = struct
   external version : unit -> string = "ocaml_bui_version"
   external create : unit -> session = "ocaml_bui_create"
   external destroy : session -> unit = "ocaml_bui_destroy"
+  external set_theme : session -> bool -> unit = "ocaml_bui_set_theme"
   external node : session -> node option -> string -> node = "ocaml_bui_node"
   external remove : node -> unit = "ocaml_bui_remove"
   external move : node -> node -> int -> unit = "ocaml_bui_move"
@@ -51,6 +52,10 @@ module Value = struct
 
   let const x = Const x
   let from_model f = From_model f
+end
+
+module Theme = struct
+  type t = Dark | Light
 end
 
 let invalid what = invalid_arg ("Bui: " ^ what)
@@ -365,8 +370,16 @@ let distinct_keys keys =
     Hashtbl.add set key ()) keys;
   set
 
-let rec mount_scope runtime initial parent description =
+let rec mount_scope ?theme runtime initial parent description =
   let scope = { runtime; initial; refresh = []; listener_ids = []; forget_children = [] } in
+  (match theme with
+   | None -> ()
+   | Some theme ->
+       let apply = function
+         | Theme.Dark -> Native.set_theme runtime.native false
+         | Theme.Light -> Native.set_theme runtime.native true
+       in
+       property scope theme apply);
   let rec walk parent s =
     let node = Native.node runtime.native parent s.kind in
     s.install scope node;
@@ -442,9 +455,9 @@ type ('model, 'msg) state = {
   mutable stopped : bool;
 }
 
-let mount session initial update view =
+let mount session ?theme initial update view =
   let runtime = { native = session; listeners = Hashtbl.create 16; next_id = 0 } in
-  let root = mount_scope runtime initial None (spec view) in
+  let root = mount_scope ?theme runtime initial None (spec view) in
   Native.context session;
   { session; update; refresh = root.refreshes;
     listeners = runtime.listeners; model = initial; stopped = false }
@@ -495,11 +508,11 @@ let with_session f =
 module App = struct
   type nonrec 'model action = 'model action = Continue of 'model | Quit
 
-  let run ?gpu ~title ~width ~height ~init ~update view =
+  let run ?gpu ?theme ~title ~width ~height ~init ~update view =
     dimensions width height;
     no_nul title;
     with_session (fun session ->
-      let state = mount session init update view in
+      let state = mount session ?theme init update view in
       Native.open_window session title width height gpu;
       while not state.stopped && Native.window_open session do
         Native.wait session;
@@ -523,10 +536,10 @@ module Offscreen = struct
     mutable busy : bool;
   }
 
-  let with_view ~width ~height ~init ~update view f =
+  let with_view ?theme ~width ~height ~init ~update view f =
     dimensions width height;
     with_session (fun session ->
-      let state = mount session init update view in
+      let state = mount session ?theme init update view in
       Native.open_raster session width height;
       let t = { state; width; height; live = true; busy = false } in
       Fun.protect ~finally:(fun () -> t.live <- false) (fun () -> f t))

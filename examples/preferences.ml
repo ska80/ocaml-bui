@@ -4,20 +4,35 @@ module V = Value
 
 type page = Profile | Display
 
-type state = { page : page; name : string; show_grid : bool; opacity : float }
+type state = {
+  page : page;
+  name : string;
+  theme : Theme.t;
+  show_grid : bool;
+  opacity : float;
+}
 
 type message =
   | Choose of page
   | Name of string
+  | Set_theme of Theme.t
   | Grid of bool
   | Opacity of float
   | Close
 
-let init = { page = Profile; name = ""; show_grid = true; opacity = 0.8 }
+let init =
+  {
+    page = Profile;
+    name = "";
+    theme = Theme.Dark;
+    show_grid = true;
+    opacity = 0.8;
+  }
 
 let update model = function
   | Choose page -> App.Continue { model with page }
   | Name name -> App.Continue { model with name }
+  | Set_theme theme -> App.Continue { model with theme }
   | Grid show_grid -> App.Continue { model with show_grid }
   | Opacity opacity -> App.Continue { model with opacity }
   | Close -> App.Quit
@@ -35,6 +50,11 @@ let profile =
 let display =
   W.column ~padding:10 ~spacing:8
     [
+      W.checkbox ~label:"Light theme"
+        ~value:(V.from_model (fun m -> m.theme = Theme.Light))
+        ~on_change:(fun light ->
+          Set_theme (if light then Theme.Light else Theme.Dark))
+        ();
       W.checkbox ~label:"Show grid"
         ~value:(V.from_model (fun m -> m.show_grid))
         ~on_change:(fun checked -> Grid checked)
@@ -64,4 +84,6 @@ let view : (state, message) element =
     [ (module Pages); W.button ~text:"Close" ~on_click:Close () ]
 
 let () =
-  App.run ~title:"BUI preferences" ~width:420 ~height:180 ~init ~update view
+  App.run
+    ~theme:(V.from_model (fun m -> m.theme))
+    ~title:"BUI preferences" ~width:420 ~height:180 ~init ~update view

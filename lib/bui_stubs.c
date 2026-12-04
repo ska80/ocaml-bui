@@ -50,6 +50,7 @@ struct session {
   BKWindow *window;
   BuiRaster *raster;
   float previous_scale;
+  char *previous_theme;
   struct event *events;
   size_t capacity, count, read;
   char *event_text;
@@ -89,6 +90,29 @@ CAMLprim value ocaml_bui_create(value unit)
   return handle;
 }
 
+CAMLprim value ocaml_bui_set_theme(value handle, value light)
+{
+  struct session *s = Session_val(handle);
+  const char *name = Bool_val(light) ? "light" : "dark";
+  const char *current = BK_theme_name();
+  if (strcmp(name, current) == 0) {
+    return Val_unit;
+  }
+  if (!s->previous_theme) {
+    /* Copy the name before BK_set_theme changes BUI's own storage. */
+    const size_t length = strlen(current) + 1;
+    s->previous_theme = malloc(length);
+    if (!s->previous_theme) {
+      caml_raise_out_of_memory();
+    }
+    memcpy(s->previous_theme, current, length);
+  }
+  if (!BK_set_theme(name)) {
+    caml_failwith("Bui: The C kit refused the built-in theme.");
+  }
+  return Val_unit;
+}
+
 /* A non-null ref marks a node as host-owned in BUI. Clear those refs in
    the subtree before the kit frees it recursively. */
 static void clear_listeners(BKNode *node)
@@ -126,6 +150,10 @@ CAMLprim value ocaml_bui_destroy(value handle)
     BK_set_scale(s->previous_scale);
   }
   free_subtree(s->root);
+  if (s->previous_theme) {
+    BK_set_theme(s->previous_theme);
+    free(s->previous_theme);
+  }
   free(s->events);
   free(s->event_text);
   free(s);

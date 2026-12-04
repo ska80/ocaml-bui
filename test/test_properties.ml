@@ -414,6 +414,58 @@ let panel_visibility =
           ignore (List.fold_left step (initial, []) clicks));
       true)
 
+let theme_selection =
+  let width, height = (160, 60) in
+  let background t =
+    Bytes.sub_string (Offscreen.rgb t) (((width * height) - 1) * 3) 3
+  in
+  let snapshot ?theme () =
+    Offscreen.with_view ?theme ~width ~height ~init:()
+      ~update:(fun () _ -> App.Continue ())
+      (Widget.column []) background
+  in
+  let reference =
+    lazy
+      (let baseline = snapshot () in
+       let dark = snapshot ~theme:(Value.const Theme.Dark) () in
+       let light = snapshot ~theme:(Value.const Theme.Light) () in
+       assert (dark <> light);
+       (baseline, dark, light))
+  in
+  let input = Gen.pair Gen.bool (Gen.list_size (Gen.int_range 1 20) Gen.bool) in
+  Test.make ~name:"Theme changes follow the model and stay within the session"
+    ~count:100
+    ~print:(Print.pair Print.bool (Print.list Print.bool))
+    input
+    (fun (initial, choices) ->
+      let baseline, dark, light = Lazy.force reference in
+      let theme is_light = if is_light then Theme.Light else Theme.Dark in
+      let expected light_theme = if light_theme then light else dark in
+      let view =
+        Widget.column
+          [
+            Widget.row ~spacing:0
+              [
+                Widget.button ~text:"Dark" ~on_click:false ();
+                Widget.button ~text:"Light" ~on_click:true ();
+              ];
+          ]
+      in
+      let update _ selected = App.Continue selected in
+      Offscreen.with_view ~width ~height ~init:initial ~update
+        ~theme:(Value.from_model theme) view (fun t ->
+          check_equal "Initial background" Print.string (expected initial)
+            (background t);
+          List.iter
+            (fun light_theme ->
+              Offscreen.click t ~x:(if light_theme then 115 else 12) ~y:10;
+              check_equal "Background after a theme message" Print.string
+                (expected light_theme) (background t))
+            choices);
+      check_equal "Default background after closing" Print.string baseline
+        (snapshot ());
+      true)
+
 let () =
   QCheck_base_runner.run_tests_main
     [
@@ -424,4 +476,5 @@ let () =
       keyed_order;
       tab_selection;
       panel_visibility;
+      theme_selection;
     ]

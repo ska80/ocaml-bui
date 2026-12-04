@@ -162,7 +162,7 @@ fields when rows move or disappear.
 ## Switch between preferences pages
 
 Run [`examples/preferences.ml`](../examples/preferences.ml). Enter a name on Profile. Switch to
-Display and change the grid or opacity. Go back to Profile to see the same name.
+Display and select Light theme. Go back to Profile to see the same name in the new theme.
 
 ```sh
 BUI_WINDOW_BACKEND=x11 opam exec -- dune exec ./examples/preferences.exe
@@ -178,6 +178,16 @@ Widget.tabs ~equal:( = )
   ~selected:(Value.from_model (fun m -> m.page))
   ~on_change:(fun page -> Choose page) ()
 ```
+
+The Light theme checkbox updates `model.theme`. The application reads it through `~theme`:
+
+```ocaml
+App.run ~theme:(Value.from_model (fun m -> m.theme))
+  ~title:"BUI preferences" ~width:420 ~height:180 ~init ~update view
+```
+
+If you want a fixed light theme, use `~theme:(Value.const Theme.Light)` instead. If you omit
+`~theme`, BUI uses its default. See [Themes](design.md#themes) for more about theme changes.
 
 ## Collapse inspector sections
 

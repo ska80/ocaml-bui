@@ -50,6 +50,20 @@ treats a non-null node reference as a mark of host ownership.
 function returns. Calls also fail during input dispatch, or after an input handler raises an
 exception. An exception exits `App.run` after it frees the window and tree.
 
+## Themes
+
+A theme is a preset that controls how widgets look. `Theme.Dark` and `Theme.Light` select the
+built-in Blender themes. If you omit `~theme`, BUI uses its default. Set `BUI_THEME=light` before
+starting the program to change that default.
+
+`App.run` and `Offscreen.with_view` both accept `~theme`. Use `Value.const` to set one theme for the
+session. Use `Value.from_model` to change the theme when the application state changes. The binding
+applies the new theme after the input batch, before it refreshes the widgets. BUI redraws the view
+without replacing widgets or clearing keyboard focus.
+
+BUI stores the theme for the whole process. The binding restores the previous theme when the session
+ends, even if application code raises an exception.
+
 ## Rendering and input costs
 
 BUI handles layout, rendering, and window events in C. It draws only regions that need it. The
