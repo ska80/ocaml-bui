@@ -198,6 +198,61 @@ let dropdown_events =
         (List.concat_map (fun x -> [ x; x ]) attempts);
       true)
 
+let segmented_events =
+  let choice = choose formats in
+  let input = Gen.pair choice (Gen.list_size (Gen.int_range 1 20) choice) in
+  let show_model = Print.pair show_format (Print.list show_format) in
+  let select current candidate =
+    if candidate = Webp then current else candidate
+  in
+  let update (current, events) candidate =
+    App.Continue (select current candidate, candidate :: events)
+  in
+  let check orientation initial attempts =
+    let view =
+      Widget.column ~padding:0 ~spacing:0
+        [
+          Widget.segmented ~orientation ~label:"" ~equal:( = ) ~choices
+            ~value:(Value.from_model fst) ~on_change:Fun.id ();
+        ]
+    in
+    let initial = (initial, []) in
+    with_view initial update view (fun t ->
+        let step ((current, events) as model) candidate =
+          let index =
+            match candidate with
+            | Png -> 0
+            | Jpeg -> 1
+            | Webp -> 2
+          in
+          let x, y =
+            match orientation with
+            | Widget.Horizontal -> (((index * 160) + 80) / 3, 10)
+            | Widget.Vertical -> (10, (index * 20) + 10)
+          in
+          Offscreen.click t ~x ~y;
+          let expected =
+            if current = candidate then model
+            else (select current candidate, candidate :: events)
+          in
+          check_equal
+            ("Select " ^ show_format candidate)
+            show_model expected (Offscreen.model t);
+          expected
+        in
+        ignore (List.fold_left step initial attempts))
+  in
+  Test.make ~name:"Segmented choices follow clicks and restore rejected values"
+    ~count:100
+    ~print:(Print.pair show_format (Print.list show_format))
+    input
+    (fun (initial, attempts) ->
+      (* A repeated click is silent after acceptance and retries a rejection. *)
+      let attempts = List.concat_map (fun x -> [ x; x ]) attempts in
+      check Widget.Horizontal initial attempts;
+      check Widget.Vertical initial attempts;
+      true)
+
 let scroll_events =
   (* At scale 1 these unpadded buttons are 20 px high, and the viewport is 60 px. *)
   let row_height, viewport = (20, 60) in
@@ -905,6 +960,7 @@ let () =
       text_events;
       text_area_events;
       dropdown_events;
+      segmented_events;
       scroll_events;
       keyed_order;
       tab_selection;

@@ -97,10 +97,10 @@ input. It also makes sure that the inbox rejects new messages after `Quit` or an
 ## Replay a property test
 
 QCheck2 generates input sequences and makes sure that their results match a small model.  [The
-property tests](../test/test_properties.ml) cover text edits, dropdowns, tabs, panel layout,
-scrolling, keyed lists, themes, swatches, list and tree navigation, images, shortcuts, menus,
-numeric inputs, and posted messages. `qcheck-core` is only a test dependency. If you only want to
-build the library, omit `--with-test` and build `@install` instead of `@all`.
+property tests](../test/test_properties.ml) cover text edits, dropdowns, segmented choices, tabs,
+panel layout, scrolling, keyed lists, themes, swatches, list and tree navigation, images, shortcuts,
+menus, numeric inputs, and posted messages. `qcheck-core` is only a test dependency.  If you only
+want to build the library, omit `--with-test` and build `@install` instead of `@all`.
 
 On failure, QCheck prints the seed and reduces the input to a smaller case. A seed is the number
 that starts the random generator. To replay a run, use the number from its output in place of `42`.

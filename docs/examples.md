@@ -203,7 +203,7 @@ fields when rows move or disappear.
 ## Switch between preferences pages
 
 Run [`examples/preferences.ml`](../examples/preferences.ml). Enter a name on Profile. Switch to
-Display and select Light theme. Go back to Profile to see the same name in the new theme.
+Display and select Light under Theme. Go back to Profile to see the same name in the new theme.
 
 ```sh
 BUI_WINDOW_BACKEND=x11 opam exec -- dune exec ./examples/preferences.exe
@@ -220,7 +220,17 @@ Widget.tabs ~equal:( = )
   ~on_change:(fun page -> Choose page) ()
 ```
 
-The Light theme checkbox updates `model.theme`. The application reads it through `~theme`:
+`Widget.segmented` shows both theme choices at once. `Set_theme` carries a `Theme.t` to `update`,
+which stores the choice in `model.theme`:
+
+```ocaml
+Widget.segmented ~label:"Theme" ~equal:( = )
+  ~choices:[ (Theme.Dark, "Dark"); (Theme.Light, "Light") ]
+  ~value:(Value.from_model (fun m -> m.theme))
+  ~on_change:(fun theme -> Set_theme theme) ()
+```
+
+The application reads `model.theme` through `~theme`:
 
 ```ocaml
 App.run ~theme:(Value.from_model (fun m -> m.theme))

@@ -26,6 +26,7 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | `text_input` | Text value and edit handler, plus optional placeholder, submit handler, and enabled state | `text` |
 | `text_area` | Multiline text value and edit handler, plus optional row count and enabled state | `textarea` |
 | `dropdown` | Label, fixed choices, equality function, selected value, change message, and optional enabled state | `dropdown` |
+| `segmented` | Label, fixed choices, equality function, selected value, change handler, and optional orientation and enabled state | `enum` |
 | `list_view` | Fixed rows, a selected value, selection and rename handlers, and an optional row count | `list` |
 | `tree_view` | Tree items, a key function, an optional selection, and selection and rename handlers | `tree` |
 | `progress` | A fraction between `0.` and `1.` | `progress` |
@@ -200,6 +201,16 @@ uses `"-"` as a menu separator, so you cannot use it as a choice label.
 Use the same OCaml type for the selected value and the choices. The selected value must match a
 choice under `equal`. The binding sends the selected OCaml value to `on_change`, not its position in
 the menu. If the user picks the current choice again, BUI does not send a change message.
+
+## Segmented controls
+
+`Widget.segmented` shows all choices as joined buttons and highlights the selected choice. It uses
+the same `(value, label)` pairs as `Widget.dropdown`. Choices stay fixed. Use a pure `~equal`
+function to compare distinct values. Choice labels must be nonempty and distinct.
+
+The default orientation is `Widget.Horizontal`. Pass `~orientation:Widget.Vertical` to stack the
+buttons. Pass `~label:""` to omit the group label. Selecting a different button sends its OCaml
+value. Selecting the same button or changing the value from the model does not send a message.
 
 ## List views
 

@@ -50,10 +50,10 @@ let profile =
 let display =
   W.column ~padding:10 ~spacing:8
     [
-      W.checkbox ~label:"Light theme"
-        ~value:(V.from_model (fun m -> m.theme = Theme.Light))
-        ~on_change:(fun light ->
-          Set_theme (if light then Theme.Light else Theme.Dark))
+      W.segmented ~label:"Theme" ~equal:( = )
+        ~choices:[ (Theme.Dark, "Dark"); (Theme.Light, "Light") ]
+        ~value:(V.from_model (fun m -> m.theme))
+        ~on_change:(fun theme -> Set_theme theme)
         ();
       W.checkbox ~label:"Show grid"
         ~value:(V.from_model (fun m -> m.show_grid))

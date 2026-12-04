@@ -573,19 +573,31 @@ module Widget = struct
       edited choice;
       on_change choice)
 
-  let dropdown ?(enabled = Value.const true) ~label ~equal ~choices ~value
-      ~on_change () =
-    let name = "Dropdown" in
+  let labelled_choice ?(enabled = Value.const true) ?(vertical = false)
+      ~kind ~name ~allow_dash ~label ~equal ~choices ~value ~on_change () =
     text_line label;
-    let choices = check_choices ~name ~equal ~allow_dash:false choices in
+    let choices = check_choices ~name ~equal ~allow_dash choices in
     let labels = Array.map snd choices in
-    leaf "dropdown" (fun m n ->
+    leaf kind (fun m n ->
       Native.set_text n "label" label;
+      if vertical then set_bool n "vertical" true;
       Native.set_items n labels;
       Native.set_number n "max" (float_of_int (Array.length choices - 1));
       property m enabled (set_bool n "enabled");
       let write i = Native.set_number n "value" (float_of_int i) in
       bind_choice m n ~name ~equal ~kind:Native.Number_change choices write value on_change)
+
+  let dropdown ?enabled ~label ~equal ~choices ~value ~on_change () =
+    labelled_choice ?enabled ~kind:"dropdown" ~name:"Dropdown" ~allow_dash:false
+      ~label ~equal ~choices ~value ~on_change ()
+
+  type orientation = Horizontal | Vertical
+
+  let segmented ?enabled ?(orientation = Horizontal) ~label ~equal ~choices
+      ~value ~on_change () =
+    labelled_choice ?enabled ~vertical:(orientation = Vertical)
+      ~kind:"enum" ~name:"Segmented control" ~allow_dash:true
+      ~label ~equal ~choices ~value ~on_change ()
 
   let list_view ?(enabled = Value.const true) ?(rows = 5) ?on_rename
       ~equal ~items ~value ~on_change () =

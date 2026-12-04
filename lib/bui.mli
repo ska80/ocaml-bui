@@ -234,6 +234,20 @@ module Widget : sig
       label cannot be empty or a single hyphen. The selected value must
       match one of the choices. [on_change] receives the value, not an index. *)
 
+  type orientation = Horizontal | Vertical
+
+  val segmented :
+    ?enabled:('model, bool) Value.t -> ?orientation:orientation -> label:string ->
+    equal:('choice -> 'choice -> bool) -> choices:('choice * string) list ->
+    value:('model, 'choice) Value.t -> on_change:('choice -> 'msg) -> unit ->
+    ('model, 'msg) element
+  (** Show a fixed, nonempty list of choices as joined buttons. The default
+      orientation is [Horizontal]. The group label can be empty. The choice
+      labels must be nonempty and distinct. Values must be distinct under the
+      pure test [equal], and [value] must match one of them. Selecting a
+      different button sends its value to [on_change]. A selection from the
+      model does not send a message. *)
+
   val list_view :
     ?enabled:('model, bool) Value.t -> ?rows:int ->
     ?on_rename:('item -> string -> 'msg) -> equal:('item -> 'item -> bool) ->
