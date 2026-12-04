@@ -15,6 +15,8 @@ module Native = struct
   external create : unit -> session = "ocaml_bui_create"
   external destroy : session -> unit = "ocaml_bui_destroy"
   external node : session -> node option -> string -> node = "ocaml_bui_node"
+  external remove : node -> unit = "ocaml_bui_remove"
+  external move : node -> node -> int -> unit = "ocaml_bui_move"
   external set_number : node -> string -> float -> unit = "ocaml_bui_set_number"
   external set_text : node -> string -> string -> unit = "ocaml_bui_set_text"
 
@@ -22,7 +24,7 @@ module Native = struct
     = "ocaml_bui_set_text_value"
 
   external set_items : node -> string array -> unit = "ocaml_bui_set_items"
-  external listen : session -> node -> 'a event_kind -> int -> unit = "ocaml_bui_listen"
+  external listen : node -> 'a event_kind -> int -> unit = "ocaml_bui_listen"
   external next_event : session -> event = "ocaml_bui_next_event"
   external context : session -> unit = "ocaml_bui_context"
 
@@ -78,19 +80,28 @@ let set_text node key text =
 
 type 'msg listener = Listen : 'a Native.event_kind * ('a -> 'msg) -> 'msg listener
 
-type ('model, 'msg) mounting = {
+type 'msg runtime = {
   native : Native.session;
+  listeners : (int, 'msg listener) Hashtbl.t;
+  mutable next_id : int;
+}
+
+type ('model, 'msg) mounting = {
+  runtime : 'msg runtime;
   initial : 'model;
   mutable refresh : ('model -> unit) list;
-  mutable listeners : 'msg listener list;
-  mutable next_id : int;
+  mutable listener_ids : int list;
+  mutable forget_children : (unit -> unit) list;
 }
 
 type ('model, 'msg) spec = {
   kind : string;
   install : ('model, 'msg) mounting -> Native.node -> unit;
-  children : ('model, 'msg) spec list;
+  children : ('model, 'msg) children;
 }
+and ('model, 'msg) children =
+  | Fixed of ('model, 'msg) spec list
+  | Keyed of ('model -> string list) * (string -> ('model, 'msg) spec)
 
 module type Element = sig
   type model
@@ -137,10 +148,13 @@ let property mounting expr write =
   ()
 
 let listen mounting node kind to_message =
-  let id = mounting.next_id in
-  Native.listen mounting.native node kind id;
-  mounting.next_id <- id + 1;
-  mounting.listeners <- Listen (kind, to_message) :: mounting.listeners
+  let runtime = mounting.runtime in
+  let id = runtime.next_id in
+  if id = max_int then failwith "Bui: Too many event subscriptions in this session.";
+  Native.listen node kind id;
+  runtime.next_id <- id + 1;
+  Hashtbl.add runtime.listeners id (Listen (kind, to_message));
+  mounting.listener_ids <- id :: mounting.listener_ids
 
 module Widget = struct
   let layout kind ?padding ?spacing children =
@@ -154,25 +168,31 @@ module Widget = struct
       Option.iter (set "padding") padding;
       Option.iter (set "spacing") spacing
     in
-    element { kind; install; children = List.map spec children }
+    element { kind; install; children }
 
-  let column ?padding ?spacing children = layout "column" ?padding ?spacing children
-  let row ?padding ?spacing children = layout "row" ?padding ?spacing children
-  let box ?padding ?spacing children = layout "box" ?padding ?spacing children
+  let stack kind ?padding ?spacing children =
+    layout kind ?padding ?spacing (Fixed (List.map spec children))
+
+  let column ?padding ?spacing children = stack "column" ?padding ?spacing children
+  let row ?padding ?spacing children = stack "row" ?padding ?spacing children
+  let box ?padding ?spacing children = stack "box" ?padding ?spacing children
+
+  let keyed_column ?padding ?spacing ~keys ~item () =
+    layout "column" ?padding ?spacing (Keyed (keys, fun key -> spec (item key)))
 
   let grid ~columns children =
     if columns < 1 || columns > max_dimension then
       invalid "Grid columns must be in 1 to 4096.";
     let install _ node = Native.set_number node "columns" (float_of_int columns) in
-    element { kind = "grid"; install; children = List.map spec children }
+    element { kind = "grid"; install; children = Fixed (List.map spec children) }
 
   let scroll ?(height_units = 5) child =
     if height_units < 1 || height_units > max_dimension then
       invalid "Scroll height must be in 1 to 4096 widget units.";
     let install _ node = Native.set_number node "height" (float_of_int height_units) in
-    element { kind = "scroll"; install; children = [ spec child ] }
+    element { kind = "scroll"; install; children = Fixed [ spec child ] }
 
-  let leaf kind install = element { kind; install; children = [] }
+  let leaf kind install = element { kind; install; children = Fixed [] }
   let label text = leaf "label" (fun m n -> property m text (set_text n "text"))
   let separator () = leaf "separator" (fun _ _ -> ())
 
@@ -217,9 +237,10 @@ module Widget = struct
         on_change number))
 
   let bind_text m n validate value on_change =
+    let native = m.runtime.native in
     let edited = bind m value (fun text ->
       validate text;
-      Native.set_text_value m.native n text)
+      Native.set_text_value native n text)
     in
     listen m n Native.Text_change (fun text ->
       edited text;
@@ -288,30 +309,107 @@ module Widget = struct
         Native.set_number n "factor" x))
 end
 
+(* The root and each keyed child own a scope. Ordinary descendants share
+   that scope, so they do not add work to refresh when their props are static. *)
+type 'model mounted = {
+  node : Native.node;
+  refreshes : ('model -> unit) list;
+  forget : unit -> unit;
+}
+
+let refresh_all model hooks = List.iter (fun f -> f model) hooks
+
+let distinct_keys keys =
+  let set = Hashtbl.create (List.length keys) in
+  List.iter (fun key ->
+    if Hashtbl.mem set key then
+      invalid (Printf.sprintf "Duplicate key %S in a keyed column." key);
+    Hashtbl.add set key ()) keys;
+  set
+
+let rec mount_scope runtime initial parent description =
+  let scope = { runtime; initial; refresh = []; listener_ids = []; forget_children = [] } in
+  let rec walk parent s =
+    let node = Native.node runtime.native parent s.kind in
+    s.install scope node;
+    (match s.children with
+     | Fixed [] -> ()
+     | Fixed children ->
+         let parent = Some node in
+         List.iter (fun child -> ignore (walk parent child)) children
+     | Keyed (keys, item) -> mount_keyed scope node keys item);
+    node
+  in
+  let node = walk parent description in
+  let ids = scope.listener_ids and children = scope.forget_children in
+  let forget () =
+    List.iter (Hashtbl.remove runtime.listeners) ids;
+    List.iter (fun f -> f ()) children
+  in
+  { node; refreshes = List.rev scope.refresh; forget }
+
+and mount_keyed scope parent project item =
+  let runtime = scope.runtime in
+  let initial_keys = project scope.initial in
+  ignore (distinct_keys initial_keys);
+  let by_key = Hashtbl.create (List.length initial_keys) in
+  let attach model key =
+    let child = mount_scope runtime model (Some parent) (item key) in
+    Hashtbl.add by_key key child;
+    child
+  in
+  let refreshes_for keys =
+    List.concat_map (fun key -> (Hashtbl.find by_key key).refreshes) keys
+  in
+  List.iter (fun key -> ignore (attach scope.initial key)) initial_keys;
+  let order = ref initial_keys in
+  let child_refreshes = ref (refreshes_for !order) in
+  let refresh model =
+    let next = project model in
+    if next == !order || List.equal String.equal next !order then
+      refresh_all model !child_refreshes
+    else begin
+      let wanted = distinct_keys next in
+      List.iter (fun key ->
+        if not (Hashtbl.mem wanted key) then begin
+          let child = Hashtbl.find by_key key in
+          child.forget ();
+          Native.remove child.node;
+          Hashtbl.remove by_key key
+        end) !order;
+      List.iteri (fun index key ->
+        match Hashtbl.find by_key key with
+        | child ->
+            Native.move parent child.node index;
+            refresh_all model child.refreshes
+        | exception Not_found ->
+            let child = attach model key in
+            Native.move parent child.node index) next;
+      order := next;
+      child_refreshes := refreshes_for next
+    end
+  in
+  scope.refresh <- refresh :: scope.refresh;
+  scope.forget_children <-
+    (fun () -> Hashtbl.iter (fun _ child -> child.forget ()) by_key) :: scope.forget_children
+
 type 'model action = Continue of 'model | Quit
 
 type ('model, 'msg) state = {
   session : Native.session;
   update : 'model -> 'msg -> 'model action;
   refresh : ('model -> unit) list;
-  listeners : 'msg listener array;
+  listeners : (int, 'msg listener) Hashtbl.t;
   mutable model : 'model;
   mutable stopped : bool;
 }
 
 let mount session initial update view =
-  let m = { native = session; initial; refresh = []; listeners = []; next_id = 0 } in
-  let rec walk parent s =
-    let node = Native.node session parent s.kind in
-    s.install m node;
-    match s.children with
-    | [] -> ()
-    | children -> List.iter (walk (Some node)) children
-  in
-  walk None (spec view);
+  let runtime = { native = session; listeners = Hashtbl.create 16; next_id = 0 } in
+  let root = mount_scope runtime initial None (spec view) in
   Native.context session;
-  { session; update; refresh = List.rev m.refresh;
-    listeners = Array.of_list (List.rev m.listeners); model = initial; stopped = false }
+  { session; update; refresh = root.refreshes;
+    listeners = runtime.listeners; model = initial; stopped = false }
 
 let to_message : type msg. msg listener -> Native.event -> msg =
   fun (Listen (kind, f)) event ->
@@ -325,14 +423,16 @@ let to_message : type msg. msg listener -> Native.event -> msg =
 let dispatch state =
   let rec drain changed =
     match Native.next_event state.session with
-    | Native.Empty -> if changed then List.iter (fun f -> f state.model) state.refresh
+    | Native.Empty -> if changed then refresh_all state.model state.refresh
     | (Native.Clicked id | Native.Number (id, _) | Native.Text (id, _)) as event ->
-        let msg = to_message state.listeners.(id) event in
-        match state.update state.model msg with
-        | Quit -> state.stopped <- true
-        | Continue model ->
-            state.model <- model;
-            drain true
+        match Hashtbl.find state.listeners id with
+        | exception Not_found -> drain changed
+        | listener ->
+            match state.update state.model (to_message listener event) with
+            | Quit -> state.stopped <- true
+            | Continue model ->
+                state.model <- model;
+                drain true
   in
   drain false
 

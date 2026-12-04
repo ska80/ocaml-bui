@@ -36,6 +36,14 @@ module Widget : sig
     ?padding:int -> ?spacing:int -> ('model, 'msg) element list ->
     ('model, 'msg) element
 
+  val keyed_column :
+    ?padding:int -> ?spacing:int -> keys:('model -> string list) ->
+    item:(string -> ('model, 'msg) element) -> unit -> ('model, 'msg) element
+  (** Read unique sibling keys from the model, in display order. Call [item]
+      once each time a key appears. A key that stays keeps its native widget
+      and focus, even when it moves. Use {!Value.from_model} for changes to a
+      retained child's properties. Duplicate keys raise [Invalid_argument]. *)
+
   val row :
     ?padding:int -> ?spacing:int -> ('model, 'msg) element list ->
     ('model, 'msg) element
@@ -43,8 +51,9 @@ module Widget : sig
   val box :
     ?padding:int -> ?spacing:int -> ('model, 'msg) element list ->
     ('model, 'msg) element
-  (** A column with a background and a border. [column], [row], and [box]
-      accept padding and spacing from 0 to 4096 pixels. Omit them for BUI defaults. *)
+  (** A column with a background and a border. [column], [keyed_column], [row],
+      and [box] take padding and spacing from 0 to 4096 pixels. Omit them for
+      BUI defaults. *)
 
   val grid : columns:int -> ('model, 'msg) element list -> ('model, 'msg) element
   (** Lay out children left to right, then top to bottom, in equal-width

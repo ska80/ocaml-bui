@@ -1,6 +1,6 @@
 (tests
- (names test_bui test_inputs)
- (modules test_bui test_inputs)
+ (names test_bui test_inputs test_keyed)
+ (modules test_bui test_inputs test_keyed)
  (libraries bui threads)
  (modes exe byte)
  (deps ../lib/dllbui_stubs.so (env_var LD_LIBRARY_PATH))

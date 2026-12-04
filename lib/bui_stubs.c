@@ -24,9 +24,7 @@ enum subscription { ON_CLICK, ON_NUMBER, ON_TEXT_CHANGE, ON_TEXT_SUBMIT, SUBSCRI
 enum event_tag { EVENT_CLICKED, EVENT_NUMBER, EVENT_TEXT };
 
 struct listener {
-  BKNode *node;
   intnat ids[SUBSCRIPTION_COUNT];
-  struct listener *next;
 };
 
 struct event {
@@ -44,7 +42,6 @@ struct session {
   BKWindow *window;
   BuiRaster *raster;
   float previous_scale;
-  struct listener *listeners;
   struct event *events;
   size_t capacity, count, read;
   char *event_text;
@@ -84,6 +81,29 @@ CAMLprim value ocaml_bui_create(value unit)
   return handle;
 }
 
+/* A non-null ref marks a node as host-owned in BUI. Clear those refs in
+   the subtree before the kit frees it recursively. */
+static void clear_listeners(BKNode *node)
+{
+  struct listener *listener = BK_node_ref(node);
+  if (listener) {
+    BK_node_set_ref(node, NULL);
+    free(listener);
+  }
+  const int count = BK_node_child_count(node);
+  for (int i = 0; i < count; ++i) {
+    clear_listeners(BK_node_child(node, i));
+  }
+}
+
+static void free_subtree(BKNode *node)
+{
+  if (node) {
+    clear_listeners(node);
+    BK_node_free(node);
+  }
+}
+
 CAMLprim value ocaml_bui_destroy(value handle)
 {
   struct session *s = Session_val(handle);
@@ -97,15 +117,7 @@ CAMLprim value ocaml_bui_destroy(value handle)
     BUI_raster_free(s->raster);
     BK_set_scale(s->previous_scale);
   }
-  /* A non-null node ref means the host owns the node. Clear the listener
-     refs so BK_node_free will free every descendant of the root. */
-  while (s->listeners) {
-    struct listener *l = s->listeners;
-    s->listeners = l->next;
-    BK_node_set_ref(l->node, NULL);
-    free(l);
-  }
-  BK_node_free(s->root);
+  free_subtree(s->root);
   free(s->events);
   free(s->event_text);
   free(s);
@@ -137,6 +149,34 @@ CAMLprim value ocaml_bui_node(value handle, value parent, value kind)
   }
   Node_val(node_handle) = node;
   CAMLreturn(node_handle);
+}
+
+CAMLprim value ocaml_bui_remove(value node)
+{
+  BKNode *n = Node_val(node);
+  if (!n || !BK_node_parent(n)) {
+    caml_failwith("Bui: Only attached child widgets can be removed.");
+  }
+  /* BK_node_free detaches the child and clears the context's input state. */
+  free_subtree(n);
+  Node_val(node) = NULL;
+  return Val_unit;
+}
+
+CAMLprim value ocaml_bui_move(value parent, value child, value index)
+{
+  BKNode *p = Node_val(parent);
+  BKNode *n = Node_val(child);
+  const intnat target = Long_val(index);
+  if (target < 0 || target >= BK_node_child_count(p)) {
+    caml_failwith("Bui: Invalid position for a child widget.");
+  }
+  /* Unlike remove/add, this keeps the focused widget attached. The
+     indexed check avoids the kit's linear search when it is in place. */
+  if (BK_node_child(p, (int)target) != n && !BK_node_move(p, n, (int)target)) {
+    caml_failwith("Bui: The C kit could not move a child widget.");
+  }
+  return Val_unit;
 }
 
 CAMLprim value ocaml_bui_set_number(value node, value key, value number)
@@ -202,9 +242,8 @@ CAMLprim value ocaml_bui_set_items(value node, value strings)
   return Val_unit;
 }
 
-CAMLprim value ocaml_bui_listen(value handle, value node, value event_kind, value id)
+CAMLprim value ocaml_bui_listen(value node, value event_kind, value id)
 {
-  struct session *s = Session_val(handle);
   BKNode *n = Node_val(node);
   const int slot = Int_val(event_kind);
   if (slot < 0 || slot >= SUBSCRIPTION_COUNT) {
@@ -216,12 +255,9 @@ CAMLprim value ocaml_bui_listen(value handle, value node, value event_kind, valu
     if (!l) {
       caml_raise_out_of_memory();
     }
-    l->node = n;
     for (int i = 0; i < SUBSCRIPTION_COUNT; ++i) {
       l->ids[i] = -1;
     }
-    l->next = s->listeners;
-    s->listeners = l;
     BK_node_set_ref(n, l);
   }
   if (l->ids[slot] >= 0) {

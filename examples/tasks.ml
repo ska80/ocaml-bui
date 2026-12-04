@@ -1,0 +1,83 @@
+open Bui
+module W = Widget
+module V = Value
+module Titles = Map.Make (String)
+
+type state = { order : string list; titles : string Titles.t; next : int }
+
+type message =
+  | Add
+  | Reverse
+  | Edit of string * string
+  | Remove of string
+  | Close
+
+let initial =
+  {
+    order = [ "1"; "2" ];
+    titles =
+      Titles.empty
+      |> Titles.add "1" "Draft the outline"
+      |> Titles.add "2" "Send for review";
+    next = 3;
+  }
+
+let update model = function
+  | Add ->
+      let key = string_of_int model.next in
+      App.Continue
+        {
+          order = key :: model.order;
+          titles = Titles.add key "" model.titles;
+          next = model.next + 1;
+        }
+  | Reverse -> App.Continue { model with order = List.rev model.order }
+  | Edit (key, title) ->
+      App.Continue { model with titles = Titles.add key title model.titles }
+  | Remove key ->
+      App.Continue
+        {
+          model with
+          order =
+            List.filter
+              (fun existing -> not (String.equal key existing))
+              model.order;
+          titles = Titles.remove key model.titles;
+        }
+  | Close -> App.Quit
+
+let task key =
+  W.row ~spacing:8
+    [
+      W.text_input ~placeholder:"New task"
+        ~value:(V.from_model (fun m -> Titles.find key m.titles))
+        ~on_change:(fun title -> Edit (key, title))
+        ();
+      W.button ~text:"Remove" ~on_click:(Remove key) ();
+    ]
+
+module Tasks : Element with type model = state and type msg = message = struct
+  type model = state
+
+  type msg = message
+
+  let spec =
+    spec
+      (W.scroll ~height_units:9
+         (W.keyed_column ~spacing:4 ~keys:(fun m -> m.order) ~item:task ()))
+end
+
+let view : (state, message) element =
+  W.column ~padding:12 ~spacing:8
+    [
+      W.row ~spacing:8
+        [
+          W.button ~text:"Add task" ~on_click:Add ();
+          W.button ~text:"Reverse" ~on_click:Reverse ();
+          W.button ~text:"Close" ~on_click:Close ();
+        ];
+      (module Tasks);
+    ]
+
+let () =
+  App.run ~title:"BUI tasks" ~width:520 ~height:250 ~init:initial ~update view

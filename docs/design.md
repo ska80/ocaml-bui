@@ -15,7 +15,7 @@ application. You can also place the same element twice. Each use then makes a se
 widget. Use `Bui.spec` to define an `Element` from existing widgets. See [the composable
 example](examples.md#compose-a-dashboard).
 
-`App.run` takes the initial model, an update function, and the root element. It mounts the tree
+`App.run` takes the initial model, an update function, and the root element. It mounts the root
 once. To mount a tree is to create its native widgets. For each message, the update function
 receives the current model and returns `App.Continue model` or `App.Quit`. On `Quit`, the
 application stops and drops any remaining input for the session.
@@ -25,6 +25,10 @@ input batch, unless the batch ends in `Quit`. A batch contains the messages that
 it returns control to OCaml. If the model value differs from the native value, the binding sets it
 without sending another message. Model projections must not change state. Keep application state in
 the model that `update` returns.
+
+A keyed column reads its child keys from the final model of a batch. It can add, remove, or reorder
+those children without rebuilding the root. See [widget identity](identity.md) for the rules on
+reuse, focus, and removal.
 
 ## Native ownership and thread rules
 
@@ -39,8 +43,8 @@ free BUI objects.
 
 The C code passes no pointers or string property keys to callers. A listener is a record of the
 events that a widget sends to OCaml. Each record attaches to a native node and stores indices, not
-OCaml values. The binding clears these records before it frees the tree. BUI treats a non-null node
-reference as a mark of host ownership.
+OCaml values. The binding clears these records before it frees a tree or removes a child.  BUI
+treats a non-null node reference as a mark of host ownership.
 
 `Offscreen.with_view` limits a raster session to a function call. Calls on the view fail after that
 function returns. Calls also fail during input dispatch, or after an input handler raises an
@@ -57,21 +61,20 @@ For text edits and submits, the stubs copy the text into a reusable buffer at th
 event. A later edit cannot change a message that is already queued. Dispatch copies the text into an
 OCaml string. Buttons and numeric events do not use the text buffer.
 
-The binding reads only model-dependent properties after each batch. It skips native writes for
-values that did not change. It does not mount the tree again, or unpack modules on each frame. A
-call to `Offscreen.rgb` copies one frame into an OCaml byte buffer. A window does not copy its
-frames through OCaml. These rules describe costs, not measured speed.
+The binding reads model-dependent properties and child keys after each batch. It skips native writes
+for values that did not change. It does not rebuild the root or unpack modules on each frame. A call
+to `Offscreen.rgb` copies one frame into an OCaml byte buffer. A window does not copy its frames
+through OCaml. These rules describe costs, not measured speed.
 
 ## Scope and next steps
 
-The current API mounts one fixed tree per session. It does not yet add, remove, or reorder mounted
-widgets. `App.run` uses BUI's native window host and `Offscreen` uses the same widgets with the CPU
-renderer. If you request a GPU, BUI can fall back to software rendering. Linux X11 is the tested
-window host.
+Each session has one root. Keyed columns can change their child lists. Other containers keep their
+declared structure. `App.run` uses BUI's native window host and `Offscreen` uses the same widgets
+with the CPU renderer. If you request a GPU, BUI can fall back to software rendering.  Linux X11 is
+the tested window host.
 
 The scroll view keeps its position in BUI. It clips its child rather than removing offscreen
 widgets. The binding does not rebuild the child when the user scrolls.
 
-Specify how updates identify widgets and preserve focus before adding changes to the tree
-structure. Keep these additions separate from the raw C API. Multiple windows, accessibility
-extensions, and support for other platforms are outside the current scope.
+Arbitrary replacement of widgets, multiple windows, and accessibility extensions are outside the
+current scope. Keep new features separate from the raw C API.

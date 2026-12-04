@@ -6,6 +6,7 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | Constructor | Parameters | Native kit node |
 | --- | --- | --- |
 | `column` | Children in top-to-bottom order | `column` |
+| `keyed_column` | A function that reads child keys and a function that describes each child | `column` |
 | `row` | Children in left-to-right order | `row` |
 | `box` | Children in a column with a background and border | `box` |
 | `grid` | Children arranged in a fixed number of equal-width columns | `grid` |
@@ -20,9 +21,13 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | `dropdown` | Label, fixed choices, equality function, selected value, change message, and optional enabled state | `dropdown` |
 | `progress` | A fraction between `0.` and `1.` | `progress` |
 
-`column`, `row`, and `box` take optional `~padding` and `~spacing`. Padding is the space inside a
-container around its children. Spacing is the gap between children. Both use integer pixels from 0
-to 4096. Omit them for BUI defaults. BUI calculates the sizes of child widgets.
+`column`, `keyed_column`, `row`, and `box` take optional `~padding` and `~spacing`. Padding is the
+space inside a container around its children. Spacing is the gap between children. Both use integer
+pixels from 0 to 4096. Omit them for BUI defaults. BUI calculates the sizes of child widgets.
+
+Use `keyed_column` if the list of children can change. Each child has a unique string key within
+that column. A child that moves keeps the same native widget. See [widget identity](identity.md) for
+how to choose keys and update child properties.
 
 A `grid` places its children in list order, from left to right across each row. Set `~columns` from
 1 to 4096. BUI uses the same width for every column and its own gaps between cells. A partial final

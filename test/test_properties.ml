@@ -252,6 +252,70 @@ let scroll_events =
           ignore (List.fold_left step (0, 0, []) probes));
       true)
 
+type list_message = Advance | Pick of string
+
+type list_model = {
+  order : string list;
+  pending : string list list;
+  picks : string list;
+}
+
+let keyed_order =
+  let distinct keys =
+    List.fold_left
+      (fun seen key -> if List.mem key seen then seen else key :: seen)
+      [] keys
+    |> List.rev
+  in
+  let order =
+    Gen.map distinct
+      (Gen.list_size (Gen.int_range 0 7) (choose [ "a"; "b"; "c"; "d"; "e" ]))
+  in
+  let input = Gen.list_size (Gen.int_range 1 15) order in
+  let show = Print.list Print.string in
+  Test.make
+    ~name:"Keyed columns keep the requested order and reuse surviving children"
+    ~count:100 ~print:(Print.list show) input (fun orders ->
+      let created = ref [] in
+      let item key =
+        created := key :: !created;
+        Widget.button ~text:key ~on_click:(Pick key) ()
+      in
+      let view =
+        Widget.column ~spacing:0
+          [
+            Widget.button ~text:"Advance" ~on_click:Advance ();
+            Widget.keyed_column ~spacing:0 ~keys:(fun m -> m.order) ~item ();
+          ]
+      in
+      let update model = function
+        | Advance -> (
+            match model.pending with
+            | order :: pending -> App.Continue { order; pending; picks = [] }
+            | [] -> assert false)
+        | Pick key -> App.Continue { model with picks = key :: model.picks }
+      in
+      let init = { order = []; pending = orders; picks = [] } in
+      Offscreen.with_view ~width:160 ~height:150 ~init ~update view (fun t ->
+          let step old next =
+            created := [];
+            click t;
+            check_equal "Child factories" show
+              (List.filter (fun key -> not (List.mem key old)) next)
+              (List.rev !created);
+            (* Click through all possible rows, including one always-empty row. *)
+            for i = 0 to 5 do
+              Offscreen.click t ~x:12 ~y:(30 + (i * 20))
+            done;
+            check_equal "Visible child order" show next
+              (List.rev (Offscreen.model t).picks);
+            next
+          in
+          ignore (List.fold_left step [] orders));
+      true)
+
 let () =
   QCheck_base_runner.run_tests_main
-    [ text_events; text_area_events; dropdown_events; scroll_events ]
+    [
+      text_events; text_area_events; dropdown_events; scroll_events; keyed_order;
+    ]

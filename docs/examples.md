@@ -137,6 +137,28 @@ in
 Widget.scroll ~height_units:8 (Widget.column ~spacing:4 rows)
 ```
 
+## Change a task list
+
+Run [`examples/tasks.ml`](../examples/tasks.ml). Type a title in a task row. Use Add task and Remove
+to change the list. Use Reverse to change the order without recreating the existing rows.
+
+```sh
+BUI_WINDOW_BACKEND=x11 opam exec -- dune exec ./examples/tasks.exe
+```
+
+The model stores the order separately from the titles. Each task gets a new string key when you add
+it. The `task` function builds a row, and the text field reads its title by key. The number of rows
+can change without changing the scroll view or toolbar.
+
+```ocaml
+Widget.scroll ~height_units:9
+  (Widget.keyed_column ~spacing:4 ~keys:(fun m -> m.order) ~item:task ())
+```
+
+If you use a list index as a key, a move can make one widget look like a different task. Use a key
+that belongs to the task instead. See [widget identity](identity.md) for the behavior of focused
+fields when rows move or disappear.
+
 ## Draw without a display
 
 The dashboard also writes a PPM image, a file that holds raw color pixels. This mode uses

@@ -11,6 +11,7 @@ API.
 
 - [Build the C kit and the OCaml bindings](docs/build.md)
 - [Read the design and ownership rules](docs/design.md)
+- [Keep widget identity as lists change](docs/identity.md)
 - [Find widgets and their parameters](docs/widgets.md)
 - [Run and adapt the examples](docs/examples.md)
 
