@@ -67,6 +67,11 @@ let test_errors () =
   expect_invalid (fun () -> Image.decode ~max_height:4097 sample);
   expect_invalid (fun () -> Image.load_file "invalid\000path")
 
+let expect_read_error path =
+  match Image.load_file path with
+  | Error (Image.Read_error _) -> ()
+  | _ -> failwith (Printf.sprintf "Expected a file read error for %S" path)
+
 let test_file () =
   let path = Filename.temp_file "bui-image-" ".ppm" in
   Fun.protect
@@ -80,12 +85,21 @@ let test_file () =
           output_char out '\000');
       assert (Image.load_file path = Error Image.Too_large);
       Sys.remove path;
-      match Image.load_file path with
-      | Error (Image.Read_error _) -> ()
-      | _ -> failwith "Expected a file read error")
+      expect_read_error path)
+
+let test_non_regular_file () =
+  expect_read_error (Filename.get_temp_dir_name ());
+  let path = Filename.temp_file "bui-image-" ".fifo" in
+  Sys.remove path;
+  Unix.mkfifo path 0o600;
+  (* No process opens the write end. A blocking open would wait indefinitely. *)
+  Fun.protect
+    ~finally:(fun () -> Sys.remove path)
+    (fun () -> expect_read_error path)
 
 let () =
   test_decode ();
   test_errors ();
   test_file ();
+  test_non_regular_file ();
   print_endline "BUI image decode tests passed"

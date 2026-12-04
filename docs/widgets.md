@@ -147,7 +147,8 @@ Reuse the same `Image.t` when the pixels do not change. BUI copies the pixels wh
 new image, not on each frame.
 
 Use `Image.decode` for encoded data, such as a PNG or JPEG string. Use `Image.load_file` to read a
-regular file. Both return the first frame as an `Image.t`. BUI reads the formats that its build
+regular file. If the path points to a directory or pipe, `Image.load_file` returns `Read_error`.
+Both calls return the first frame as an `Image.t` on success. BUI reads the formats that its build
 turns on. The decoded image fits within `~max_width` and `~max_height` without growing. Each limit
 defaults to 4096 pixels.
 

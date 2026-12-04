@@ -2,7 +2,7 @@
  (name bui)
  (public_name bui)
  (modules bui)
- (libraries threads)
+ (libraries threads unix)
  (foreign_stubs
   (language c)
   (names bui_stubs)

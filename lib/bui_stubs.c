@@ -1,5 +1,6 @@
 /* Private OCaml stubs for the BUI 0.6.0 C kit. */
 #include <limits.h>
+#include <stdatomic.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -81,6 +82,7 @@ struct session {
   char *event_text;
   size_t text_capacity, text_used;
   bool event_oom;
+  atomic_bool posted;
 };
 
 /* No finalizers: only the UI thread frees BUI objects at the end of a session. */
@@ -112,6 +114,7 @@ CAMLprim value ocaml_bui_create(value unit)
   if (!Session_val(handle)) {
     caml_raise_out_of_memory();
   }
+  atomic_init(&Session_val(handle)->posted, false);
   return handle;
 }
 
@@ -1079,19 +1082,50 @@ CAMLprim value ocaml_bui_window_open(value handle)
   return Val_bool(BK_window_is_open(Session_val(handle)->window));
 }
 
+CAMLprim value ocaml_bui_inbox_enable(value unit)
+{
+  (void)unit;
+  if (!BK_window_wake_init(NULL)) {
+    caml_failwith("Bui: The window host could not initialize wakeups.");
+  }
+  return Val_unit;
+}
+
+/* The OCaml inbox mutex keeps the session alive for these two calls. A
+   producer never reads the context or runs BUI input or drawing code. */
+CAMLprim value ocaml_bui_inbox_wake(value handle)
+{
+  atomic_store_explicit(&Session_val(handle)->posted, true, memory_order_release);
+  BK_window_wake();
+  return Val_unit;
+}
+
+CAMLprim value ocaml_bui_inbox_clear(value handle)
+{
+  atomic_store_explicit(&Session_val(handle)->posted, false, memory_order_release);
+  return Val_unit;
+}
+
 /* BUI's stop predicate is process-wide and takes no user data. Only the UI
    thread can run the loop or read this pointer. */
 static struct session *waiting;
 
 static int pending(void)
 {
-  return waiting->count != 0 || waiting->event_oom;
+  return waiting->count != 0 || waiting->event_oom ||
+         atomic_load_explicit(&waiting->posted, memory_order_acquire);
 }
 
 CAMLprim value ocaml_bui_wait(value handle)
 {
   struct session *s = Session_val(handle);
-  if (!s->count && !s->event_oom) {
+  if (atomic_load_explicit(&s->posted, memory_order_acquire)) {
+    /* Take a native turn even if a producer always keeps the inbox full. */
+    caml_enter_blocking_section();
+    BK_window_pump();
+    caml_leave_blocking_section();
+  }
+  else if (!s->count && !s->event_oom) {
     caml_enter_blocking_section();
     waiting = s;
     BK_window_set_stop_check(pending);

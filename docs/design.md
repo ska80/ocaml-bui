@@ -32,9 +32,10 @@ reuse, focus, and removal.
 
 ## Native ownership and thread rules
 
-The module uses one UI thread. Load `Bui` on the main thread and call `App` and `Offscreen` from
-that thread. The binding rejects calls from another thread or domain. A domain is an OCaml unit of
-parallel execution. Do not run another BUI binding or nest sessions in the same process.
+The module uses one UI thread. Load `Bui` on the main thread and run sessions on that thread. A
+domain is an OCaml unit of parallel execution. Use `App.Inbox.post` to send messages from another
+thread or domain. Do not call window or view functions from a worker. Do not run another BUI binding
+or nest sessions in the same process.
 
 A session owns the root widget, a BUI context, and a native window or a software raster. The context
 holds layout and input state. A raster is a buffer of pixels. The binding frees the window first,
@@ -49,6 +50,25 @@ treats a non-null node reference as a mark of host ownership.
 `Offscreen.with_view` limits a raster session to a function call. Calls on the view fail after that
 function returns. Calls also fail during input dispatch, or after an input handler raises an
 exception. An exception exits `App.run` after it frees the window and tree.
+
+## Background messages
+
+An inbox is a queue of messages for one session. `App.run ~on_ready` gives the caller its inbox
+after opening the window. Start background work from this function and return promptly. A worker can
+use `App.Inbox.post` without touching a widget. The binding uses BUI's wake signal when the queue
+changes from empty to nonempty. The queue holds OCaml values, not C pointers.
+
+At each turn, the binding takes a snapshot of the inbox. It applies native input first, then posted
+messages in the order they entered the queue. It refreshes widgets once after the batch.  Messages
+posted during `update` wait for the next turn. BUI can still process window input while posted
+messages wait.
+
+A session closes its inbox before freeing the window. `post` returns false once the inbox is
+closed. A successful post can still be dropped if the session ends before delivery. The caller owns
+its workers. The binding does not wait for them to finish.
+
+In a headless test, get the inbox with `Offscreen.inbox`. Use `Offscreen.flush` to run one batch
+without input. Input calls also drain posted messages. Drawing does not drain the inbox.
 
 ## Keyboard shortcuts
 

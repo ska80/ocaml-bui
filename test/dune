@@ -1,6 +1,6 @@
 (tests
- (names test_bui test_inputs test_keyed test_tabs test_panel test_color test_list_view test_tree_view test_image test_image_decode test_shortcuts test_menu test_numbers)
- (modules test_bui test_inputs test_keyed test_tabs test_panel test_color test_list_view test_tree_view test_image test_image_decode test_shortcuts test_menu test_numbers)
+ (names test_bui test_inputs test_keyed test_tabs test_panel test_color test_list_view test_tree_view test_image test_shortcuts test_menu test_numbers test_inbox)
+ (modules test_bui test_inputs test_keyed test_tabs test_panel test_color test_list_view test_tree_view test_image test_shortcuts test_menu test_numbers test_inbox)
  (libraries bui threads)
  (modes exe byte)
  (deps ../lib/dllbui_stubs.so (env_var LD_LIBRARY_PATH))
@@ -10,6 +10,17 @@
     (setenv DISPLAY ""
      (setenv WAYLAND_DISPLAY ""
       (run %{test})))))))
+
+; Bound the FIFO regression if image loading blocks.
+(test
+ (name test_image_decode)
+ (modules test_image_decode)
+ (libraries bui unix)
+ (modes exe byte)
+ (deps test_image_decode.exe test_image_decode.bc ../lib/dllbui_stubs.so (env_var LD_LIBRARY_PATH))
+ (action
+  (setenv CAML_LD_LIBRARY_PATH ../lib
+   (run timeout -k 2s 10s %{test}))))
 
 (test
  (name test_theme)
@@ -32,3 +43,20 @@
  (action
   (setenv CAML_LD_LIBRARY_PATH ../lib
    (run %{test}))))
+
+(executable
+ (name test_inbox_x11)
+ (modules test_inbox_x11)
+ (libraries bui unix)
+ (modes exe byte))
+
+(rule
+ (alias runtest-x11)
+ (deps ../lib/dllbui_stubs.so (env_var DISPLAY) (env_var XAUTHORITY) (env_var LD_LIBRARY_PATH))
+ (action
+  (setenv CAML_LD_LIBRARY_PATH ../lib
+   (setenv BUI_WINDOW_BACKEND x11
+    (setenv BUI_GPU 0
+     (progn
+      (run timeout -k 2s 10s ./%{dep:test_inbox_x11.exe})
+      (run timeout -k 2s 10s ./%{dep:test_inbox_x11.bc})))))))

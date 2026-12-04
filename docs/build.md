@@ -81,16 +81,26 @@ unset. It exits after one frame.
 env -u DISPLAY -u WAYLAND_DISPLAY .bui/build/examples/bui_kit_hello
 ```
 
-`dune runtest` does not need a display. It runs the OCaml tests in both native code and
-bytecode. See [the examples](examples.md) to open a window or save an image after the build.
+`dune runtest` does not need a display. It runs the headless OCaml tests in both native code and
+bytecode. The image file and window inbox tests use `timeout` from GNU Coreutils to stop a hung
+test. See [the examples](examples.md) to open a window or save an image after the build.
+
+If you have an X11 display, run the window inbox test in native code and bytecode:
+
+```sh
+opam exec -- dune build --force @runtest-x11
+```
+
+The test makes sure that a message from a background domain wakes an idle window without user
+input. It also makes sure that the inbox rejects new messages after `Quit` or an exception.
 
 ## Replay a property test
 
 QCheck2 generates input sequences and makes sure that their results match a small model.  [The
 property tests](../test/test_properties.ml) cover text edits, dropdowns, tabs, panel layout,
-scrolling, keyed lists, themes, swatches, list and tree navigation, images, shortcuts, menus, and
-numeric inputs. `qcheck-core` is only a test dependency. If you only want to build the library, omit
-`--with-test` and build `@install` instead of `@all`.
+scrolling, keyed lists, themes, swatches, list and tree navigation, images, shortcuts, menus,
+numeric inputs, and posted messages. `qcheck-core` is only a test dependency. If you only want to
+build the library, omit `--with-test` and build `@install` instead of `@all`.
 
 On failure, QCheck prints the seed and reduces the input to a smaller case. A seed is the number
 that starts the random generator. To replay a run, use the number from its output in place of `42`.

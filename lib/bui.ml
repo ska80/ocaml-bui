@@ -61,6 +61,9 @@ module Native = struct
 
   external window_open : session -> bool = "ocaml_bui_window_open"
   external wait : session -> unit = "ocaml_bui_wait"
+  external inbox_enable : unit -> unit = "ocaml_bui_inbox_enable"
+  external inbox_wake : session -> unit = "ocaml_bui_inbox_wake"
+  external inbox_clear : session -> unit = "ocaml_bui_inbox_clear"
   external open_raster : session -> int -> int -> unit = "ocaml_bui_open_raster"
   external render : session -> int = "ocaml_bui_render"
   external rgb : session -> bytes = "ocaml_bui_rgb"
@@ -228,15 +231,24 @@ module Image = struct
     dimensions max_width max_height;
     if String.contains path '\000' then invalid "An image path must not contain NUL bytes.";
     let encoded =
-      try In_channel.with_open_bin path (fun channel ->
-        let length = In_channel.length channel in
-        if length < 0L then Error (Read_error "Could not read the image file size.")
-        else if length > max_file_bytes then Error Too_large
-        else
-          match In_channel.really_input_string channel (Int64.to_int length) with
-          | Some data when In_channel.input_char channel = None -> Ok data
-          | _ -> Error (Read_error "The image file size changed while reading it."))
-      with Sys_error message -> Error (Read_error message)
+      (* Do not wait for a writer on a FIFO. Check the open file, not the path. *)
+      try
+        In_channel.with_open_gen [Open_rdonly; Open_binary; Open_nonblock] 0 path
+          (fun channel ->
+            let stat = Unix.LargeFile.fstat (Unix.descr_of_in_channel channel) in
+            let length = stat.st_size in
+            if stat.st_kind <> Unix.S_REG then
+              Error (Read_error "The image path does not name a regular file.")
+            else if length < 0L then Error (Read_error "Could not read the image file size.")
+            else if length > max_file_bytes then Error Too_large
+            else
+              match In_channel.really_input_string channel (Int64.to_int length) with
+              | Some data when In_channel.input_char channel = None -> Ok data
+              | _ -> Error (Read_error "The image file size changed while reading it."))
+      with
+      | Sys_error message -> Error (Read_error message)
+      | Unix.Unix_error (error, _, _) ->
+          Error (Read_error (Printf.sprintf "%s: %s" path (Unix.error_message error)))
     in
     match encoded with
     | Ok data -> decode_within max_width max_height data
@@ -828,22 +840,82 @@ let to_message : type msg. msg listener -> Native.event -> msg =
     | Native.Tree_select, Native.Index (_, index) -> f index
     | _ -> failwith "Bui: The C kit returned an unexpected event payload."
 
-let dispatch state =
-  let rec drain changed =
+module Inbox = struct
+  type endpoint = Closed | Offscreen | Window of Native.session
+  type 'msg t = {
+    mutex : Mutex.t;
+    messages : 'msg Queue.t;
+    mutable endpoint : endpoint;
+  }
+
+  let create endpoint = { mutex = Mutex.create (); messages = Queue.create (); endpoint }
+
+  (* Mutex.protect is not available in OCaml 5.0. Install the handler without
+     allocating after the lock, and unlock before re-raising. *)
+  let[@inline never] with_lock inbox f =
+    Mutex.lock inbox.mutex;
+    match f () with
+    | result -> Mutex.unlock inbox.mutex; result
+    | exception exn -> Mutex.unlock inbox.mutex; raise exn
+
+  let post inbox message =
+    with_lock inbox (fun () ->
+      match inbox.endpoint with
+      | Closed -> false
+      | (Offscreen | Window _) as endpoint ->
+          (* The reader also takes this lock. It cannot take the message
+             before the wakeup or clear the wakeup before we append it. *)
+          (match endpoint with
+           | Window session when Queue.is_empty inbox.messages -> Native.inbox_wake session
+           | _ -> ());
+          Queue.add message inbox.messages;
+          true)
+
+  let clear_wake = function
+    | Window session -> Native.inbox_clear session
+    | Closed | Offscreen -> ()
+
+  let take inbox =
+    with_lock inbox (fun () ->
+      clear_wake inbox.endpoint;
+      if Queue.is_empty inbox.messages then None
+      else (
+        let batch = Queue.create () in
+        Queue.transfer inbox.messages batch;
+        Some batch))
+
+  let close inbox =
+    with_lock inbox (fun () ->
+      let endpoint = inbox.endpoint in
+      inbox.endpoint <- Closed;
+      Queue.clear inbox.messages;
+      clear_wake endpoint)
+end
+
+let dispatch ?inbox state =
+  let posted = Option.bind inbox Inbox.take in
+  let apply message =
+    match state.update state.model message with
+    | Quit -> state.stopped <- true; false
+    | Continue model -> state.model <- model; true
+  in
+  let finish changed = if changed then refresh_all state.model state.refresh in
+  let rec drain_posted batch changed =
+    if Queue.is_empty batch then finish changed
+    else if apply (Queue.take batch) then drain_posted batch true
+  in
+  let rec drain_native changed =
     match Native.next_event state.session with
-    | Native.Empty -> if changed then refresh_all state.model state.refresh
+    | Native.Empty -> (match posted with None -> finish changed | Some batch -> drain_posted batch changed)
     | (Native.Clicked id | Native.Number (id, _) | Native.Text (id, _)
       | Native.Color (id, _) | Native.Rename (id, _, _) | Native.Index (id, _)) as event ->
         match Hashtbl.find state.listeners id with
-        | exception Not_found -> drain changed
+        | exception Not_found -> drain_native changed
         | listener ->
-            match state.update state.model (to_message listener event) with
-            | Quit -> state.stopped <- true
-            | Continue model ->
-                state.model <- model;
-                drain true
+            if apply (to_message listener event) then drain_native true
   in
-  drain false
+  drain_native false;
+  if state.stopped then Option.iter Inbox.close inbox
 
 (* Keep process-wide BUI state on the thread that loaded this module. *)
 let ui_domain = Domain.self ()
@@ -863,18 +935,29 @@ let with_session f =
     Fun.protect ~finally:(fun () -> Native.destroy session) (fun () -> f session))
 
 module App = struct
+  module Inbox = Inbox
   type nonrec 'model action = 'model action = Continue of 'model | Quit
 
-  let run ?gpu ?theme ?(shortcuts = []) ~title ~width ~height ~init ~update view =
+  let run ?gpu ?theme ?(shortcuts = []) ?on_ready ~title ~width ~height ~init ~update view =
     dimensions width height;
     no_nul title;
     with_session (fun session ->
       let state = mount session ?theme ~shortcuts init update view in
       Native.open_window session title width height gpu;
-      while not state.stopped && Native.window_open session do
+      let rec loop inbox =
         Native.wait session;
-        dispatch state
-      done)
+        if Native.window_open session then (
+          dispatch ?inbox state;
+          if not state.stopped then loop inbox)
+      in
+      match on_ready with
+      | None -> loop None
+      | Some start ->
+          Native.inbox_enable ();
+          let inbox = Inbox.create (Inbox.Window session) in
+          Fun.protect ~finally:(fun () -> Inbox.close inbox) (fun () ->
+            start inbox;
+            loop (Some inbox)))
 end
 
 module Offscreen = struct
@@ -888,6 +971,7 @@ module Offscreen = struct
 
   type ('model, 'msg) t = {
     state : ('model, 'msg) state;
+    mutable inbox : 'msg Inbox.t option;
     width : int;
     height : int;
     mutable live : bool;
@@ -899,8 +983,9 @@ module Offscreen = struct
     with_session (fun session ->
       let state = mount session ?theme ~shortcuts init update view in
       Native.open_raster session width height;
-      let t = { state; width; height; live = true; busy = false } in
-      Fun.protect ~finally:(fun () -> t.live <- false) (fun () -> f t))
+      let t = { state; inbox = None; width; height; live = true; busy = false } in
+      Fun.protect ~finally:(fun () -> t.live <- false; Option.iter Inbox.close t.inbox)
+        (fun () -> f t))
 
   let access t f =
     check_thread ();
@@ -910,6 +995,15 @@ module Offscreen = struct
     Fun.protect ~finally:(fun () -> t.busy <- false) f
 
   let model t = access t (fun () -> t.state.model)
+  let inbox t = access t (fun () ->
+    if t.state.stopped then invalid "This view quit.";
+    match t.inbox with
+    | Some inbox -> inbox
+    | None ->
+        let inbox = Inbox.create Inbox.Offscreen in
+        t.inbox <- Some inbox;
+        inbox)
+
   let render t = access t (fun () -> Native.render t.state.session)
 
   let rgb t =
@@ -923,10 +1017,13 @@ module Offscreen = struct
       prepare ();
       try
         send t.state.session;
-        dispatch t.state
+        dispatch ?inbox:t.inbox t.state
       with exn ->
         t.live <- false;
+        Option.iter Inbox.close t.inbox;
         raise exn)
+
+  let flush t = input t (fun () -> ()) (fun _ -> ())
 
   let inside t x y =
     if x < 0 || x >= t.width || y < 0 || y >= t.height then

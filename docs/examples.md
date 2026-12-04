@@ -361,6 +361,30 @@ rm "$sample"
 Call `Image.decode` instead if you already have the encoded bytes in a string. Both functions return
 the same `Image.t` that `Widget.image` accepts.
 
+## Load an image in the background
+
+Run [`examples/background_image.ml`](../examples/background_image.ml) with a path to an image.  The
+window opens with a loading message. An OCaml domain decodes the file and posts the result.  The
+update function then displays the image or shows a read error.
+
+```sh
+opam exec -- dune exec ./examples/background_image.exe -- /path/to/image.png
+```
+
+The example starts the worker from `App.run ~on_ready`. The worker calls `App.Inbox.post` but does
+not touch widgets. If you close the window before decoding finishes, the inbox rejects the
+result. The example joins its worker after the window closes.
+
+```ocaml
+let on_ready inbox =
+  worker := Some (Domain.spawn (fun () ->
+      let result = Image.load_file ~max_width:768 ~max_height:512 path in
+      ignore (App.Inbox.post inbox (Loaded result))))
+```
+
+See [Background messages](design.md#background-messages) for the delivery order and how to test
+posted results without a display.
+
 ## Draw without a display
 
 The dashboard also writes a PPM image, a file that holds raw color pixels. This mode uses

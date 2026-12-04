@@ -852,6 +852,53 @@ let number_commits =
         integers;
       true)
 
+type inbox_action = Post of int | Click | Flush
+
+let inbox_batches =
+  let actions =
+    Gen.oneof
+      [
+        Gen.map (fun n -> Post n) (Gen.int_range 1 20);
+        Gen.return Click;
+        Gen.return Flush;
+      ]
+  in
+  let input = Gen.list_size (Gen.int_range 1 30) actions in
+  let show = function
+    | Post n -> Printf.sprintf "Post %d" n
+    | Click -> "Click"
+    | Flush -> "Flush"
+  in
+  Test.make
+    ~name:
+      "Inbox batches deliver native input first, then posted messages in order"
+    ~count:100 ~print:(Print.list show) input (fun actions ->
+      let view = Widget.button ~text:"Click" ~on_click:0 () in
+      with_view []
+        (fun messages message -> App.Continue (message :: messages))
+        view
+        (fun t ->
+          let inbox = Offscreen.inbox t in
+          let step (pending, seen) action =
+            let expected =
+              match action with
+              | Post n ->
+                  assert (App.Inbox.post inbox n);
+                  (n :: pending, seen)
+              | Click ->
+                  click t;
+                  ([], pending @ (0 :: seen))
+              | Flush ->
+                  Offscreen.flush t;
+                  ([], pending @ seen)
+            in
+            check_equal (show action) (Print.list Print.int) (snd expected)
+              (Offscreen.model t);
+            expected
+          in
+          ignore (List.fold_left step ([], []) actions));
+      true)
+
 let () =
   QCheck_base_runner.run_tests_main
     [
@@ -871,4 +918,5 @@ let () =
       shortcut_dispatch;
       menu_navigation;
       number_commits;
+      inbox_batches;
     ]

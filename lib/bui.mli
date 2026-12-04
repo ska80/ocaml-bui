@@ -69,7 +69,8 @@ module Image : sig
       This call can run on another domain. *)
 
   val load_file : ?max_width:int -> ?max_height:int -> string -> (t, decode_error) result
-  (** Read a regular file and apply {!decode}'s limits. *)
+  (** Read a regular file and apply {!decode}'s limits. Paths to directories,
+      pipes, or other non-regular files return [Error (Read_error _)]. *)
 
   val error_message : decode_error -> string
 end
@@ -298,9 +299,18 @@ end
 module App : sig
   type 'model action = Continue of 'model | Quit
 
+  module Inbox : sig
+    type 'msg t
+
+    val post : 'msg t -> 'msg -> bool
+    (** Queue a message from any OCaml thread or domain. Return false if the
+        inbox is closed. A successful post is not a delivery guarantee:
+        closing the session drops any messages still in the queue. *)
+  end
+
   val run :
     ?gpu:bool -> ?theme:('model, Theme.t) Value.t -> ?shortcuts:(Shortcut.t * 'msg) list ->
-    title:string -> width:int -> height:int -> init:'model ->
+    ?on_ready:('msg Inbox.t -> unit) -> title:string -> width:int -> height:int -> init:'model ->
     update:('model -> 'msg -> 'model action) -> ('model, 'msg) element -> unit
   (** Run one native window on the main thread, until it closes or [update]
       returns [Quit]. Width and height are in logical pixels (1 to 4096).
@@ -309,7 +319,9 @@ module App : sig
       messages after BUI gives editors, popups, and widgets priority.
       Duplicate or excess shortcuts raise [Invalid_argument]. A missing
       window host raises [Failure]. An exception from user code
-      leaves the loop and frees the window. *)
+      leaves the loop and frees the window. [on_ready] receives the session
+      inbox on the UI thread after the window opens. Return promptly from
+      this function so the loop can run. *)
 end
 
 module Offscreen : sig
@@ -334,6 +346,16 @@ module Offscreen : sig
       sessions or call back into the view from [update]. *)
 
   val model : ('model, 'msg) t -> 'model
+
+  val inbox : ('model, 'msg) t -> 'msg App.Inbox.t
+  (** Get the inbox on the UI thread. Only {!App.Inbox.post} can run on
+      another thread or domain. The inbox closes when the view ends. *)
+
+  val flush : ('model, 'msg) t -> unit
+  (** Dispatch a snapshot of posted messages without sending input. Input
+      calls also take such a snapshot and deliver native messages first.
+      Messages posted during an update wait for the next batch. *)
+
   val render : ('model, 'msg) t -> int
   (** Draw changed regions and return their count. *)
 
