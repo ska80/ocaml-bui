@@ -25,7 +25,7 @@ fi
 
 cmake -S "$source_dir" -B "$build_dir" -G Ninja \
     -DCMAKE_BUILD_TYPE=Release -DBUI_BUILD_CSHARP_BINDINGS=ON \
-    -DBUI_BUILD_EXAMPLES=ON -DBUI_BUILD_TESTS=ON -DBUI_GPU=ON \
+    -DBUI_BUILD_EXAMPLES=ON -DBUI_BUILD_TESTS=ON -DBUI_GPU=ON -DBUI_FILEBROWSER=ON \
     -DBUI_BUILD_PYTHON_BINDINGS=OFF -DBUI_BUILD_IMGUI=OFF
 cmake --build "$build_dir" --parallel "${BUI_JOBS:-4}" --target \
     bui_kit_shared bui_kit_hello bui_window_smoke bui_gpu_start_test \

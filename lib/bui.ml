@@ -21,6 +21,7 @@ module Native = struct
     | Tree_select : int event_kind
     | Grid_activate : float event_kind
     | Tree_expansion : (int * bool) event_kind
+    | File_result : string option event_kind
 
   (* Only the C stubs construct these events. *)
   type event =
@@ -739,6 +740,17 @@ module Widget = struct
       property ~equal:( == ) m value (fun Image.{ width; height; pixels } ->
         Native.set_image n width height pixels))
 
+  let file_browser ?directory ~on_result () =
+    Option.iter (fun path ->
+      if String.contains path '\000' then invalid "A directory path must not contain NUL bytes.";
+      if String.length path >= 4096 then
+        invalid "A file browser directory must be shorter than 4096 bytes.") directory;
+    leaf "filebrowser" (fun m n ->
+      (* The kit starts in single-file open mode. Keep browsing history in memory. *)
+      Native.set_text n "bookmarks_file" "";
+      Option.iter (Native.set_text n "dir") directory;
+      listen m n Native.File_result on_result)
+
   let panel ~title ~expanded ~on_toggle child =
     text_line title;
     let opened = "▾ " ^ title and closed = "▸ " ^ title in
@@ -901,6 +913,8 @@ let to_message : type msg. msg listener -> Native.event -> msg =
     | Native.Tree_select, Native.Index (_, index) -> f index
     | Native.Grid_activate, Native.Number (_, index) -> f index
     | Native.Tree_expansion, Native.Expanded (_, index, expanded) -> f (index, expanded)
+    | Native.File_result, Native.Text (_, path) -> f (Some path)
+    | Native.File_result, Native.Clicked _ -> f None
     | _ -> failwith "Bui: The C kit returned an unexpected event payload."
 
 module Inbox = struct

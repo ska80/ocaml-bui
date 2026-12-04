@@ -23,8 +23,9 @@ uses CMake 3.24 or later and exports the C API that Dune links.
 
 The script fetches the tag into `.bui/source` and makes sure that the checkout matches
 `88c27fd6e0eb347d5a59495d3326cbc7e88b92f2`. It sets `BUI_BUILD_CSHARP_BINDINGS=ON` to build
-`bui_kit_shared`. This target builds only the native library. It does not need .NET. The script
-disables the Python and ImGui bindings. Set `BUI_JOBS` to change the number of build jobs.
+`bui_kit_shared`. This target builds only the native library. It does not need .NET. The script sets
+`BUI_FILEBROWSER=ON` for the file browser widget. It disables the Python and ImGui bindings.  Set
+`BUI_JOBS` to change the number of build jobs.
 
 CMake writes `libbui_kit.so` in `.bui/build/bindings/csharp/`. The script copies it and its headers
 into `.bui/prefix/`. It also writes `bui-kit.pc`, which gives `pkg-config` the header path, library

@@ -45,9 +45,20 @@ let open_preview path =
       App.run ~title:"BUI background image" ~width:500 ~height:380 ~init:Loading
         ~update ~on_ready view)
 
+let choose_image () =
+  let choice = ref None in
+  let update () result =
+    choice := result;
+    App.Quit
+  in
+  App.run ~title:"BUI choose image" ~width:820 ~height:500 ~init:() ~update
+    (Widget.file_browser ~on_result:Fun.id ());
+  Option.iter open_preview !choice
+
 let () =
   match Array.to_list Sys.argv with
+  | [ _ ] -> choose_image ()
   | [ _; path ] -> open_preview path
   | _ ->
-      prerr_endline "Usage: background_image IMAGE";
+      prerr_endline "Usage: background_image [IMAGE]";
       exit 2

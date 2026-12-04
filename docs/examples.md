@@ -411,13 +411,24 @@ the same `Image.t` that `Widget.image` accepts.
 
 ## Load an image in the background
 
-Run [`examples/background_image.ml`](../examples/background_image.ml) with a path to an image.  The
-window opens with a loading message. An OCaml domain decodes the file and posts the result.  The
-update function then displays the image or shows a read error.
+Run [`examples/background_image.ml`](../examples/background_image.ml) without a path to choose an
+image in BUI's file browser:
+
+```sh
+opam exec -- dune exec ./examples/background_image.exe
+```
+
+The example uses `Widget.file_browser ~on_result:Fun.id ()`. Open sends `Some path` to `update`.
+Cancel sends `None`. The chooser closes before the preview opens. If you cancel, no preview opens.
+
+If you already have a path, pass it to skip the chooser:
 
 ```sh
 opam exec -- dune exec ./examples/background_image.exe -- /path/to/image.png
 ```
+
+The preview opens with a loading message. An OCaml domain decodes the file and posts the result.
+The update function then displays the image or shows a read error.
 
 The example starts the worker from `App.run ~on_ready`. The worker calls `App.Inbox.post` but does
 not touch widgets. If you close the window before decoding finishes, the inbox rejects the

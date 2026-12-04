@@ -24,6 +24,7 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | `int_input` | Label, limits, `int` value, change handler, and optional step | `number` |
 | `swatch` | Label, `Color.t` value, color change handler, and optional enabled state | `swatch` |
 | `image` | An `Image.t` value, optional fit mode, and optional size request | `image` |
+| `file_browser` | One file choice or cancellation, with an optional initial directory | `filebrowser` |
 | `text_input` | Text value and edit handler, plus optional placeholder, submit handler, and enabled state | `text` |
 | `search_input` | Query value and edit handler, with the same options as `text_input` | `search` |
 | `text_area` | Multiline text value and edit handler, plus optional row count and enabled state | `textarea` |
@@ -159,6 +160,18 @@ defaults to 4096 pixels.
 The decoder accepts at most 32 MiB of encoded input and 32 Mi pixels at the source size. GIF returns
 `Unsupported_format` because the pinned BUI decoder reads uninitialized memory. Both calls return
 `Error` if they cannot produce an image. Use `Image.error_message` for a diagnostic.
+
+## File browser
+
+`Widget.file_browser` shows BUI's browser for picking one existing file. If you omit `~directory`,
+it starts in the working directory. Select a file, then choose Open or press Enter over the
+list. Double-click a folder to browse it or a file to choose it.
+
+`on_result` receives `Some path` for a choice or `None` for Cancel. The widget does not read the
+chosen file or close the window. Use `update` to decide what to do with the path.
+
+The browser does not save bookmarks or recent directories. Its native commands can still create
+folders and rename files. It requires a C kit built with `BUI_FILEBROWSER` enabled.
 
 ## Menu buttons
 

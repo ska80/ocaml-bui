@@ -32,6 +32,7 @@ enum subscription {
   ON_TREE_SELECT,
   ON_GRID_ACTIVATE,
   ON_TREE_EXPANSION,
+  ON_FILE_RESULT,
   SUBSCRIPTION_COUNT
 };
 enum event_tag {
@@ -258,8 +259,12 @@ CAMLprim value ocaml_bui_node(value handle, value parent, value kind)
     caml_failwith("Bui: The view already has a root.");
   }
   node_handle = caml_alloc_custom(&node_ops, sizeof(BKNode *), 0, 1);
-  BKNode *node = BK_node_new(String_val(kind));
+  const char *kind_name = String_val(kind);
+  BKNode *node = BK_node_new(kind_name);
   if (!node) {
+    if (strcmp(kind_name, "filebrowser") == 0) {
+      caml_failwith("Bui: Build the C kit with BUI_FILEBROWSER enabled.");
+    }
     caml_failwith("Bui: The C kit could not create a widget.");
   }
   if (Is_block(parent)) {
@@ -934,9 +939,28 @@ static void emit(void *data, BKNode *node, int kind, void *ref, double a, double
     event.payload.number = a;
   }
   else if (kind == BK_EV_SUBMIT) {
-    event.tag = EVENT_TEXT;
-    event.id = l->ids[ON_TEXT_SUBMIT];
-    text = BK_get_str(node, "edit"); /* Return emits before BUI closes the editing buffer. */
+    if (l->ids[ON_FILE_RESULT] >= 0) {
+      event.id = l->ids[ON_FILE_RESULT];
+      /* The browser reports -1 for cancellation and 1 for a chosen path. */
+      if (a == -1) {
+        event.tag = EVENT_CLICKED; /* no path payload */
+      }
+      else if (a == 1) {
+        event.tag = EVENT_TEXT;
+        text = BK_get_str(node, "path");
+        if (!text || !text[0]) {
+          return;
+        }
+      }
+      else {
+        return;
+      }
+    }
+    else {
+      event.tag = EVENT_TEXT;
+      event.id = l->ids[ON_TEXT_SUBMIT];
+      text = BK_get_str(node, "edit"); /* Return emits before BUI closes the editing buffer. */
+    }
   }
   else if (kind == BK_EV_TOGGLE) {
     /* v0.6.0 uses column -1 for a branch toggle. Its ref is the tree item

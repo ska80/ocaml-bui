@@ -331,6 +331,17 @@ module Widget : sig
       to 4096 pixels. If omitted, the request comes from the source size.
       Reuse an image value to skip the native copy on model updates. *)
 
+  val file_browser :
+    ?directory:string -> on_result:(string option -> 'msg) -> unit ->
+    ('model, 'msg) element
+  (** Browse directories and choose one existing file. [directory] sets the
+      initial directory, which defaults to the working directory. The path
+      must not contain NUL bytes and must be shorter than 4096 bytes.
+      [on_result] receives [Some path] when the user confirms a file, or
+      [None] after canceling. The widget does not read the file or close the window.
+      It does not save recent directories or bookmarks. Mounting requires
+      a C kit with [BUI_FILEBROWSER] enabled. *)
+
   val panel :
     title:string -> expanded:('model -> bool) -> on_toggle:'msg ->
     ('model, 'msg) element -> ('model, 'msg) element
