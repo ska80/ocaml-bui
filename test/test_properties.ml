@@ -508,6 +508,63 @@ let swatch_events =
                 (Print.list show got));
       true)
 
+let list_navigation =
+  let count = 8 in
+  let keys =
+    Gen.list_size (Gen.int_range 1 20)
+      (choose [ Offscreen.Up; Offscreen.Down; Offscreen.Home; Offscreen.End ])
+  in
+  let input = Gen.pair Gen.bool (Gen.pair (Gen.int_range 0 (count - 1)) keys) in
+  let show = function
+    | Offscreen.Up -> "Up"
+    | Down -> "Down"
+    | Home -> "Home"
+    | End -> "End"
+    | _ -> assert false
+  in
+  Test.make
+    ~name:"List navigation reports only changes and handles rejected selections"
+    ~count:100
+    ~print:(Print.pair Print.bool (Print.pair Print.int (Print.list show)))
+    input
+    (fun (accept, (initial, keys)) ->
+      let items = List.init count (fun i -> (i, Printf.sprintf "Item %d" i)) in
+      let view =
+        Widget.column
+          [
+            Widget.list_view ~equal:Int.equal ~rows:3 ~items
+              ~value:(Value.from_model fst) ~on_change:Fun.id ();
+          ]
+      in
+      let update (current, events) item =
+        App.Continue ((if accept then item else current), item :: events)
+      in
+      with_view (initial, []) update view (fun t ->
+          (* The top padding puts the pointer over the list without selecting a row. *)
+          Offscreen.click t ~x:12 ~y:1;
+          let step (current, events) key =
+            Offscreen.keys t [ key ];
+            let requested =
+              match key with
+              | Offscreen.Up -> max 0 (current - 1)
+              | Down -> min (count - 1) (current + 1)
+              | Home -> 0
+              | End -> count - 1
+              | _ -> assert false
+            in
+            let events =
+              if requested = current then events else requested :: events
+            in
+            let expected = ((if accept then requested else current), events) in
+            check_equal
+              ("After " ^ show key)
+              (Print.pair Print.int (Print.list Print.int))
+              expected (Offscreen.model t);
+            expected
+          in
+          ignore (List.fold_left step (initial, []) keys));
+      true)
+
 let () =
   QCheck_base_runner.run_tests_main
     [
@@ -520,4 +577,5 @@ let () =
       panel_visibility;
       theme_selection;
       swatch_events;
+      list_navigation;
     ]

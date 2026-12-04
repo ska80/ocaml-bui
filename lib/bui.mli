@@ -137,6 +137,18 @@ module Widget : sig
       label cannot be empty or a single hyphen. The selected value must
       match one of the choices. [on_change] receives the value, not an index. *)
 
+  val list_view :
+    ?enabled:('model, bool) Value.t -> ?rows:int ->
+    ?on_rename:('item -> string -> 'msg) -> equal:('item -> 'item -> bool) ->
+    items:('item * string) list -> value:('model, 'item) Value.t ->
+    on_change:('item -> 'msg) -> unit -> ('model, 'msg) element
+  (** A scrollable single-selection list. [items] must be nonempty, with
+      distinct values under the pure test [equal]. [value] must match a row.
+      Labels must be nonempty but can repeat. The requested height is [rows]
+      (1 to 4096, default 5). Choosing a different row sends its value to
+      [on_change]. A double click or F2 edits a row label in BUI. [on_rename]
+      gets that row's value and new label. Renaming does not change its value. *)
+
   val tabs :
     equal:('page -> 'page -> bool) ->
     pages:('page * string * ('model, 'msg) element) list ->
@@ -187,7 +199,7 @@ module Offscreen : sig
 
   type key =
     | Text of string
-    | Enter | Escape | Tab | Backspace | Delete
+    | Enter | Escape | Tab | Backspace | Delete | F2
     | Left | Right | Up | Down | Home | End
 
   type scroll_delta = Notches of int | Pixels of float

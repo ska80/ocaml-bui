@@ -74,7 +74,8 @@ window loop at the next boundary BUI provides and return to OCaml to deliver mes
 For text edits and submits, the stubs copy the text into a reusable buffer at the time of the native
 event. A later edit cannot change a message that is already queued. Dispatch copies the text into an
 OCaml string. Buttons and numeric events do not use the text buffer. For a swatch edit, the stubs
-store the four color channels in the event itself. Each drag event keeps its own color.
+store the four color channels in the event itself. Each drag event keeps its own color.  A list
+rename records the row index and copies the new label before BUI can change it again.
 
 If native input changes tabs, the C stubs clear focus in the old page before they queue the
 selection. A key that arrives in the same native batch cannot edit the hidden page.

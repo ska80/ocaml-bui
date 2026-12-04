@@ -22,6 +22,7 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | `text_input` | Text value and edit handler, plus optional placeholder, submit handler, and enabled state | `text` |
 | `text_area` | Multiline text value and edit handler, plus optional row count and enabled state | `textarea` |
 | `dropdown` | Label, fixed choices, equality function, selected value, change message, and optional enabled state | `dropdown` |
+| `list_view` | Fixed rows, a selected value, selection and rename handlers, and an optional row count | `list` |
 | `progress` | A fraction between `0.` and `1.` | `progress` |
 
 `column`, `keyed_column`, `row`, and `box` take optional `~padding` and `~spacing`. Padding is the
@@ -134,3 +135,18 @@ uses `"-"` as a menu separator, so you cannot use it as a choice label.
 Use the same OCaml type for the selected value and the choices. The selected value must match a
 choice under `equal`. The binding sends the selected OCaml value to `on_change`, not its position in
 the menu. If the user picks the current choice again, BUI does not send a change message.
+
+## List views
+
+`Widget.list_view` shows rows of text in one native widget. Pass a nonempty list of `(value, label)`
+pairs as `~items`. Values must be distinct under `~equal`. Labels must be nonempty and can
+repeat. The selected value must match one item. `~rows` requests a height of 1 to 4096 rows and
+defaults to five.
+
+Click a row to select it. With the pointer over the list, use Up, Down, Home, or End. The wheel
+moves the visible rows without selecting one. A model change to the selected value scrolls that row
+into view without sending a message. A user change sends the row's value to `on_change`.
+
+Double-click a row or press F2 to edit its label. Press Enter to keep the label, or Escape to cancel
+the edit. BUI keeps the renamed label in the list. If you set `on_rename`, it receives the row's
+value and new label. The value does not change, and `~items` supplies only the initial labels.

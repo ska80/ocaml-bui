@@ -8,11 +8,13 @@ module Native = struct
     | Submit : string event_kind
     | Tab_change : float event_kind
     | Color_change : Float.Array.t event_kind
+    | List_rename : (int * string) event_kind
 
   (* Only the C stubs construct these events. *)
   type event =
     | Empty | Clicked of int | Number of int * float | Text of int * string
     | Color of int * Float.Array.t
+    | Rename of int * int * string
   [@@warning "-37"]
 
   external version : unit -> string = "ocaml_bui_version"
@@ -31,6 +33,7 @@ module Native = struct
   external set_items : node -> string array -> unit = "ocaml_bui_set_items"
   external set_swatch : node -> Float.Array.t -> unit = "ocaml_bui_set_swatch"
   external select_tab : node -> int -> unit = "ocaml_bui_select_tab"
+  external select_list_row : node -> int -> unit = "ocaml_bui_select_list_row"
   external listen : node -> 'a event_kind -> int -> unit = "ocaml_bui_listen"
   external next_event : session -> event = "ocaml_bui_next_event"
   external context : session -> unit = "ocaml_bui_context"
@@ -303,7 +306,7 @@ module Widget = struct
       property m enabled (set_bool n "enabled");
       bind_text m n utf8_text value on_change)
 
-  let check_choices ~name ~equal ~allow_dash entries =
+  let check_choices ?(distinct_labels = true) ~name ~equal ~allow_dash entries =
     let choices = Array.of_list entries in
     if Array.length choices = 0 then invalid (name ^ " needs at least one choice.");
     Array.iteri (fun i (choice, text) ->
@@ -313,8 +316,9 @@ module Widget = struct
         invalid (name ^ " labels must not be a single hyphen.");
       for j = 0 to i - 1 do
         let other, other_text = choices.(j) in
-        if equal choice other || String.equal text other_text then
-          invalid (name ^ " choices and their labels must be distinct.")
+        if equal choice other then invalid (name ^ " choices must be distinct.");
+        if distinct_labels && String.equal text other_text then
+          invalid (name ^ " labels must be distinct.")
       done) choices;
     choices
 
@@ -345,6 +349,23 @@ module Widget = struct
       property m enabled (set_bool n "enabled");
       let write i = Native.set_number n "value" (float_of_int i) in
       bind_choice m n ~name ~equal ~kind:Native.Number_change choices write value on_change)
+
+  let list_view ?(enabled = Value.const true) ?(rows = 5) ?on_rename
+      ~equal ~items ~value ~on_change () =
+    let name = "List view" in
+    if rows < 1 || rows > max_dimension then invalid "List rows must be in 1 to 4096.";
+    let choices = check_choices ~distinct_labels:false ~name ~equal ~allow_dash:true items in
+    let labels = Array.map snd choices in
+    leaf "list" (fun m n ->
+      Native.set_items n labels;
+      Native.set_number n "rows" (float_of_int rows);
+      Native.set_number n "max" (float_of_int (Array.length choices - 1));
+      property m enabled (set_bool n "enabled");
+      bind_choice m n ~name ~equal ~kind:Native.Number_change choices
+        (Native.select_list_row n) value on_change;
+      Option.iter (fun rename ->
+        listen m n Native.List_rename (fun (row, title) -> rename (fst choices.(row)) title))
+        on_rename)
 
   let tabs ~equal ~pages ~selected ~on_change () =
     let name = "Tab set" in
@@ -512,13 +533,15 @@ let to_message : type msg. msg listener -> Native.event -> msg =
     | Native.Text_change, Native.Text (_, text) -> f text
     | Native.Submit, Native.Text (_, text) -> f text
     | Native.Color_change, Native.Color (_, channels) -> f channels
+    | Native.List_rename, Native.Rename (_, row, title) -> f (row, title)
     | _ -> failwith "Bui: The C kit returned an unexpected event payload."
 
 let dispatch state =
   let rec drain changed =
     match Native.next_event state.session with
     | Native.Empty -> if changed then refresh_all state.model state.refresh
-    | (Native.Clicked id | Native.Number (id, _) | Native.Text (id, _) | Native.Color (id, _)) as event ->
+    | (Native.Clicked id | Native.Number (id, _) | Native.Text (id, _)
+      | Native.Color (id, _) | Native.Rename (id, _, _)) as event ->
         match Hashtbl.find state.listeners id with
         | exception Not_found -> drain changed
         | listener ->
@@ -565,7 +588,7 @@ end
 module Offscreen = struct
   type key =
     | Text of string
-    | Enter | Escape | Tab | Backspace | Delete
+    | Enter | Escape | Tab | Backspace | Delete | F2
     | Left | Right | Up | Down | Home | End
 
   type scroll_delta = Notches of int | Pixels of float
@@ -648,6 +671,7 @@ module Offscreen = struct
       | Tab -> Native.key session "" "Tab"
       | Backspace -> Native.key session "" "BackSpace"
       | Delete -> Native.key session "" "Delete"
+      | F2 -> Native.key session "" "F2"
       | Left -> Native.key session "" "Left"
       | Right -> Native.key session "" "Right"
       | Up -> Native.key session "" "Up"

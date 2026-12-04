@@ -226,6 +226,26 @@ Widget.swatch ~label:"Accent" ~value:(Value.from_model Fun.id)
   ~on_change:(fun color -> Set_color color) ()
 ```
 
+## Browse a catalog
+
+Run [`examples/catalog.ml`](../examples/catalog.ml). Scroll through the mesh names and select a
+row. Use Jump to last to set the selection from the model. Double-click a row or press F2 over the
+list to rename it. The status line shows that the asset keeps its ID.
+
+```sh
+BUI_WINDOW_BACKEND=x11 opam exec -- dune exec ./examples/catalog.exe
+```
+
+Each item pairs an asset ID with its initial label. BUI scrolls the rows without creating one button
+per item. A rename changes the label, not the ID passed to the callbacks.
+
+```ocaml
+Widget.list_view ~rows:6 ~equal:( = ) ~items
+  ~value:(Value.from_model (fun m -> m.selected))
+  ~on_change:(fun item -> Choose item)
+  ~on_rename:(fun item title -> Rename (item, title)) ()
+```
+
 ## Draw without a display
 
 The dashboard also writes a PPM image, a file that holds raw color pixels. This mode uses

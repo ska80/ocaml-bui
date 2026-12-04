@@ -27,9 +27,10 @@ enum subscription {
   ON_TEXT_SUBMIT,
   ON_TAB_CHANGE,
   ON_COLOR_CHANGE,
+  ON_LIST_RENAME,
   SUBSCRIPTION_COUNT
 };
-enum event_tag { EVENT_CLICKED, EVENT_NUMBER, EVENT_TEXT, EVENT_COLOR };
+enum event_tag { EVENT_CLICKED, EVENT_NUMBER, EVENT_TEXT, EVENT_COLOR, EVENT_RENAME };
 
 struct listener {
   intnat ids[SUBSCRIPTION_COUNT];
@@ -39,6 +40,7 @@ struct listener {
 struct event {
   intnat id;
   enum event_tag tag;
+  int row;
   union {
     double number;
     struct { size_t offset, length; } text;
@@ -371,6 +373,27 @@ CAMLprim value ocaml_bui_select_tab(value node, value selection)
   return Val_unit;
 }
 
+CAMLprim value ocaml_bui_select_list_row(value node, value selection)
+{
+  BKNode *list = Node_val(node);
+  const intnat row = Long_val(selection);
+  if (row < 0 || row >= BK_strs_count(list, "items")) {
+    caml_failwith("Bui: Invalid selected list row.");
+  }
+  if (!BK_set_num(list, "value", (double)row)) {
+    caml_failwith("Bui: The C kit refused the selected list row.");
+  }
+  const int first = (int)BK_get_num(list, "scroll");
+  const int visible = (int)BK_get_num(list, "yvisible");
+  if (row < first) {
+    BK_set_num(list, "scroll", (double)row);
+  }
+  else if (row - first >= visible) {
+    BK_set_num(list, "scroll", (double)(row - visible + 1));
+  }
+  return Val_unit;
+}
+
 CAMLprim value ocaml_bui_listen(value node, value event_kind, value id)
 {
   BKNode *n = Node_val(node);
@@ -456,7 +479,7 @@ static void emit(void *data, BKNode *node, int kind, void *ref, double a, double
   (void)b;
   struct session *s = data;
   if (!node || s->event_oom ||
-      (kind != BK_EV_CLICK && kind != BK_EV_CHANGE && kind != BK_EV_SUBMIT)) {
+      (kind != BK_EV_CLICK && kind != BK_EV_CHANGE && kind != BK_EV_SUBMIT && kind != BK_EV_RENAME)) {
     return;
   }
   struct listener *l = BK_node_ref(node);
@@ -465,7 +488,7 @@ static void emit(void *data, BKNode *node, int kind, void *ref, double a, double
   }
 
   struct event event = {0};
-  const char *text_key = NULL;
+  const char *text = NULL;
   if (kind == BK_EV_CLICK) {
     event.tag = EVENT_CLICKED;
     event.id = l->ids[ON_CLICK];
@@ -473,7 +496,20 @@ static void emit(void *data, BKNode *node, int kind, void *ref, double a, double
   else if (kind == BK_EV_SUBMIT) {
     event.tag = EVENT_TEXT;
     event.id = l->ids[ON_TEXT_SUBMIT];
-    text_key = "edit"; /* Return emits before BUI closes the editing buffer. */
+    text = BK_get_str(node, "edit"); /* Return emits before BUI closes the editing buffer. */
+  }
+  else if (kind == BK_EV_RENAME) {
+    if (l->ids[ON_LIST_RENAME] < 0 || !(a >= 0 && a < BK_strs_count(node, "items"))) {
+      return;
+    }
+    const int row = (int)a;
+    if (a != row) {
+      return;
+    }
+    event.tag = EVENT_RENAME;
+    event.id = l->ids[ON_LIST_RENAME];
+    event.row = row;
+    text = BK_strs_get(node, "items", row);
   }
   else if (l->ids[ON_TAB_CHANGE] >= 0) {
     event.tag = EVENT_NUMBER;
@@ -489,7 +525,7 @@ static void emit(void *data, BKNode *node, int kind, void *ref, double a, double
   else if (l->ids[ON_TEXT_CHANGE] >= 0) {
     event.tag = EVENT_TEXT;
     event.id = l->ids[ON_TEXT_CHANGE];
-    text_key = "value";
+    text = BK_get_str(node, "value");
   }
   else if (l->ids[ON_COLOR_CHANGE] >= 0) {
     event.tag = EVENT_COLOR;
@@ -506,7 +542,7 @@ static void emit(void *data, BKNode *node, int kind, void *ref, double a, double
   if (event.id < 0) {
     return;
   }
-  if (!reserve_event(s) || (text_key && !snapshot_text(s, &event, BK_get_str(node, text_key)))) {
+  if (!reserve_event(s) || (text && !snapshot_text(s, &event, text))) {
     s->event_oom = true;
     return;
   }
@@ -530,7 +566,7 @@ CAMLprim value ocaml_bui_next_event(value handle)
     block = caml_alloc_small(1, EVENT_CLICKED);
   }
   else {
-    if (event.tag == EVENT_TEXT) {
+    if (event.tag == EVENT_TEXT || event.tag == EVENT_RENAME) {
       const size_t length = event.payload.text.length;
       const char *text = length ? s->event_text + event.payload.text.offset : "";
       payload = caml_alloc_initialized_string(length, text);
@@ -545,8 +581,15 @@ CAMLprim value ocaml_bui_next_event(value handle)
     else {
       payload = caml_copy_double(event.payload.number);
     }
-    block = caml_alloc_small(2, event.tag);
-    Field(block, 1) = payload;
+    if (event.tag == EVENT_RENAME) {
+      block = caml_alloc_small(3, EVENT_RENAME);
+      Field(block, 1) = Val_int(event.row);
+      Field(block, 2) = payload;
+    }
+    else {
+      block = caml_alloc_small(2, event.tag);
+      Field(block, 1) = payload;
+    }
   }
   Field(block, 0) = Val_long(event.id);
   if (++s->read == s->count) {
