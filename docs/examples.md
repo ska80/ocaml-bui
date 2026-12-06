@@ -532,8 +532,12 @@ opam exec -- dune exec ./examples/dashboard.exe -- --ppm dashboard.ppm
 ```
 
 `Offscreen.rgb` returns red, green, and blue bytes for each pixel. The example writes a PPM header
-before the bytes. For pointer tests, use `Offscreen.click` or `Offscreen.drag`. To hover without
-clicking, use `Offscreen.move_pointer`. Use `Offscreen.context_menu` to send a right click. See
+before the bytes. Use `Offscreen.resize t ~width:480 ~height:320` inside the view callback to redraw
+at another size. The widgets and model stay in place. See
+[`test/test_row_layout.ml`](../test/test_row_layout.ml) for a layout and focus test across sizes.
+
+For pointer tests, use `Offscreen.click` or `Offscreen.drag`. To hover without clicking, use
+`Offscreen.move_pointer`. Use `Offscreen.context_menu` to send a right click. See
 [`test/test_menu.ml`](../test/test_menu.ml) for menu switching on hover and
 [`test/test_tree_view.ml`](../test/test_tree_view.ml) for a context menu test.
 

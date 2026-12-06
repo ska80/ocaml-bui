@@ -1287,16 +1287,59 @@ CAMLprim value ocaml_bui_wait(value handle)
   return Val_unit;
 }
 
+static BuiRaster *create_raster(int width, int height)
+{
+  BuiRaster *raster = BUI_raster_create(width, height);
+  if (raster && !BUI_raster_pixels(raster)) {
+    BUI_raster_free(raster);
+    return NULL;
+  }
+  return raster;
+}
+
 CAMLprim value ocaml_bui_open_raster(value handle, value width, value height)
 {
   struct session *s = Session_val(handle);
   s->previous_scale = BK_scale();
-  s->raster = BUI_raster_create(Int_val(width), Int_val(height));
-  if (!s->raster || !BUI_raster_pixels(s->raster)) {
+  s->raster = create_raster(Int_val(width), Int_val(height));
+  if (!s->raster) {
     caml_raise_out_of_memory();
   }
   BK_set_scale(1.0f);
   return Val_unit;
+}
+
+CAMLprim value ocaml_bui_resize_raster(value handle, value width, value height)
+{
+  struct session *s = Session_val(handle);
+  const int w = Int_val(width), h = Int_val(height);
+  BuiRaster *old = s->raster;
+  if (w == BUI_raster_width(old) && h == BUI_raster_height(old)) {
+    return Val_unit;
+  }
+  caml_enter_blocking_section();
+  /* Allocate before changing the context. BUI's in-place resize drops
+     its old pixels before it tries to allocate new ones. */
+  BuiRaster *raster = create_raster(w, h);
+  if (raster) {
+    BK_render(s->context, raster, w, h, 1);
+    s->raster = raster;
+    /* The context uses the last drawn raster for eyedropper input. */
+    BUI_raster_free(old);
+  }
+  caml_leave_blocking_section();
+  if (!raster) {
+    caml_raise_out_of_memory();
+  }
+  return Val_unit;
+}
+
+CAMLprim value ocaml_bui_raster_contains(value handle, value x, value y)
+{
+  BuiRaster *raster = Session_val(handle)->raster;
+  const intnat px = Long_val(x), py = Long_val(y);
+  return Val_bool(px >= 0 && px < BUI_raster_width(raster) &&
+                  py >= 0 && py < BUI_raster_height(raster));
 }
 
 static int render(struct session *s)

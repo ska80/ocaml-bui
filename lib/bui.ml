@@ -74,6 +74,9 @@ module Native = struct
   external inbox_wake : session -> unit = "ocaml_bui_inbox_wake"
   external inbox_clear : session -> unit = "ocaml_bui_inbox_clear"
   external open_raster : session -> int -> int -> unit = "ocaml_bui_open_raster"
+  external resize_raster : session -> int -> int -> unit = "ocaml_bui_resize_raster"
+  external raster_contains : session -> int -> int -> bool = "ocaml_bui_raster_contains"
+  [@@noalloc]
   external render : session -> int = "ocaml_bui_render"
   external rgb : session -> bytes = "ocaml_bui_rgb"
   external gesture : session -> int -> int -> int -> int -> unit = "ocaml_bui_gesture"
@@ -1213,8 +1216,6 @@ module Offscreen = struct
   type ('model, 'msg) t = {
     state : ('model, 'msg) state;
     mutable inbox : 'msg Inbox.t option;
-    width : int;
-    height : int;
     mutable live : bool;
     mutable busy : bool;
   }
@@ -1224,7 +1225,7 @@ module Offscreen = struct
     with_session (fun session ->
       let state = mount session ?theme ~shortcuts init update view in
       Native.open_raster session width height;
-      let t = { state; inbox = None; width; height; live = true; busy = false } in
+      let t = { state; inbox = None; live = true; busy = false } in
       Fun.protect ~finally:(fun () -> t.live <- false; Option.iter Inbox.close t.inbox)
         (fun () -> f t))
 
@@ -1244,6 +1245,10 @@ module Offscreen = struct
         let inbox = Inbox.create Inbox.Offscreen in
         t.inbox <- Some inbox;
         inbox)
+
+  let resize t ~width ~height = access t (fun () ->
+    dimensions width height;
+    Native.resize_raster t.state.session width height)
 
   let render t = access t (fun () -> Native.render t.state.session)
 
@@ -1267,7 +1272,7 @@ module Offscreen = struct
   let flush t = input t (fun () -> ()) (fun _ -> ())
 
   let inside t x y =
-    if x < 0 || x >= t.width || y < 0 || y >= t.height then
+    if not (Native.raster_contains t.state.session x y) then
       invalid "The pointer must be inside the raster."
 
   let drag t ~from:(x0, y0) ~to_:(x1, y1) =

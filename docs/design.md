@@ -135,6 +135,10 @@ for values that did not change. It does not rebuild the root or unpack modules o
 to `Offscreen.rgb` copies one frame into an OCaml byte buffer. A window does not copy its frames
 through OCaml.
 
+`Offscreen.resize` allocates a new raster and draws into it before it frees the old one. The context
+still owns input state and refers to the last frame for the eyedropper. Resizing keeps the same
+context, widgets, and model. It does not drain the inbox.
+
 An image is an immutable buffer of decoded pixels. BUI copies a new buffer into the widget and owns
 that copy. The binding skips that copy when the model returns the same image value. It does not
 compare all the pixels on each update.

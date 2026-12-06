@@ -497,6 +497,12 @@ module Offscreen : sig
       calls also take such a snapshot and deliver native messages first.
       Messages posted during an update wait for the next batch. *)
 
+  val resize : ('model, 'msg) t -> width:int -> height:int -> unit
+  (** Change the raster size and redraw without remounting the widgets.
+      Each dimension must be in 1 to 4096 pixels. Resizing does not call
+      [update] or drain posted messages. A request for the current size
+      does nothing. *)
+
   val render : ('model, 'msg) t -> int
   (** Draw changed regions and return their count. *)
 
