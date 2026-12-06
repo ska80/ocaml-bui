@@ -65,6 +65,8 @@ let visible_keys m =
         String.starts_with ~prefix title)
       m.order
 
+let compact child = W.row_weight (V.const 0) child
+
 let task key =
   W.row ~spacing:8
     [
@@ -72,7 +74,7 @@ let task key =
         ~value:(V.from_model (fun m -> Titles.find key m.titles))
         ~on_change:(fun title -> Edit (key, title))
         ();
-      W.button ~text:"Remove" ~on_click:(Remove key) ();
+      compact (W.button ~text:"Remove" ~on_click:(Remove key) ());
     ]
 
 module Tasks : Element with type model = state and type msg = message = struct
@@ -101,7 +103,7 @@ let view : (state, message) element =
             ~value:(V.from_model (fun m -> m.query))
             ~on_change:(fun query -> Filter query)
             ();
-          W.button ~text:"Clear filter" ~on_click:(Filter "") ();
+          compact (W.button ~text:"Clear filter" ~on_click:(Filter "") ());
         ];
       (module Tasks);
     ]

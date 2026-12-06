@@ -382,6 +382,7 @@ type ('model, 'msg) spec = {
   kind : string;
   install : ('model, 'msg) mounting -> Native.node -> unit;
   children : ('model, 'msg) children;
+  row_weight : ('model, int) Value.t option;
 }
 and ('model, 'msg) children =
   | Fixed of ('model, 'msg) spec list
@@ -447,6 +448,8 @@ let listen mounting node kind to_message =
   Native.listen node kind (register_mounted mounting kind to_message)
 
 module Widget = struct
+  let node_spec kind install children = { kind; install; children; row_weight = None }
+
   let layout kind ?padding ?spacing children =
     let valid n =
       if n < 0 || n > max_dimension then invalid "Padding and spacing must be in 0 to 4096."
@@ -458,7 +461,7 @@ module Widget = struct
       Option.iter (set "padding") padding;
       Option.iter (set "spacing") spacing
     in
-    element { kind; install; children }
+    element (node_spec kind install children)
 
   let stack kind ?padding ?spacing children =
     layout kind ?padding ?spacing (Fixed (List.map spec children))
@@ -467,6 +470,9 @@ module Widget = struct
   let row ?padding ?spacing children = stack "row" ?padding ?spacing children
   let box ?padding ?spacing children = stack "box" ?padding ?spacing children
 
+  let row_weight weight child =
+    element { (spec child) with row_weight = Some weight }
+
   let keyed_column ?padding ?spacing ~keys ~item () =
     layout "column" ?padding ?spacing (Keyed (keys, fun key -> spec (item key)))
 
@@ -474,15 +480,15 @@ module Widget = struct
     if columns < 1 || columns > max_dimension then
       invalid "Grid columns must be in 1 to 4096.";
     let install _ node = Native.set_number node "columns" (float_of_int columns) in
-    element { kind = "grid"; install; children = Fixed (List.map spec children) }
+    element (node_spec "grid" install (Fixed (List.map spec children)))
 
   let scroll ?(height_units = 5) child =
     if height_units < 1 || height_units > max_dimension then
       invalid "Scroll height must be in 1 to 4096 widget units.";
     let install _ node = Native.set_number node "height" (float_of_int height_units) in
-    element { kind = "scroll"; install; children = Fixed [ spec child ] }
+    element (node_spec "scroll" install (Fixed [ spec child ]))
 
-  let leaf kind install = element { kind; install; children = Fixed [] }
+  let leaf kind install = element (node_spec kind install (Fixed []))
 
   let label ?icon text =
     leaf "label" (fun m n ->
@@ -535,7 +541,7 @@ module Widget = struct
       | None -> buttons
       | Some text -> buttons @ [spec (label text)]
     in
-    element { kind = "menubar"; install = (fun _ _ -> ()); children = Fixed children }
+    element (node_spec "menubar" (fun _ _ -> ()) (Fixed children))
 
   let checkbox ?(enabled = Value.const true) ~label ~value ~on_change () =
     no_nul label;
@@ -819,7 +825,7 @@ module Widget = struct
         (Native.select_tab n) selected on_change
     in
     let children = List.map (fun (_, _, page) -> spec page) pages in
-    element { kind; install; children = Fixed children }
+    element (node_spec kind install (Fixed children))
 
   let tabs ~equal ~pages ~selected ~on_change () =
     tab_set "tabs" ~equal ~pages ~selected ~on_change ()
@@ -920,7 +926,7 @@ module Widget = struct
     (* The kit's raw panel can change sibling states without an event during
        a drag. The model controls this body instead, without remounting it. *)
     let install m n = property m expanded (set_bool n "visible") in
-    let body = { kind = "box"; install; children = Fixed [ spec child ] } in
+    let body = node_spec "box" install (Fixed [ spec child ]) in
     layout "column" ~spacing:0 (Fixed [ spec header; body ])
 
   let progress fraction =
@@ -962,6 +968,11 @@ let rec mount_scope ?theme runtime initial parent description =
   let rec walk parent s =
     let node = Native.node runtime.native parent s.kind in
     s.install scope node;
+    Option.iter (fun weight ->
+      property scope weight (fun value ->
+        if value < 0 || value > max_dimension then
+          invalid "Row weight must be in 0 to 4096.";
+        Native.set_number node "weight" (float_of_int value))) s.row_weight;
     (match s.children with
      | Fixed [] -> ()
      | Fixed children ->

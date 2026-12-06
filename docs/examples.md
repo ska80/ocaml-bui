@@ -204,10 +204,16 @@ ignores uppercase and lowercase differences for ASCII letters. Select Clear filt
 again. Add task also clears the filter so that the new row is visible.
 
 ```ocaml
-Widget.search_input ~placeholder:"Filter by title"
-  ~value:(Value.from_model (fun m -> m.query))
-  ~on_change:(fun query -> Filter query) ()
+Widget.row ~spacing:8
+  [ Widget.search_input ~placeholder:"Filter by title"
+      ~value:(Value.from_model (fun m -> m.query))
+      ~on_change:(fun query -> Filter query) ();
+    Widget.row_weight (Value.const 0)
+      (Widget.button ~text:"Clear filter" ~on_click:(Filter "") ()) ]
 ```
+
+The zero weight keeps Clear filter at its requested width. The search field takes the remaining
+width. Each task row uses the same layout for its title field and Remove button.
 
 The `Filter` message stores the query in the model. The `visible_keys` function reads the query and
 returns the matching task keys. Matching rows stay mounted as the query changes. When a row returns,

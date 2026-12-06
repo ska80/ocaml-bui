@@ -172,6 +172,15 @@ module Widget : sig
     ?padding:int -> ?spacing:int -> ('model, 'msg) element list ->
     ('model, 'msg) element
 
+  val row_weight : ('model, int) Value.t -> ('model, 'msg) element ->
+    ('model, 'msg) element
+  (** Set an element's width weight inside a [row], without adding a widget.
+      Weights must be in 0 to 4096. Zero uses the child's requested width.
+      Positive weights divide the width that remains after padding, spacing,
+      and zero-weight children. The default is 1. A model change adjusts
+      width without replacing the child. If applied twice, the outer weight
+      replaces the inner one. *)
+
   val box :
     ?padding:int -> ?spacing:int -> ('model, 'msg) element list ->
     ('model, 'msg) element

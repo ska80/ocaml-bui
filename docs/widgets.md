@@ -47,6 +47,15 @@ Use `keyed_column` if the list of children can change. Each child has a unique s
 that column. A child that moves keeps the same native widget. See [widget identity](identity.md) for
 how to choose keys and update child properties.
 
+Use `Widget.row_weight` on a direct child of `Widget.row` to control its width. The default weight
+is 1. A weight of 0 keeps the child's requested width. Positive weights divide the space left after
+padding, gaps, and zero-weight children. For example, weights 2 and 1 divide the remaining width
+into two thirds and one third.
+
+Pass `Value.const` for a fixed weight or `Value.from_model` to change it at runtime. A weight must
+be an integer from 0 to 4096. Changing it does not replace the child. If there is not enough room, a
+positive weight does not guarantee the child's requested width.
+
 A `grid` places its children in list order, from left to right across each row. Set `~columns` from
 1 to 4096. BUI uses the same width for every column and its own gaps between cells. A partial final
 row leaves the unused cells empty. To add padding, place the grid inside a `box` or a `column`.
