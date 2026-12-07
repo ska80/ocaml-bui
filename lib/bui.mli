@@ -265,6 +265,16 @@ module Widget : sig
     value:('model, bool) Value.t -> on_change:(bool -> 'msg) -> unit ->
     ('model, 'msg) element
 
+  val toggle :
+    ?enabled:('model, bool) Value.t -> ?icon:Icon.t -> ?pressed_icon:Icon.t ->
+    label:string -> value:('model, bool) Value.t -> on_change:(bool -> 'msg) ->
+    unit -> ('model, 'msg) element
+  (** A native on/off button that looks pressed when [value] is true. Use a
+      single-line UTF-8 label or the empty string for an icon-only button.
+      [pressed_icon] replaces [icon] when the button is pressed. The change
+      handler receives the new value from input. A model update does not
+      send a message. *)
+
   val slider :
     ?enabled:('model, bool) Value.t -> label:string -> min:float -> max:float ->
     value:('model, float) Value.t -> on_change:(float -> 'msg) -> unit ->

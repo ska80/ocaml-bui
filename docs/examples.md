@@ -326,8 +326,8 @@ pages.
 
 Run [`examples/inspector.ml`](../examples/inspector.ml). Open Notes and type into the editor.  Close
 and reopen Notes to see the same text. The Appearance header controls a separate panel.  Click the
-center of Grid spacing and type `2 * 12`. Try `1 / 3` in Opacity. Press Enter to apply an
-edit. Clear Show grid to hide Grid spacing. Select it again to see the previous value.
+center of Grid spacing and type `2 * 12`. Try `1 / 3` in Opacity. Press Enter to apply an edit.
+Click Show grid to hide Grid spacing. Click it again to see the previous value.
 
 ```sh
 BUI_WINDOW_BACKEND=x11 dune exec ./examples/inspector.exe
@@ -341,6 +341,17 @@ Widget.panel ~title:"Notes" ~expanded:(fun m -> m.notes_open)
   ~on_toggle:Toggle_notes
   (Widget.text_area ~rows:4 ~value:(Value.from_model (fun m -> m.notes))
      ~on_change:(fun text -> Notes text) ())
+```
+
+Show grid uses a [toggle button](widgets.md#toggle-buttons). It looks pressed when `show_grid` is
+true. The pressed state shows an open eye, and the other state shows a crossed-out eye.
+
+```ocaml
+Widget.toggle ~label:"Show grid"
+  ?icon:(Icon.of_name "HIDE_ON")
+  ?pressed_icon:(Icon.of_name "HIDE_OFF")
+  ~value:(Value.from_model (fun m -> m.show_grid))
+  ~on_change:(fun shown -> Grid shown) ()
 ```
 
 Grid spacing uses `Widget.visible (Value.from_model (fun m -> m.show_grid))`. The field gives up its

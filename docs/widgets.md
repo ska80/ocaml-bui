@@ -22,6 +22,7 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | `menu_button` | Text, a fixed list of menu entries, and an optional icon | `menubutton` |
 | `menu_bar` | Titled menus and optional status text | `menubar`, `menubutton` |
 | `checkbox` | Label, `bool` value, `bool`-to-message function, and optional enabled state | `checkbox` |
+| `toggle` | Label, `bool` value, change handler, and optional enabled state and icons | `toggle` |
 | `slider` | Label, limits, `float` value, `float`-to-message function, and optional enabled state | `slider` |
 | `float_input` | Label, limits, `float` value, change handler, and optional step and precision | `number` |
 | `int_input` | Label, limits, `int` value, change handler, and optional step | `number` |
@@ -96,6 +97,15 @@ value if input changed it. Use the value from `on_change` to accept the edit.
 `Icon.of_name` looks up a built-in BUI icon by its case-sensitive name. It returns `None` for an
 unknown name. Look up the icon on the UI thread. Pass the result with `?icon` to `Widget.label` or
 `Widget.button`. The icon does not change the button message.
+
+## Toggle buttons
+
+`Widget.toggle` is an on/off button. It looks pressed when its value is true. Use `~icon` for a
+fixed icon. If you also pass `~pressed_icon`, BUI uses that icon when the button is pressed. Use an
+empty label to show only the icon.
+
+`on_change` receives the new `bool` when input changes the value. Pass `Value.from_model` to let the
+model accept or reject the change. A change from the model does not send another message.
 
 ## Scroll views
 

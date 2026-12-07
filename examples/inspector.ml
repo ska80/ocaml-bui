@@ -47,9 +47,10 @@ let appearance =
     ~on_toggle:Toggle_appearance
     (W.column ~spacing:6
        [
-         W.checkbox ~label:"Show grid"
+         W.toggle ~label:"Show grid" ?icon:(Icon.of_name "HIDE_ON")
+           ?pressed_icon:(Icon.of_name "HIDE_OFF")
            ~value:(V.from_model (fun m -> m.show_grid))
-           ~on_change:(fun checked -> Grid checked)
+           ~on_change:(fun shown -> Grid shown)
            ();
          W.visible
            (V.from_model (fun m -> m.show_grid))

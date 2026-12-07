@@ -586,16 +586,30 @@ module Widget = struct
     in
     element (node_spec "menubar" (fun _ _ -> ()) (Fixed children))
 
+  let bind_bool m n ~enabled ~value ~on_change =
+    property m enabled (set_bool n "enabled");
+    let edited = bind m value (set_bool n "value") in
+    listen m n Native.Number_change (fun number ->
+      let state = number <> 0. in
+      edited state;
+      on_change state)
+
   let checkbox ?(enabled = Value.const true) ~label ~value ~on_change () =
     no_nul label;
     leaf "checkbox" (fun m n ->
       Native.set_text n "label" label;
-      property m enabled (set_bool n "enabled");
-      let edited = bind m value (set_bool n "value") in
-      listen m n Native.Number_change (fun number ->
-        let checked = number <> 0. in
-        edited checked;
-        on_change checked))
+      bind_bool m n ~enabled ~value ~on_change)
+
+  let toggle ?(enabled = Value.const true) ?icon ?pressed_icon ~label ~value
+      ~on_change () =
+    text_line label;
+    leaf "toggle" (fun m n ->
+      Native.set_text n "label" label;
+      Icon.install n icon;
+      Option.iter
+        (fun icon -> Native.set_text n "icon_on" (Icon.name icon))
+        pressed_icon;
+      bind_bool m n ~enabled ~value ~on_change)
 
   let slider ?(enabled = Value.const true) ~label ~min ~max ~value ~on_change () =
     no_nul label;
