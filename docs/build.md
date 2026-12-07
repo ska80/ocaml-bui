@@ -78,9 +78,28 @@ directory to `OCAMLPATH`. To run bytecode, add `lib/stublibs` to `CAML_LD_LIBRAR
 package check](../scripts/check-package.sh) shows how to build a separate program with the locked
 compiler.
 
-If the source tree has no `.bui/prefix/`, set `PKG_CONFIG_PATH` to the directory with the external
-kit's `bui-kit.pc` before you build. If Linux cannot find `libbui_kit.so` at run time, add its
-directory to `LD_LIBRARY_PATH`.
+Set `BUI_KIT_PREFIX` to an absolute path to use the kit that you built in another checkout. This
+setting takes precedence over `.bui/prefix/` in the source tree. Dune records the kit's library path
+in the build. If the path contains spaces or shell punctuation, use a symlink with a simple absolute
+path instead.
+
+For a separate system installation, set `PKG_CONFIG_PATH` to the directory with `bui-kit.pc`. If
+Linux cannot find `libbui_kit.so` at run time, add its directory to `LD_LIBRARY_PATH`.
+
+## Install with Opam
+
+Opam builds the binding from a separate copy of the committed sources. That copy does not contain
+the ignored `.bui/prefix/` directory. Build the kit in your original checkout and pass its absolute
+path to the package build:
+
+```sh
+./scripts/build-bui.sh
+BUI_KIT_PREFIX="$PWD/.bui/prefix" opam install .
+```
+
+Keep the kit at that path while you use the installed binding. Dune records the path so programs
+can load the kit without an extra runtime search path. This is an alternative way to install the
+binding. The checkout still uses `dune.lock` for project dependencies.
 
 ## Test the installed package
 
