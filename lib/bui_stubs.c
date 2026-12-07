@@ -16,1478 +16,1485 @@
 #include "BUI_kit.h"
 
 #if BUI_KIT_VERSION != 600
-#error "Build these bindings with the BUI v0.6.0 headers."
+    #error "Build these bindings with the BUI v0.6.0 headers."
 #endif
 
 /* Match the constructor order in Native.event_kind and the block tags in
    Native.event. Empty is an immediate value, not a block. */
 enum subscription {
-  ON_CLICK,
-  ON_NUMBER,
-  ON_TEXT_CHANGE,
-  ON_TEXT_SUBMIT,
-  ON_TAB_CHANGE,
-  ON_COLOR_CHANGE,
-  ON_ROW_RENAME,
-  ON_TREE_SELECT,
-  ON_GRID_ACTIVATE,
-  ON_TREE_EXPANSION,
-  ON_FILE_RESULT,
-  ON_FILE_RESULTS,
-  SUBSCRIPTION_COUNT
+    ON_CLICK,
+    ON_NUMBER,
+    ON_TEXT_CHANGE,
+    ON_TEXT_SUBMIT,
+    ON_TAB_CHANGE,
+    ON_COLOR_CHANGE,
+    ON_ROW_RENAME,
+    ON_TREE_SELECT,
+    ON_GRID_ACTIVATE,
+    ON_TREE_EXPANSION,
+    ON_FILE_RESULT,
+    ON_FILE_RESULTS,
+    SUBSCRIPTION_COUNT
 };
+
 enum event_tag {
-  EVENT_CLICKED, EVENT_NUMBER, EVENT_TEXT, EVENT_COLOR, EVENT_RENAME, EVENT_INDEX, EVENT_EXPANDED,
-  EVENT_RESIZED
+    EVENT_CLICKED,
+    EVENT_NUMBER,
+    EVENT_TEXT,
+    EVENT_COLOR,
+    EVENT_RENAME,
+    EVENT_INDEX,
+    EVENT_EXPANDED,
+    EVENT_RESIZED
 };
 
 struct tree_entry {
-  BKTreeItem *item;
-  int index;
+    BKTreeItem* item;
+    int         index;
 };
 
 struct tree_items {
-  int count;
-  struct tree_entry entries[];
+    int               count;
+    struct tree_entry entries[];
 };
 
 struct menu_actions {
-  struct menu_actions *next;
-  size_t count;
-  intnat ids[];
+    struct menu_actions* next;
+    size_t               count;
+    intnat               ids[];
 };
 
 struct listener {
-  intnat ids[SUBSCRIPTION_COUNT];
-  int tab_page;
-  struct tree_items *tree;
-  struct menu_actions *menu;
+    intnat               ids[SUBSCRIPTION_COUNT];
+    int                  tab_page;
+    struct tree_items*   tree;
+    struct menu_actions* menu;
 };
 
 struct event {
-  intnat id;
-  enum event_tag tag;
-  int row;
-  union {
-    double number;
-    bool expanded;
-    struct { int width, height; } size;
-    struct { size_t offset, length; } text;
-    float rgba[4];
-  } payload;
+    intnat         id;
+    enum event_tag tag;
+    int            row;
+    union {
+        double number;
+        bool   expanded;
+        struct {
+            int width, height;
+        } size;
+        struct {
+            size_t offset, length;
+        } text;
+        float rgba[4];
+    } payload;
 };
 
 struct session {
-  BKNode *root;
-  BKContext *context;
-  BKWindow *window;
-  intnat resize_id, close_id;
-  int last_width, last_height;
-  BuiRaster *raster;
-  float previous_scale;
-  char *previous_theme;
-  intnat *shortcut_ids;
-  size_t shortcut_count;
-  struct event *events;
-  size_t capacity, count, read;
-  char *event_text;
-  size_t text_capacity, text_used;
-  bool event_oom;
-  atomic_bool posted;
+    BKNode*    root;
+    BKContext* context;
+    BKWindow*  window;
+    intnat     resize_id, close_id;
+    int        last_width, last_height;
+
+    BuiRaster* raster;
+    float      previous_scale;
+    char*      previous_theme;
+
+    intnat* shortcut_ids;
+    size_t  shortcut_count;
+
+    struct event* events;
+    size_t        capacity, count, read;
+    char*         event_text;
+    size_t        text_capacity, text_used;
+    bool          event_oom;
+
+    atomic_bool posted;
 };
 
 /* No finalizers: only the UI thread frees BUI objects at the end of a session. */
 static struct custom_operations session_ops = {.identifier = "ocaml_bui.session"};
-static struct custom_operations node_ops = {.identifier = "ocaml_bui.node"};
-#define Session_val(v) (*(struct session **)Data_custom_val(v))
-#define Node_val(v) (*(BKNode **)Data_custom_val(v))
+static struct custom_operations node_ops    = {.identifier = "ocaml_bui.node"};
 
-static void require_version(void)
-{
-  if (BK_version() != BUI_KIT_VERSION) {
-    caml_failwith("Bui: Load libbui_kit from BUI v0.6.0.");
-  }
+#define Session_val(v) (*(struct session**)Data_custom_val(v))
+#define Node_val(v)    (*(BKNode**)Data_custom_val(v))
+
+static void require_version(void) {
+    if (BK_version() != BUI_KIT_VERSION) {
+        caml_failwith("Bui: Load libbui_kit from BUI v0.6.0.");
+    }
 }
 
-CAMLprim value ocaml_bui_version(value unit)
-{
-  (void)unit;
-  require_version();
-  return caml_copy_string(BK_version_string());
+CAMLprim value ocaml_bui_version(value unit) {
+    (void)unit;
+    require_version();
+    return caml_copy_string(BK_version_string());
 }
 
-CAMLprim value ocaml_bui_icon_id(value name)
-{
-  require_version();
-  return Val_int(BK_icon_id(String_val(name)));
+CAMLprim value ocaml_bui_icon_id(value name) {
+    require_version();
+    return Val_int(BK_icon_id(String_val(name)));
 }
 
-CAMLprim value ocaml_bui_create(value unit)
-{
-  (void)unit;
-  require_version();
-  value handle = caml_alloc_custom(&session_ops, sizeof(struct session *), 0, 1);
-  Session_val(handle) = calloc(1, sizeof(struct session));
-  if (!Session_val(handle)) {
-    caml_raise_out_of_memory();
-  }
-  Session_val(handle)->resize_id = -1;
-  Session_val(handle)->close_id = -1;
-  atomic_init(&Session_val(handle)->posted, false);
-  return handle;
+CAMLprim value ocaml_bui_create(value unit) {
+    (void)unit;
+    require_version();
+
+    value handle        = caml_alloc_custom(&session_ops, sizeof(struct session*), 0, 1);
+    Session_val(handle) = calloc(1, sizeof(struct session));
+    if (!Session_val(handle)) {
+        caml_raise_out_of_memory();
+    }
+
+    Session_val(handle)->resize_id = -1;
+    Session_val(handle)->close_id  = -1;
+    atomic_init(&Session_val(handle)->posted, false);
+    return handle;
 }
 
-CAMLprim value ocaml_bui_set_theme(value handle, value light)
-{
-  struct session *s = Session_val(handle);
-  const char *name = Bool_val(light) ? "light" : "dark";
-  const char *current = BK_theme_name();
-  if (strcmp(name, current) == 0) {
-    return Val_unit;
-  }
-  if (!s->previous_theme) {
-    /* Copy the name before BK_set_theme changes BUI's own storage. */
-    const size_t length = strlen(current) + 1;
-    s->previous_theme = malloc(length);
+CAMLprim value ocaml_bui_set_theme(value handle, value light) {
+    struct session* s       = Session_val(handle);
+    const char*     name    = Bool_val(light) ? "light" : "dark";
+    const char*     current = BK_theme_name();
+    if (strcmp(name, current) == 0) {
+        return Val_unit;
+    }
+
     if (!s->previous_theme) {
-      caml_raise_out_of_memory();
+        /* Copy the name before BK_set_theme changes BUI's own storage. */
+        const size_t length = strlen(current) + 1;
+        s->previous_theme   = malloc(length);
+        if (!s->previous_theme) {
+            caml_raise_out_of_memory();
+        }
+        memcpy(s->previous_theme, current, length);
     }
-    memcpy(s->previous_theme, current, length);
-  }
-  if (!BK_set_theme(name)) {
-    caml_failwith("Bui: The C kit refused the built-in theme.");
-  }
-  return Val_unit;
+
+    if (!BK_set_theme(name)) {
+        caml_failwith("Bui: The C kit refused the built-in theme.");
+    }
+    return Val_unit;
 }
 
-static bool owns_popup(BKContext *ctx, const BKNode *subtree)
-{
-  const int count = BK_popup_count(ctx);
-  for (int i = 0; i < count; ++i) {
-    for (BKNode *owner = BK_popup_owner(ctx, i); owner; owner = BK_node_parent(owner)) {
-      if (owner == subtree) {
-        return true;
-      }
+static bool owns_popup(BKContext* ctx, const BKNode* subtree) {
+    const int count = BK_popup_count(ctx);
+    for (int i = 0; i < count; ++i) {
+        for (BKNode* owner = BK_popup_owner(ctx, i); owner; owner = BK_node_parent(owner)) {
+            if (owner == subtree) {
+                return true;
+            }
+        }
     }
-  }
-  return false;
+    return false;
 }
 
-static void cancel_modal(BKContext *ctx)
-{
-  if (ctx && BK_modal_active(ctx)) {
-    BK_cancel(ctx, 0);
-  }
+static void cancel_modal(BKContext* ctx) {
+    if (ctx && BK_modal_active(ctx)) {
+        BK_cancel(ctx, 0);
+    }
 }
 
 /* The native eyedropper borrows its picker. End sampling before the kit
    closes that popup as part of hiding or removing its owner. */
-static void cancel_popup_modal(BKNode *node)
-{
-  BKContext *ctx = BK_node_context(node);
-  if (ctx && BK_modal_active(ctx) && owns_popup(ctx, node)) {
-    BK_cancel(ctx, 0);
-  }
+static void cancel_popup_modal(BKNode* node) {
+    BKContext* ctx = BK_node_context(node);
+    if (ctx && BK_modal_active(ctx) && owns_popup(ctx, node)) {
+        BK_cancel(ctx, 0);
+    }
 }
 
-static void clear_tree_refs(struct tree_items *tree)
-{
-  for (int i = 0; i < tree->count; ++i) {
-    BK_tree_item_set_ref(tree->entries[i].item, NULL);
-  }
+static void clear_tree_refs(struct tree_items* tree) {
+    for (int i = 0; i < tree->count; ++i) {
+        BK_tree_item_set_ref(tree->entries[i].item, NULL);
+    }
 }
 
 /* Non-null refs mark nodes and tree items as host-owned. Clear them before
    the kit frees the widget and its items recursively. */
-static void clear_listeners(BKNode *node, struct menu_actions **menus)
-{
-  struct listener *listener = BK_node_ref(node);
-  if (listener) {
-    if (listener->tree) {
-      clear_tree_refs(listener->tree);
-      free(listener->tree);
+static void clear_listeners(BKNode* node, struct menu_actions** menus) {
+    struct listener* listener = BK_node_ref(node);
+    if (listener) {
+        if (listener->tree) {
+            clear_tree_refs(listener->tree);
+            free(listener->tree);
+        }
+        if (listener->menu) {
+            listener->menu->next = *menus;
+            *menus               = listener->menu;
+        }
+        BK_node_set_ref(node, NULL);
+        free(listener);
     }
-    if (listener->menu) {
-      listener->menu->next = *menus;
-      *menus = listener->menu;
+
+    const int count = BK_node_child_count(node);
+    for (int i = 0; i < count; ++i) {
+        clear_listeners(BK_node_child(node, i), menus);
     }
-    BK_node_set_ref(node, NULL);
-    free(listener);
-  }
-  const int count = BK_node_child_count(node);
-  for (int i = 0; i < count; ++i) {
-    clear_listeners(BK_node_child(node, i), menus);
-  }
 }
 
-static void free_subtree(BKNode *node)
-{
-  if (node) {
-    struct menu_actions *menus = NULL;
-    clear_listeners(node, &menus);
-    BK_node_free(node);
-    /* Copies of the menu can borrow action refs until node teardown closes
-       its popups and releases the stored menu specification. */
-    while (menus) {
-      struct menu_actions *next = menus->next;
-      free(menus);
-      menus = next;
+static void free_subtree(BKNode* node) {
+    if (node) {
+        struct menu_actions* menus = NULL;
+        clear_listeners(node, &menus);
+        BK_node_free(node);
+
+        /* Copies of the menu can borrow action refs until node teardown closes
+           its popups and releases the stored menu specification. */
+        while (menus) {
+            struct menu_actions* next = menus->next;
+            free(menus);
+            menus = next;
+        }
     }
-  }
 }
 
-CAMLprim value ocaml_bui_destroy(value handle)
-{
-  struct session *s = Session_val(handle);
-  cancel_modal(s->context);
-  if (s->window) {
-    BK_window_free(s->window);
-  }
-  if (s->context) {
-    BK_context_free(s->context);
-  }
-  if (s->raster) {
-    BUI_raster_free(s->raster);
-    BK_set_scale(s->previous_scale);
-  }
-  free_subtree(s->root);
-  if (s->previous_theme) {
-    BK_set_theme(s->previous_theme);
-    free(s->previous_theme);
-  }
-  free(s->shortcut_ids);
-  free(s->events);
-  free(s->event_text);
-  free(s);
-  Session_val(handle) = NULL;
-  return Val_unit;
-}
-
-CAMLprim value ocaml_bui_node(value handle, value parent, value kind)
-{
-  CAMLparam3(handle, parent, kind);
-  CAMLlocal1(node_handle);
-  struct session *s = Session_val(handle);
-  if (!Is_block(parent) && s->root) {
-    caml_failwith("Bui: The view already has a root.");
-  }
-  node_handle = caml_alloc_custom(&node_ops, sizeof(BKNode *), 0, 1);
-  const char *kind_name = String_val(kind);
-  BKNode *node = BK_node_new(kind_name);
-  if (!node) {
-    if (strcmp(kind_name, "filebrowser") == 0) {
-      caml_failwith("Bui: Build the C kit with BUI_FILEBROWSER enabled.");
+CAMLprim value ocaml_bui_destroy(value handle) {
+    struct session* s = Session_val(handle);
+    cancel_modal(s->context);
+    if (s->window) {
+        BK_window_free(s->window);
     }
-    caml_failwith("Bui: The C kit could not create a widget.");
-  }
-  if (Is_block(parent)) {
-    if (!BK_node_add(Node_val(Field(parent, 0)), node, -1)) {
-      BK_node_free(node);
-      caml_failwith("Bui: The C kit refused a child widget.");
+    if (s->context) {
+        BK_context_free(s->context);
     }
-  }
-  else {
-    s->root = node;
-  }
-  Node_val(node_handle) = node;
-  CAMLreturn(node_handle);
+
+    if (s->raster) {
+        BUI_raster_free(s->raster);
+        BK_set_scale(s->previous_scale);
+    }
+    free_subtree(s->root);
+    if (s->previous_theme) {
+        BK_set_theme(s->previous_theme);
+        free(s->previous_theme);
+    }
+
+    free(s->shortcut_ids);
+    free(s->events);
+    free(s->event_text);
+    free(s);
+    Session_val(handle) = NULL;
+    return Val_unit;
 }
 
-CAMLprim value ocaml_bui_remove(value node)
-{
-  BKNode *n = Node_val(node);
-  if (!n || !BK_node_parent(n)) {
-    caml_failwith("Bui: Only attached child widgets can be removed.");
-  }
-  /* BK_node_free detaches the child and clears the context's input state. */
-  cancel_popup_modal(n);
-  free_subtree(n);
-  Node_val(node) = NULL;
-  return Val_unit;
+CAMLprim value ocaml_bui_node(value handle, value parent, value kind) {
+    CAMLparam3(handle, parent, kind);
+    CAMLlocal1(node_handle);
+
+    struct session* s = Session_val(handle);
+    if (!Is_block(parent) && s->root) {
+        caml_failwith("Bui: The view already has a root.");
+    }
+
+    node_handle           = caml_alloc_custom(&node_ops, sizeof(BKNode*), 0, 1);
+    const char* kind_name = String_val(kind);
+    BKNode*     node      = BK_node_new(kind_name);
+    if (!node) {
+        if (strcmp(kind_name, "filebrowser") == 0) {
+            caml_failwith("Bui: Build the C kit with BUI_FILEBROWSER enabled.");
+        }
+        caml_failwith("Bui: The C kit could not create a widget.");
+    }
+
+    if (Is_block(parent)) {
+        if (!BK_node_add(Node_val(Field(parent, 0)), node, -1)) {
+            BK_node_free(node);
+            caml_failwith("Bui: The C kit refused a child widget.");
+        }
+    } else {
+        s->root = node;
+    }
+
+    Node_val(node_handle) = node;
+    CAMLreturn(node_handle);
 }
 
-CAMLprim value ocaml_bui_move(value parent, value child, value index)
-{
-  BKNode *p = Node_val(parent);
-  BKNode *n = Node_val(child);
-  const intnat target = Long_val(index);
-  if (target < 0 || target >= BK_node_child_count(p)) {
-    caml_failwith("Bui: Invalid position for a child widget.");
-  }
-  /* Unlike remove/add, this keeps the focused widget attached. The
-     indexed check avoids the kit's linear search when it is in place. */
-  if (BK_node_child(p, (int)target) != n && !BK_node_move(p, n, (int)target)) {
-    caml_failwith("Bui: The C kit could not move a child widget.");
-  }
-  return Val_unit;
-}
+CAMLprim value ocaml_bui_remove(value node) {
+    BKNode* n = Node_val(node);
+    if (!n || !BK_node_parent(n)) {
+        caml_failwith("Bui: Only attached child widgets can be removed.");
+    }
 
-CAMLprim value ocaml_bui_set_number(value node, value key, value number)
-{
-  BKNode *n = Node_val(node);
-  const char *property = String_val(key);
-  const double number_value = Double_val(number);
-  if (number_value == 0 && (strcmp(property, "visible") == 0 || strcmp(property, "enabled") == 0)) {
+    /* BK_node_free detaches the child and clears the context's input state. */
     cancel_popup_modal(n);
-  }
-  if (!BK_set_num(n, property, number_value)) {
-    caml_failwith("Bui: The C kit refused a numeric property.");
-  }
-  return Val_unit;
+    free_subtree(n);
+    Node_val(node) = NULL;
+    return Val_unit;
 }
 
-CAMLprim value ocaml_bui_set_text(value node, value key, value text)
-{
-  if (!BK_set_str(Node_val(node), String_val(key), String_val(text))) {
-    caml_failwith("Bui: The C kit refused a text property.");
-  }
-  return Val_unit;
-}
-
-CAMLprim value ocaml_bui_set_text_value(value handle, value node, value text)
-{
-  /* The native editors store byte offsets and reserve 64 extra bytes. */
-  if (caml_string_length(text) > INT_MAX - 64) {
-    caml_invalid_argument("Bui: The editor text is too long.");
-  }
-  BKNode *n = Node_val(node);
-  BKContext *ctx = Session_val(handle)->context;
-  if (!BK_set_str(n, "value", String_val(text))) {
-    caml_failwith("Bui: The C kit refused a text value.");
-  }
-  const bool multiline = strcmp(BK_node_type(n), "textarea") == 0;
-  if (ctx && BK_focus(ctx) == n) {
-    /* BUI keeps the old byte offset after replacing text. It can now lie
-       inside a UTF-8 character. Move to the document end, not the line end. */
-    const int mods = multiline ? BK_CTRL : 0;
-    BK_key(ctx, "", "End", mods);
-    BK_key_release(ctx, "End", mods);
-  }
-  else if (multiline) {
-    BK_textarea_set_caret(n, 0);
-  }
-  return Val_unit;
-}
-
-static value set_strings(value node, const char *key, value strings)
-{
-  const mlsize_t count = Wosize_val(strings);
-  if (count == 0 || count > INT_MAX || count > SIZE_MAX / sizeof(const char *)) {
-    caml_invalid_argument("Bui: Invalid number of entries in a native string list.");
-  }
-  const char **items = malloc(count * sizeof(*items));
-  if (!items) {
-    caml_raise_out_of_memory();
-  }
-  for (mlsize_t i = 0; i < count; ++i) {
-    items[i] = String_val(Field(strings, i));
-  }
-  /* BUI copies the strings. No OCaml allocation can move them here. */
-  const int ok = BK_set_strs(Node_val(node), key, items, (int)count);
-  free(items);
-  if (!ok) {
-    caml_failwith("Bui: The C kit refused a string list.");
-  }
-  return Val_unit;
-}
-
-CAMLprim value ocaml_bui_set_items(value node, value strings)
-{
-  return set_strings(node, "items", strings);
-}
-
-CAMLprim value ocaml_bui_set_icons(value node, value icons)
-{
-  return set_strings(node, "icons", icons);
-}
-
-CAMLprim value ocaml_bui_file_filters(value node, value filters)
-{
-  return set_strings(node, "filters", filters);
-}
-
-static void read_rgba(value color, float rgba[4])
-{
-  for (int i = 0; i < 4; ++i) {
-    rgba[i] = (float)Double_flat_field(color, i);
-  }
-}
-
-CAMLprim value ocaml_bui_grid_colors(value node, value previews)
-{
-  const mlsize_t count = Wosize_val(previews);
-  if (count == 0 || count > INT_MAX || count > SIZE_MAX / sizeof(float[4])) {
-    caml_invalid_argument("Bui: Invalid number of grid preview colors.");
-  }
-  float (*colors)[4] = calloc(count, sizeof(*colors));
-  if (!colors) {
-    caml_raise_out_of_memory();
-  }
-  for (mlsize_t i = 0; i < count; ++i) {
-    const value color = Field(previews, i);
-    if (Is_block(color)) {
-      read_rgba(Field(color, 0), colors[i]);
+CAMLprim value ocaml_bui_move(value parent, value child, value index) {
+    BKNode*      p      = Node_val(parent);
+    BKNode*      n      = Node_val(child);
+    const intnat target = Long_val(index);
+    if (target < 0 || target >= BK_node_child_count(p)) {
+        caml_failwith("Bui: Invalid position for a child widget.");
     }
-  }
-  /* BUI copies the colors. Zero alpha lets the tile show its icon instead. */
-  BK_gridview_set_colors(Node_val(node), (const float (*)[4])colors, (int)count);
-  free(colors);
-  return Val_unit;
+
+    /* Unlike remove/add, this keeps the focused widget attached. The
+       indexed check avoids the kit's linear search when it is in place. */
+    if (BK_node_child(p, (int)target) != n && !BK_node_move(p, n, (int)target)) {
+        caml_failwith("Bui: The C kit could not move a child widget.");
+    }
+    return Val_unit;
 }
 
-CAMLprim value ocaml_bui_set_swatch(value node, value color)
-{
-  BKNode *n = Node_val(node);
-  float rgba[4];
-  read_rgba(color, rgba);
-  BKContext *ctx = BK_node_context(n);
-  if (ctx && owns_popup(ctx, n)) {
-    /* The picker keeps its own HSV and alpha. Close it before a silent
-       replacement instead of leaving its controls on the old color. */
-    cancel_modal(ctx);
-    BK_close_popups(ctx);
-  }
-  if (!BK_set_color(n, "value", rgba)) {
-    caml_failwith("Bui: The C kit refused the swatch color.");
-  }
-  return Val_unit;
+CAMLprim value ocaml_bui_set_number(value node, value key, value number) {
+    BKNode*      n            = Node_val(node);
+    const char*  property     = String_val(key);
+    const double number_value = Double_val(number);
+    if (number_value == 0 &&
+        (strcmp(property, "visible") == 0 || strcmp(property, "enabled") == 0)) {
+        cancel_popup_modal(n);
+    }
+
+    if (!BK_set_num(n, property, number_value)) {
+        caml_failwith("Bui: The C kit refused a numeric property.");
+    }
+    return Val_unit;
+}
+
+CAMLprim value ocaml_bui_set_text(value node, value key, value text) {
+    if (!BK_set_str(Node_val(node), String_val(key), String_val(text))) {
+        caml_failwith("Bui: The C kit refused a text property.");
+    }
+    return Val_unit;
+}
+
+CAMLprim value ocaml_bui_set_text_value(value handle, value node, value text) {
+    /* The native editors store byte offsets and reserve 64 extra bytes. */
+    if (caml_string_length(text) > INT_MAX - 64) {
+        caml_invalid_argument("Bui: The editor text is too long.");
+    }
+
+    BKNode*    n   = Node_val(node);
+    BKContext* ctx = Session_val(handle)->context;
+    if (!BK_set_str(n, "value", String_val(text))) {
+        caml_failwith("Bui: The C kit refused a text value.");
+    }
+
+    const bool multiline = strcmp(BK_node_type(n), "textarea") == 0;
+    if (ctx && BK_focus(ctx) == n) {
+        /* BUI keeps the old byte offset after replacing text. It can now lie
+           inside a UTF-8 character. Move to the document end, not the line end. */
+        const int mods = multiline ? BK_CTRL : 0;
+        BK_key(ctx, "", "End", mods);
+        BK_key_release(ctx, "End", mods);
+    } else if (multiline) {
+        BK_textarea_set_caret(n, 0);
+    }
+    return Val_unit;
+}
+
+static value set_strings(value node, const char* key, value strings) {
+    const mlsize_t count = Wosize_val(strings);
+    if (count == 0 || count > INT_MAX || count > SIZE_MAX / sizeof(const char*)) {
+        caml_invalid_argument("Bui: Invalid number of entries in a native string list.");
+    }
+
+    const char** items = malloc(count * sizeof(*items));
+    if (!items) {
+        caml_raise_out_of_memory();
+    }
+    for (mlsize_t i = 0; i < count; ++i) {
+        items[i] = String_val(Field(strings, i));
+    }
+
+    /* BUI copies the strings. No OCaml allocation can move them here. */
+    const int ok = BK_set_strs(Node_val(node), key, items, (int)count);
+    free(items);
+    if (!ok) {
+        caml_failwith("Bui: The C kit refused a string list.");
+    }
+    return Val_unit;
+}
+
+CAMLprim value ocaml_bui_set_items(value node, value strings) {
+    return set_strings(node, "items", strings);
+}
+
+CAMLprim value ocaml_bui_set_icons(value node, value icons) {
+    return set_strings(node, "icons", icons);
+}
+
+CAMLprim value ocaml_bui_file_filters(value node, value filters) {
+    return set_strings(node, "filters", filters);
+}
+
+static void read_rgba(value color, float rgba[4]) {
+    for (int i = 0; i < 4; ++i) {
+        rgba[i] = (float)Double_flat_field(color, i);
+    }
+}
+
+CAMLprim value ocaml_bui_grid_colors(value node, value previews) {
+    const mlsize_t count = Wosize_val(previews);
+    if (count == 0 || count > INT_MAX || count > SIZE_MAX / sizeof(float[4])) {
+        caml_invalid_argument("Bui: Invalid number of grid preview colors.");
+    }
+
+    float(*colors)[4] = calloc(count, sizeof(*colors));
+    if (!colors) {
+        caml_raise_out_of_memory();
+    }
+    for (mlsize_t i = 0; i < count; ++i) {
+        const value color = Field(previews, i);
+        if (Is_block(color)) {
+            read_rgba(Field(color, 0), colors[i]);
+        }
+    }
+
+    /* BUI copies the colors. Zero alpha lets the tile show its icon instead. */
+    BK_gridview_set_colors(Node_val(node), (const float(*)[4])colors, (int)count);
+    free(colors);
+    return Val_unit;
+}
+
+CAMLprim value ocaml_bui_set_swatch(value node, value color) {
+    BKNode* n = Node_val(node);
+    float   rgba[4];
+    read_rgba(color, rgba);
+
+    BKContext* ctx = BK_node_context(n);
+    if (ctx && owns_popup(ctx, n)) {
+        /* The picker keeps its own HSV and alpha. Close it before a silent
+           replacement instead of leaving its controls on the old color. */
+        cancel_modal(ctx);
+        BK_close_popups(ctx);
+    }
+
+    if (!BK_set_color(n, "value", rgba)) {
+        caml_failwith("Bui: The C kit refused the swatch color.");
+    }
+    return Val_unit;
 }
 
 /* Only malloc buffers, not kit images, survive a return to the runtime.
    The guard also frees them if a signal or an OCaml allocation raises. */
 struct decode_buffers {
-  unsigned char *input;
-  unsigned char *pixels;
+    unsigned char* input;
+    unsigned char* pixels;
 };
-#define Decode_buffers_val(v) (*(struct decode_buffers **)Data_custom_val(v))
+#define Decode_buffers_val(v) (*(struct decode_buffers**)Data_custom_val(v))
 
-static void free_decode_buffers(value guard)
-{
-  struct decode_buffers *buffers = Decode_buffers_val(guard);
-  if (buffers) {
-    free(buffers->input);
-    free(buffers->pixels);
-    free(buffers);
-    Decode_buffers_val(guard) = NULL;
-  }
+static void free_decode_buffers(value guard) {
+    struct decode_buffers* buffers = Decode_buffers_val(guard);
+    if (buffers) {
+        free(buffers->input);
+        free(buffers->pixels);
+        free(buffers);
+        Decode_buffers_val(guard) = NULL;
+    }
 }
 
-static struct custom_operations decode_ops = {
-  .identifier = "ocaml_bui.decode_buffers",
-  .finalize = free_decode_buffers
-};
+static struct custom_operations decode_ops = {.identifier = "ocaml_bui.decode_buffers",
+                                              .finalize   = free_decode_buffers};
 
 enum decode_status { DECODE_INVALID, DECODE_LIMIT, DECODE_GIF, DECODE_OK, DECODE_OOM };
-enum { MAX_ENCODED_IMAGE_BYTES = 32u * 1024u * 1024u, MAX_IMAGE_SOURCE_PIXELS = 32u * 1024u * 1024u };
 
-static enum decode_status decode_pixels(struct decode_buffers *buffers, size_t length,
-                                        int max_width, int max_height, int *width, int *height)
-{
-  BKImageInfo info;
-  if (!BK_image_probe(buffers->input, length, &info)) {
-    return DECODE_INVALID;
-  }
-  /* Valid GIFs hit uninitialized reads in the pinned kit's GIF decoder. */
-  if (info.format == BK_IMAGE_GIF) {
-    return DECODE_GIF;
-  }
-  if ((size_t)info.width * (size_t)info.height > MAX_IMAGE_SOURCE_PIXELS) {
-    return DECODE_LIMIT;
-  }
-  /* Do not decode every frame of an animated image. */
-  BKImBuf *image = BK_imbuf_decode_frame(buffers->input, length, 0, max_width, max_height);
-  if (!image) {
-    return DECODE_INVALID;
-  }
-  enum decode_status status = DECODE_INVALID;
-  if (BK_imbuf_size(image, width, height) > 0 &&
-      *width > 0 && *width <= max_width && *height > 0 && *height <= max_height) {
-    buffers->pixels = malloc(4u * (size_t)*width * (size_t)*height);
-    if (!buffers->pixels) {
-      status = DECODE_OOM;
+enum {
+    MAX_ENCODED_IMAGE_BYTES = 32u * 1024u * 1024u,
+    MAX_IMAGE_SOURCE_PIXELS = 32u * 1024u * 1024u
+};
+
+static enum decode_status decode_pixels(struct decode_buffers* buffers, size_t length,
+                                        int max_width, int max_height, int* width, int* height) {
+    BKImageInfo info;
+    if (!BK_image_probe(buffers->input, length, &info)) {
+        return DECODE_INVALID;
     }
-    else if (BK_imbuf_rgba(image, 0, buffers->pixels)) {
-      status = DECODE_OK;
+    /* Valid GIFs hit uninitialized reads in the pinned kit's GIF decoder. */
+    if (info.format == BK_IMAGE_GIF) {
+        return DECODE_GIF;
     }
-  }
-  BK_imbuf_free(image);
-  return status;
+    if ((size_t)info.width * (size_t)info.height > MAX_IMAGE_SOURCE_PIXELS) {
+        return DECODE_LIMIT;
+    }
+
+    /* Do not decode every frame of an animated image. */
+    BKImBuf* image = BK_imbuf_decode_frame(buffers->input, length, 0, max_width, max_height);
+    if (!image) {
+        return DECODE_INVALID;
+    }
+
+    enum decode_status status = DECODE_INVALID;
+    if (BK_imbuf_size(image, width, height) > 0 && *width > 0 && *width <= max_width &&
+        *height > 0 && *height <= max_height) {
+        buffers->pixels = malloc(4u * (size_t)*width * (size_t)*height);
+        if (!buffers->pixels) {
+            status = DECODE_OOM;
+        } else if (BK_imbuf_rgba(image, 0, buffers->pixels)) {
+            status = DECODE_OK;
+        }
+    }
+
+    BK_imbuf_free(image);
+    return status;
 }
 
-CAMLprim value ocaml_bui_decode_image(value data, value max_width, value max_height)
-{
-  CAMLparam3(data, max_width, max_height);
-  CAMLlocal3(guard, pixels, decoded);
-  const intnat mw = Long_val(max_width), mh = Long_val(max_height);
-  if (mw < 1 || mw > 4096 || mh < 1 || mh > 4096) {
-    caml_invalid_argument("Bui: Invalid image decode dimensions.");
-  }
-  const size_t length = caml_string_length(data);
-  if (length == 0) {
-    CAMLreturn(Val_int(DECODE_INVALID));
-  }
-  if (length > MAX_ENCODED_IMAGE_BYTES) {
-    CAMLreturn(Val_int(DECODE_LIMIT));
-  }
-  guard = caml_alloc_custom(&decode_ops, sizeof(struct decode_buffers *), 0, 1);
-  struct decode_buffers *buffers = calloc(1, sizeof(*buffers));
-  Decode_buffers_val(guard) = buffers;
-  if (!buffers) {
-    caml_raise_out_of_memory();
-  }
-  buffers->input = malloc(length);
-  if (!buffers->input) {
+CAMLprim value ocaml_bui_decode_image(value data, value max_width, value max_height) {
+    CAMLparam3(data, max_width, max_height);
+    CAMLlocal3(guard, pixels, decoded);
+
+    const intnat mw = Long_val(max_width), mh = Long_val(max_height);
+    if (mw < 1 || mw > 4096 || mh < 1 || mh > 4096) {
+        caml_invalid_argument("Bui: Invalid image decode dimensions.");
+    }
+    const size_t length = caml_string_length(data);
+    if (length == 0) {
+        CAMLreturn(Val_int(DECODE_INVALID));
+    }
+    if (length > MAX_ENCODED_IMAGE_BYTES) {
+        CAMLreturn(Val_int(DECODE_LIMIT));
+    }
+
+    guard = caml_alloc_custom(&decode_ops, sizeof(struct decode_buffers*), 0, 1);
+    struct decode_buffers* buffers = calloc(1, sizeof(*buffers));
+    Decode_buffers_val(guard)      = buffers;
+    if (!buffers) {
+        caml_raise_out_of_memory();
+    }
+    buffers->input = malloc(length);
+    if (!buffers->input) {
+        free_decode_buffers(guard);
+        caml_raise_out_of_memory();
+    }
+
+    /* OCaml can move the input string while the domain lock is released. */
+    memcpy(buffers->input, String_val(data), length);
+    int width, height;
+    caml_enter_blocking_section();
+    const enum decode_status status =
+        decode_pixels(buffers, length, (int)mw, (int)mh, &width, &height);
+    free(buffers->input);
+    buffers->input = NULL;
+    caml_leave_blocking_section();
+
+    if (status != DECODE_OK) {
+        free_decode_buffers(guard);
+        if (status == DECODE_OOM) {
+            caml_raise_out_of_memory();
+        }
+        CAMLreturn(Val_int(status));
+    }
+
+    pixels = caml_alloc_initialized_string(4u * (size_t)width * (size_t)height,
+                                           (const char*)buffers->pixels);
     free_decode_buffers(guard);
-    caml_raise_out_of_memory();
-  }
-  /* OCaml can move the input string while the domain lock is released. */
-  memcpy(buffers->input, String_val(data), length);
-  int width, height;
-  caml_enter_blocking_section();
-  const enum decode_status status = decode_pixels(buffers, length, (int)mw, (int)mh, &width, &height);
-  free(buffers->input);
-  buffers->input = NULL;
-  caml_leave_blocking_section();
-  if (status != DECODE_OK) {
-    free_decode_buffers(guard);
-    if (status == DECODE_OOM) {
-      caml_raise_out_of_memory();
+
+    /* Match Native.image_decode: constant errors and a Decoded block. */
+    decoded           = caml_alloc_small(3, 0);
+    Field(decoded, 0) = Val_int(width);
+    Field(decoded, 1) = Val_int(height);
+    Field(decoded, 2) = pixels;
+    CAMLreturn(decoded);
+}
+
+CAMLprim value ocaml_bui_image_layout(value node, value fit, value width, value height) {
+    /* Match Native.image_fit. The empty source sets the fit without reading a
+       file. Subsequent BK_node_set_image calls keep that fit. */
+    static const int modes[] = {BK_FIT_CONTAIN, BK_FIT_COVER, BK_FIT_FILL, BK_FIT_NONE,
+                                BK_FIT_SCALE_DOWN};
+    const int        mode    = Int_val(fit);
+    if (mode < 0 || mode >= (int)(sizeof(modes) / sizeof(modes[0]))) {
+        caml_invalid_argument("Bui: Invalid image fit.");
     }
-    CAMLreturn(Val_int(status));
-  }
-  pixels = caml_alloc_initialized_string(4u * (size_t)width * (size_t)height,
-                                         (const char *)buffers->pixels);
-  free_decode_buffers(guard);
-  /* Match Native.image_decode: constant errors and a Decoded block. */
-  decoded = caml_alloc_small(3, 0);
-  Field(decoded, 0) = Val_int(width);
-  Field(decoded, 1) = Val_int(height);
-  Field(decoded, 2) = pixels;
-  CAMLreturn(decoded);
+    const intnat w = Long_val(width), h = Long_val(height);
+    if (w < 0 || w > 4096 || h < 0 || h > 4096) {
+        caml_invalid_argument("Bui: Invalid image size request.");
+    }
+
+    BKNode* n = Node_val(node);
+    BK_node_set_image_source(n, "", modes[mode]);
+    if (w) {
+        BK_geom_set(n, "reqwidth", (double)w);
+    }
+    if (h) {
+        BK_geom_set(n, "reqheight", (double)h);
+    }
+    return Val_unit;
 }
 
-CAMLprim value ocaml_bui_image_layout(value node, value fit, value width, value height)
-{
-  /* Match Native.image_fit. The empty source sets the fit without reading a
-     file. Subsequent BK_node_set_image calls keep that fit. */
-  static const int modes[] = {BK_FIT_CONTAIN, BK_FIT_COVER, BK_FIT_FILL, BK_FIT_NONE, BK_FIT_SCALE_DOWN};
-  const int mode = Int_val(fit);
-  if (mode < 0 || mode >= (int)(sizeof(modes) / sizeof(modes[0]))) {
-    caml_invalid_argument("Bui: Invalid image fit.");
-  }
-  const intnat w = Long_val(width), h = Long_val(height);
-  if (w < 0 || w > 4096 || h < 0 || h > 4096) {
-    caml_invalid_argument("Bui: Invalid image size request.");
-  }
-  BKNode *n = Node_val(node);
-  BK_node_set_image_source(n, "", modes[mode]);
-  if (w) {
-    BK_geom_set(n, "reqwidth", (double)w);
-  }
-  if (h) {
-    BK_geom_set(n, "reqheight", (double)h);
-  }
-  return Val_unit;
+CAMLprim value ocaml_bui_set_image(value node, value width, value height, value pixels) {
+    const intnat w = Long_val(width), h = Long_val(height);
+    if (w < 1 || w > 4096 || h < 1 || h > 4096 ||
+        caml_string_length(pixels) != 4 * (size_t)w * (size_t)h) {
+        caml_invalid_argument("Bui: Invalid RGBA image dimensions or length.");
+    }
+
+    BK_node_set_image(Node_val(node), (const unsigned char*)String_val(pixels), (int)w, (int)h);
+    return Val_unit;
 }
 
-CAMLprim value ocaml_bui_set_image(value node, value width, value height, value pixels)
-{
-  const intnat w = Long_val(width), h = Long_val(height);
-  if (w < 1 || w > 4096 || h < 1 || h > 4096 ||
-      caml_string_length(pixels) != 4 * (size_t)w * (size_t)h) {
-    caml_invalid_argument("Bui: Invalid RGBA image dimensions or length.");
-  }
-  BK_node_set_image(Node_val(node), (const unsigned char *)String_val(pixels), (int)w, (int)h);
-  return Val_unit;
+static void hide_tab_page(BKNode* tabs, int previous) {
+    BKNode* page = BK_node_child(tabs, previous);
+    if (page) {
+        /* Native tab layout hides inactive pages but does not clear their input
+           state. Set the public visibility property to make it forget the edit,
+           grab, and popups before further input can reach the old page. */
+        cancel_popup_modal(page);
+        BK_set_num(page, "visible", 0);
+    }
 }
 
-static void hide_tab_page(BKNode *tabs, int previous)
-{
-  BKNode *page = BK_node_child(tabs, previous);
-  if (page) {
-    /* Native tab layout hides inactive pages but does not clear their input
-       state. Set the public visibility property to make it forget the edit,
-       grab, and popups before further input can reach the old page. */
-    cancel_popup_modal(page);
-    BK_set_num(page, "visible", 0);
-  }
+CAMLprim value ocaml_bui_select_tab(value node, value selection) {
+    BKNode*      tabs  = Node_val(node);
+    const intnat index = Long_val(selection);
+    if (index < 0 || index >= BK_strs_count(tabs, "items")) {
+        caml_failwith("Bui: Invalid selected tab index.");
+    }
+
+    const int previous = (int)BK_get_num(tabs, "value");
+    if (!BK_set_num(tabs, "value", (double)index)) {
+        caml_failwith("Bui: The C kit refused the selected tab.");
+    }
+
+    struct listener* l = BK_node_ref(tabs);
+    if (l && l->ids[ON_TAB_CHANGE] >= 0) {
+        l->tab_page = (int)index;
+    }
+    if (previous != index) {
+        hide_tab_page(tabs, previous);
+    }
+    return Val_unit;
 }
 
-CAMLprim value ocaml_bui_select_tab(value node, value selection)
-{
-  BKNode *tabs = Node_val(node);
-  const intnat index = Long_val(selection);
-  if (index < 0 || index >= BK_strs_count(tabs, "items")) {
-    caml_failwith("Bui: Invalid selected tab index.");
-  }
-  const int previous = (int)BK_get_num(tabs, "value");
-  if (!BK_set_num(tabs, "value", (double)index)) {
-    caml_failwith("Bui: The C kit refused the selected tab.");
-  }
-  struct listener *l = BK_node_ref(tabs);
-  if (l && l->ids[ON_TAB_CHANGE] >= 0) {
-    l->tab_page = (int)index;
-  }
-  if (previous != index) {
-    hide_tab_page(tabs, previous);
-  }
-  return Val_unit;
+CAMLprim value ocaml_bui_select_list_row(value node, value selection) {
+    BKNode*      list = Node_val(node);
+    const intnat row  = Long_val(selection);
+    if (row < 0 || row >= BK_strs_count(list, "items")) {
+        caml_failwith("Bui: Invalid selected list row.");
+    }
+    if (!BK_set_num(list, "value", (double)row)) {
+        caml_failwith("Bui: The C kit refused the selected list row.");
+    }
+
+    const int first   = (int)BK_get_num(list, "scroll");
+    const int visible = (int)BK_get_num(list, "yvisible");
+    if (row < first) {
+        BK_set_num(list, "scroll", (double)row);
+    } else if (row - first >= visible) {
+        BK_set_num(list, "scroll", (double)(row - visible + 1));
+    }
+    return Val_unit;
 }
 
-CAMLprim value ocaml_bui_select_list_row(value node, value selection)
-{
-  BKNode *list = Node_val(node);
-  const intnat row = Long_val(selection);
-  if (row < 0 || row >= BK_strs_count(list, "items")) {
-    caml_failwith("Bui: Invalid selected list row.");
-  }
-  if (!BK_set_num(list, "value", (double)row)) {
-    caml_failwith("Bui: The C kit refused the selected list row.");
-  }
-  const int first = (int)BK_get_num(list, "scroll");
-  const int visible = (int)BK_get_num(list, "yvisible");
-  if (row < first) {
-    BK_set_num(list, "scroll", (double)row);
-  }
-  else if (row - first >= visible) {
-    BK_set_num(list, "scroll", (double)(row - visible + 1));
-  }
-  return Val_unit;
-}
-
-static struct listener *get_listener(BKNode *n)
-{
-  struct listener *l = BK_node_ref(n);
-  if (!l) {
-    l = malloc(sizeof(*l));
+static struct listener* get_listener(BKNode* n) {
+    struct listener* l = BK_node_ref(n);
     if (!l) {
-      caml_raise_out_of_memory();
+        l = malloc(sizeof(*l));
+        if (!l) {
+            caml_raise_out_of_memory();
+        }
+
+        for (int i = 0; i < SUBSCRIPTION_COUNT; ++i) {
+            l->ids[i] = -1;
+        }
+        l->tab_page = -1;
+        l->tree     = NULL;
+        l->menu     = NULL;
+        BK_node_set_ref(n, l);
     }
-    for (int i = 0; i < SUBSCRIPTION_COUNT; ++i) {
-      l->ids[i] = -1;
-    }
-    l->tab_page = -1;
-    l->tree = NULL;
-    l->menu = NULL;
-    BK_node_set_ref(n, l);
-  }
-  return l;
+    return l;
 }
 
-static void free_menu_specs(BKMenuSpec *items, size_t count)
-{
-  for (size_t i = 0; i < count; ++i) {
-    if (items[i].sub) {
-      free_menu_specs((BKMenuSpec *)items[i].sub, (size_t)items[i].nsub);
+static void free_menu_specs(BKMenuSpec* items, size_t count) {
+    for (size_t i = 0; i < count; ++i) {
+        if (items[i].sub) {
+            free_menu_specs((BKMenuSpec*)items[i].sub, (size_t)items[i].nsub);
+        }
     }
-  }
-  free(items);
+    free(items);
 }
 
-static BKMenuSpec *build_menu_specs(value entries, struct menu_actions *actions, size_t *next)
-{
-  const mlsize_t count = Wosize_val(entries);
-  if (!count || count > INT_MAX || count > SIZE_MAX / sizeof(BKMenuSpec)) {
-    return NULL;
-  }
-  BKMenuSpec *items = calloc(count, sizeof(*items));
-  if (!items) {
-    return NULL;
-  }
-  for (mlsize_t i = 0; i < count; ++i) {
-    const value entry = Field(entries, i);
-    BKMenuSpec *item = &items[i];
-    item->checked = -1;
-    if (Is_long(entry)) { /* Native.Menu_separator */
-      continue;
-    }
-    /* Both native constructors start with the label, enabled flag, and icon. */
-    item->text = String_val(Field(entry, 0));
-    item->enabled = Bool_val(Field(entry, 1));
-    item->icon = Int_val(Field(entry, 2));
-    if (Tag_val(entry) == 0) { /* Native.Menu_action */
-      if (*next >= actions->count) {
-        free_menu_specs(items, count);
+static BKMenuSpec* build_menu_specs(value entries, struct menu_actions* actions, size_t* next) {
+    const mlsize_t count = Wosize_val(entries);
+    if (!count || count > INT_MAX || count > SIZE_MAX / sizeof(BKMenuSpec)) {
         return NULL;
-      }
-      const char *hint = String_val(Field(entry, 3));
-      item->shortcut = hint[0] ? hint : NULL;
-      intnat *id = &actions->ids[(*next)++];
-      *id = Long_val(Field(entry, 4));
-      item->ref = id;
     }
-    else { /* Native.Menu_submenu */
-      const value children = Field(entry, 3);
-      item->sub = build_menu_specs(children, actions, next);
-      if (!item->sub) {
-        free_menu_specs(items, count);
+    BKMenuSpec* items = calloc(count, sizeof(*items));
+    if (!items) {
         return NULL;
-      }
-      item->nsub = (int)Wosize_val(children);
     }
-  }
-  return items;
+
+    for (mlsize_t i = 0; i < count; ++i) {
+        const value entry = Field(entries, i);
+        BKMenuSpec* item  = &items[i];
+        item->checked     = -1;
+        if (Is_long(entry)) { /* Native.Menu_separator */
+            continue;
+        }
+
+        /* Both native constructors start with the label, enabled flag, and icon. */
+        item->text    = String_val(Field(entry, 0));
+        item->enabled = Bool_val(Field(entry, 1));
+        item->icon    = Int_val(Field(entry, 2));
+
+        if (Tag_val(entry) == 0) { /* Native.Menu_action */
+            if (*next >= actions->count) {
+                free_menu_specs(items, count);
+                return NULL;
+            }
+            const char* hint = String_val(Field(entry, 3));
+            item->shortcut   = hint[0] ? hint : NULL;
+            intnat* id       = &actions->ids[(*next)++];
+            *id              = Long_val(Field(entry, 4));
+            item->ref        = id;
+        } else { /* Native.Menu_submenu */
+            const value children = Field(entry, 3);
+            item->sub            = build_menu_specs(children, actions, next);
+            if (!item->sub) {
+                free_menu_specs(items, count);
+                return NULL;
+            }
+            item->nsub = (int)Wosize_val(children);
+        }
+    }
+    return items;
 }
 
-CAMLprim value ocaml_bui_menu_items(value node, value entries, value action_count)
-{
-  BKNode *n = Node_val(node);
-  struct listener *l = get_listener(n);
-  const intnat count = Long_val(action_count);
-  if (count < 0 || (uintnat)count > (SIZE_MAX - sizeof(struct menu_actions)) / sizeof(intnat)) {
-    caml_invalid_argument("Bui: Too many menu actions.");
-  }
-  if (l->menu) {
-    caml_failwith("Bui: A menu was mounted twice.");
-  }
-  struct menu_actions *actions = malloc(sizeof(*actions) + (size_t)count * sizeof(*actions->ids));
-  if (!actions) {
-    caml_raise_out_of_memory();
-  }
-  actions->count = (size_t)count;
-  actions->next = NULL;
-  size_t next = 0;
-  BKMenuSpec *items = build_menu_specs(entries, actions, &next);
-  if (!items) {
-    free(actions);
-    caml_raise_out_of_memory();
-  }
-  /* The kit copies the labels and submenu arrays, but retains action refs. */
-  actions->count = next;
-  BK_menubutton_set_items(n, items, (int)Wosize_val(entries));
-  l->menu = actions;
-  free_menu_specs(items, Wosize_val(entries));
-  return Val_unit;
+CAMLprim value ocaml_bui_menu_items(value node, value entries, value action_count) {
+    BKNode*          n     = Node_val(node);
+    struct listener* l     = get_listener(n);
+    const intnat     count = Long_val(action_count);
+    if (count < 0 || (uintnat)count > (SIZE_MAX - sizeof(struct menu_actions)) / sizeof(intnat)) {
+        caml_invalid_argument("Bui: Too many menu actions.");
+    }
+    if (l->menu) {
+        caml_failwith("Bui: A menu was mounted twice.");
+    }
+
+    struct menu_actions* actions = malloc(sizeof(*actions) + (size_t)count * sizeof(*actions->ids));
+    if (!actions) {
+        caml_raise_out_of_memory();
+    }
+    actions->count    = (size_t)count;
+    actions->next     = NULL;
+    size_t      next  = 0;
+    BKMenuSpec* items = build_menu_specs(entries, actions, &next);
+    if (!items) {
+        free(actions);
+        caml_raise_out_of_memory();
+    }
+
+    /* The kit copies the labels and submenu arrays, but retains action refs. */
+    actions->count = next;
+    BK_menubutton_set_items(n, items, (int)Wosize_val(entries));
+    l->menu = actions;
+    free_menu_specs(items, Wosize_val(entries));
+    return Val_unit;
 }
 
-CAMLprim value ocaml_bui_tree_items(value node, value descriptions)
-{
-  BKNode *n = Node_val(node);
-  const mlsize_t count = Wosize_val(descriptions);
-  if (count > INT_MAX || count > SIZE_MAX / sizeof(BKTreeItem *) ||
-      count > (SIZE_MAX - sizeof(struct tree_items)) / sizeof(struct tree_entry)) {
-    caml_invalid_argument("Bui: Too many tree items.");
-  }
-  /* Match the description fields in Native.tree_items. */
-  for (mlsize_t i = 0; i < count; ++i) {
-    const intnat parent = Long_val(Field(Field(descriptions, i), 2));
-    if (parent < -1 || parent >= (intnat)i) {
-      caml_failwith("Bui: Invalid parent for a tree item.");
+CAMLprim value ocaml_bui_tree_items(value node, value descriptions) {
+    BKNode*        n     = Node_val(node);
+    const mlsize_t count = Wosize_val(descriptions);
+    if (count > INT_MAX || count > SIZE_MAX / sizeof(BKTreeItem*) ||
+        count > (SIZE_MAX - sizeof(struct tree_items)) / sizeof(struct tree_entry)) {
+        caml_invalid_argument("Bui: Too many tree items.");
     }
-  }
-  struct listener *l = get_listener(n);
-  if (l->tree) {
-    caml_failwith("Bui: Tree items were mounted twice.");
-  }
-  struct tree_items *tree = malloc(sizeof(*tree) + count * sizeof(*tree->entries));
-  BKTreeItem **roots = count ? malloc(count * sizeof(*roots)) : NULL;
-  if (!tree || (count && !roots)) {
-    free(tree);
+    /* Match the description fields in Native.tree_items. */
+    for (mlsize_t i = 0; i < count; ++i) {
+        const intnat parent = Long_val(Field(Field(descriptions, i), 2));
+        if (parent < -1 || parent >= (intnat)i) {
+            caml_failwith("Bui: Invalid parent for a tree item.");
+        }
+    }
+    struct listener* l = get_listener(n);
+    if (l->tree) {
+        caml_failwith("Bui: Tree items were mounted twice.");
+    }
+
+    struct tree_items* tree  = malloc(sizeof(*tree) + count * sizeof(*tree->entries));
+    BKTreeItem**       roots = count ? malloc(count * sizeof(*roots)) : NULL;
+    if (!tree || (count && !roots)) {
+        free(tree);
+        free(roots);
+        caml_raise_out_of_memory();
+    }
+
+    int nroots  = 0;
+    tree->count = 0;
+    for (mlsize_t i = 0; i < count; ++i) {
+        const value d    = Field(descriptions, i);
+        BKTreeItem* item = BK_tree_item_new(String_val(Field(d, 0)), Int_val(Field(d, 3)));
+        if (!item) {
+            clear_tree_refs(tree);
+            for (int root = 0; root < nroots; ++root) {
+                BK_tree_item_free(roots[root]);
+            }
+            free(roots);
+            free(tree);
+            caml_raise_out_of_memory();
+        }
+
+        tree->entries[i] = (struct tree_entry){item, (int)i};
+        ++tree->count;
+        BK_tree_item_set_ref(item, &tree->entries[i]);
+        BK_tree_item_set(item, "expanded", Bool_val(Field(d, 1)));
+
+        const int parent = Int_val(Field(d, 2));
+        if (parent < 0) {
+            roots[nroots++] = item;
+        } else {
+            BK_tree_item_add(tree->entries[parent].item, item);
+        }
+    }
+
+    l->tree = tree;
+    if (nroots) {
+        BK_tree_set_roots(n, roots, nroots);
+    }
     free(roots);
-    caml_raise_out_of_memory();
-  }
-  int nroots = 0;
-  tree->count = 0;
-  for (mlsize_t i = 0; i < count; ++i) {
-    const value d = Field(descriptions, i);
-    BKTreeItem *item = BK_tree_item_new(String_val(Field(d, 0)), Int_val(Field(d, 3)));
-    if (!item) {
-      clear_tree_refs(tree);
-      for (int root = 0; root < nroots; ++root) {
-        BK_tree_item_free(roots[root]);
-      }
-      free(roots);
-      free(tree);
-      caml_raise_out_of_memory();
-    }
-    tree->entries[i] = (struct tree_entry){item, (int)i};
-    ++tree->count;
-    BK_tree_item_set_ref(item, &tree->entries[i]);
-    BK_tree_item_set(item, "expanded", Bool_val(Field(d, 1)));
-    const int parent = Int_val(Field(d, 2));
-    if (parent < 0) {
-      roots[nroots++] = item;
-    }
-    else {
-      BK_tree_item_add(tree->entries[parent].item, item);
-    }
-  }
-  l->tree = tree;
-  if (nroots) {
-    BK_tree_set_roots(n, roots, nroots);
-  }
-  free(roots);
-  return Val_unit;
+    return Val_unit;
 }
 
-CAMLprim value ocaml_bui_select_tree_item(value node, value selection)
-{
-  BKNode *n = Node_val(node);
-  const struct listener *l = BK_node_ref(n);
-  const intnat index = Long_val(selection);
-  if (!l || !l->tree || index < -1 || index >= l->tree->count) {
-    caml_failwith("Bui: Invalid selected tree item.");
-  }
-  BK_tree_select(n, index < 0 ? NULL : l->tree->entries[index].item);
-  return Val_unit;
+CAMLprim value ocaml_bui_select_tree_item(value node, value selection) {
+    BKNode*                n     = Node_val(node);
+    const struct listener* l     = BK_node_ref(n);
+    const intnat           index = Long_val(selection);
+    if (!l || !l->tree || index < -1 || index >= l->tree->count) {
+        caml_failwith("Bui: Invalid selected tree item.");
+    }
+
+    BK_tree_select(n, index < 0 ? NULL : l->tree->entries[index].item);
+    return Val_unit;
 }
 
-CAMLprim value ocaml_bui_listen(value node, value event_kind, value id)
-{
-  BKNode *n = Node_val(node);
-  const int slot = Int_val(event_kind);
-  if (slot < 0 || slot >= SUBSCRIPTION_COUNT) {
-    caml_failwith("Bui: Invalid native event subscription.");
-  }
-  struct listener *l = get_listener(n);
-  if (l->ids[slot] >= 0) {
-    caml_failwith("Bui: A widget already listens for this event.");
-  }
-  l->ids[slot] = Long_val(id);
-  if (slot == ON_TAB_CHANGE) {
-    l->tab_page = (int)BK_get_num(n, "value");
-  }
-  return Val_unit;
+CAMLprim value ocaml_bui_listen(value node, value event_kind, value id) {
+    BKNode*   n    = Node_val(node);
+    const int slot = Int_val(event_kind);
+    if (slot < 0 || slot >= SUBSCRIPTION_COUNT) {
+        caml_failwith("Bui: Invalid native event subscription.");
+    }
+    struct listener* l = get_listener(n);
+    if (l->ids[slot] >= 0) {
+        caml_failwith("Bui: A widget already listens for this event.");
+    }
+
+    l->ids[slot] = Long_val(id);
+    if (slot == ON_TAB_CHANGE) {
+        l->tab_page = (int)BK_get_num(n, "value");
+    }
+    return Val_unit;
 }
 
-static bool reserve_event(struct session *s)
-{
-  if (s->count < s->capacity) {
+static bool reserve_event(struct session* s) {
+    if (s->count < s->capacity) {
+        return true;
+    }
+    if (s->capacity > SIZE_MAX / sizeof(*s->events) / 2) {
+        return false;
+    }
+
+    const size_t  capacity = s->capacity ? 2 * s->capacity : 16;
+    struct event* events   = realloc(s->events, capacity * sizeof(*events));
+    if (!events) {
+        return false;
+    }
+    s->events   = events;
+    s->capacity = capacity;
     return true;
-  }
-  if (s->capacity > SIZE_MAX / sizeof(*s->events) / 2) {
-    return false;
-  }
-  const size_t capacity = s->capacity ? 2 * s->capacity : 16;
-  struct event *events = realloc(s->events, capacity * sizeof(*events));
-  if (!events) {
-    return false;
-  }
-  s->events = events;
-  s->capacity = capacity;
-  return true;
 }
 
-static bool reserve_event_text(struct session *s, size_t length)
-{
-  if (length > SIZE_MAX - s->text_used) {
-    return false;
-  }
-  const size_t end = s->text_used + length;
-  if (end > s->text_capacity) {
-    size_t capacity = s->text_capacity ? s->text_capacity : 256;
-    while (capacity < end && capacity <= SIZE_MAX / 2) {
-      capacity *= 2;
+static bool reserve_event_text(struct session* s, size_t length) {
+    if (length > SIZE_MAX - s->text_used) {
+        return false;
     }
-    if (capacity < end) {
-      capacity = end;
+    const size_t end = s->text_used + length;
+    if (end > s->text_capacity) {
+        size_t capacity = s->text_capacity ? s->text_capacity : 256;
+        while (capacity < end && capacity <= SIZE_MAX / 2) {
+            capacity *= 2;
+        }
+        if (capacity < end) {
+            capacity = end;
+        }
+
+        char* bytes = realloc(s->event_text, capacity);
+        if (!bytes) {
+            return false;
+        }
+        s->event_text    = bytes;
+        s->text_capacity = capacity;
     }
-    char *bytes = realloc(s->event_text, capacity);
-    if (!bytes) {
-      return false;
-    }
-    s->event_text = bytes;
-    s->text_capacity = capacity;
-  }
-  return true;
+    return true;
 }
 
-static bool snapshot_text(struct session *s, struct event *event, const char *text)
-{
-  const size_t length = strlen(text);
-  if (!reserve_event_text(s, length)) {
-    return false;
-  }
-  event->payload.text.offset = s->text_used;
-  event->payload.text.length = length;
-  if (length != 0) {
-    memcpy(s->event_text + s->text_used, text, length);
-  }
-  s->text_used += length;
-  return true;
-}
-
-static void push_event(struct session *s, struct event event, const char *text)
-{
-  if (event.id < 0) {
-    return;
-  }
-  if (!reserve_event(s) || (text && !snapshot_text(s, &event, text))) {
-    s->event_oom = true;
-    return;
-  }
-  s->events[s->count++] = event;
-}
-
-static void push_file_results(struct session *s, BKNode *node, intnat id)
-{
-  const int count = BK_strs_count(node, "result");
-  if (count <= 0) {
-    return;
-  }
-  if (!reserve_event(s)) {
-    s->event_oom = true;
-    return;
-  }
-  /* A path cannot contain NUL. Join the paths in the event text buffer so
-     the next native choice cannot replace any part of this result. */
-  const size_t start = s->text_used;
-  for (int i = 0; i < count; ++i) {
-    const char *path = BK_strs_get(node, "result", i);
-    if (!path || !path[0]) {
-      s->text_used = start;
-      return;
+static bool snapshot_text(struct session* s, struct event* event, const char* text) {
+    const size_t length = strlen(text);
+    if (!reserve_event_text(s, length)) {
+        return false;
     }
-    const size_t bytes = strlen(path) + 1;
-    if (!reserve_event_text(s, bytes)) {
-      s->text_used = start;
-      s->event_oom = true;
-      return;
+
+    event->payload.text.offset = s->text_used;
+    event->payload.text.length = length;
+    if (length != 0) {
+        memcpy(s->event_text + s->text_used, text, length);
     }
-    memcpy(s->event_text + s->text_used, path, bytes);
-    s->text_used += bytes;
-  }
-  struct event event = {.id = id, .tag = EVENT_TEXT};
-  event.payload.text.offset = start;
-  event.payload.text.length = s->text_used - start - 1; /* omit the last NUL */
-  s->events[s->count++] = event;
+    s->text_used += length;
+    return true;
 }
 
-static intnat registered_call_id(const intnat *ids, size_t count, const void *ref)
-{
-  if (!ref || !count) {
-    return -1;
-  }
-  const uintptr_t address = (uintptr_t)ref, base = (uintptr_t)ids;
-  if (address < base) {
-    return -1;
-  }
-  const uintptr_t offset = address - base;
-  if (offset % sizeof(*ids) != 0 || offset / sizeof(*ids) >= count) {
-    return -1;
-  }
-  return ids[offset / sizeof(*ids)];
+static void push_event(struct session* s, struct event event, const char* text) {
+    if (event.id < 0) {
+        return;
+    }
+    if (!reserve_event(s) || (text && !snapshot_text(s, &event, text))) {
+        s->event_oom = true;
+        return;
+    }
+
+    s->events[s->count++] = event;
+}
+
+static void push_file_results(struct session* s, BKNode* node, intnat id) {
+    const int count = BK_strs_count(node, "result");
+    if (count <= 0) {
+        return;
+    }
+    if (!reserve_event(s)) {
+        s->event_oom = true;
+        return;
+    }
+
+    /* A path cannot contain NUL. Join the paths in the event text buffer so
+       the next native choice cannot replace any part of this result. */
+    const size_t start = s->text_used;
+    for (int i = 0; i < count; ++i) {
+        const char* path = BK_strs_get(node, "result", i);
+        if (!path || !path[0]) {
+            s->text_used = start;
+            return;
+        }
+        const size_t bytes = strlen(path) + 1;
+        if (!reserve_event_text(s, bytes)) {
+            s->text_used = start;
+            s->event_oom = true;
+            return;
+        }
+        memcpy(s->event_text + s->text_used, path, bytes);
+        s->text_used += bytes;
+    }
+
+    struct event event        = {.id = id, .tag = EVENT_TEXT};
+    event.payload.text.offset = start;
+    event.payload.text.length = s->text_used - start - 1; /* omit the last NUL */
+    s->events[s->count++]     = event;
+}
+
+static intnat registered_call_id(const intnat* ids, size_t count, const void* ref) {
+    if (!ref || !count) {
+        return -1;
+    }
+
+    const uintptr_t address = (uintptr_t)ref, base = (uintptr_t)ids;
+    if (address < base) {
+        return -1;
+    }
+    const uintptr_t offset = address - base;
+    if (offset % sizeof(*ids) != 0 || offset / sizeof(*ids) >= count) {
+        return -1;
+    }
+    return ids[offset / sizeof(*ids)];
 }
 
 /* Runs inside the C kit. It must not touch the OCaml runtime. */
-static void emit(void *data, BKNode *node, int kind, void *ref, double a, double b)
-{
-  struct session *s = data;
-  if (s->event_oom) {
-    return;
-  }
-  if (kind == BK_EV_CALL) {
-    /* Match a shortcut or a menu owned by this node, not other kit calls. */
-    intnat id = -1;
-    if (!node) {
-      id = registered_call_id(s->shortcut_ids, s->shortcut_count, ref);
+static void emit(void* data, BKNode* node, int kind, void* ref, double a, double b) {
+    struct session* s = data;
+    if (s->event_oom) {
+        return;
     }
-    else {
-      const struct listener *owner = BK_node_ref(node);
-      if (owner && owner->menu) {
-        id = registered_call_id(owner->menu->ids, owner->menu->count, ref);
-      }
-    }
-    push_event(s, (struct event){.tag = EVENT_CLICKED, .id = id}, NULL);
-    return;
-  }
-  if (!node || (kind != BK_EV_CLICK && kind != BK_EV_CHANGE && kind != BK_EV_SUBMIT &&
-                kind != BK_EV_RENAME && kind != BK_EV_ACTIVATE && kind != BK_EV_TOGGLE)) {
-    return;
-  }
-  struct listener *l = BK_node_ref(node);
-  if (!l) {
-    return;
-  }
 
-  struct event event = {0};
-  const char *text = NULL;
-  if (kind == BK_EV_CLICK) {
-    event.tag = EVENT_CLICKED;
-    event.id = l->ids[ON_CLICK];
-  }
-  else if (kind == BK_EV_ACTIVATE) {
-    event.tag = EVENT_NUMBER;
-    event.id = l->ids[ON_GRID_ACTIVATE];
-    event.payload.number = a;
-  }
-  else if (kind == BK_EV_SUBMIT) {
-    const bool multiple = l->ids[ON_FILE_RESULTS] >= 0;
-    const intnat file_id = l->ids[multiple ? ON_FILE_RESULTS : ON_FILE_RESULT];
-    if (file_id >= 0) {
-      event.id = file_id;
-      /* The browser reports -1 for cancellation and 1 for a choice. */
-      if (a == -1) {
-        event.tag = EVENT_CLICKED; /* no path payload */
-      }
-      else if (a == 1) {
-        if (multiple) {
-          push_file_results(s, node, file_id);
-          return;
+    if (kind == BK_EV_CALL) {
+        /* Match a shortcut or a menu owned by this node, not other kit calls. */
+        intnat id = -1;
+        if (!node) {
+            id = registered_call_id(s->shortcut_ids, s->shortcut_count, ref);
+        } else {
+            const struct listener* owner = BK_node_ref(node);
+            if (owner && owner->menu) {
+                id = registered_call_id(owner->menu->ids, owner->menu->count, ref);
+            }
         }
+        push_event(s, (struct event){.tag = EVENT_CLICKED, .id = id}, NULL);
+        return;
+    }
+
+    if (!node || (kind != BK_EV_CLICK && kind != BK_EV_CHANGE && kind != BK_EV_SUBMIT &&
+                  kind != BK_EV_RENAME && kind != BK_EV_ACTIVATE && kind != BK_EV_TOGGLE)) {
+        return;
+    }
+    struct listener* l = BK_node_ref(node);
+    if (!l) {
+        return;
+    }
+
+    struct event event = {0};
+    const char*  text  = NULL;
+    if (kind == BK_EV_CLICK) {
+        event.tag = EVENT_CLICKED;
+        event.id  = l->ids[ON_CLICK];
+    } else if (kind == BK_EV_ACTIVATE) {
+        event.tag            = EVENT_NUMBER;
+        event.id             = l->ids[ON_GRID_ACTIVATE];
+        event.payload.number = a;
+    } else if (kind == BK_EV_SUBMIT) {
+        const bool   multiple = l->ids[ON_FILE_RESULTS] >= 0;
+        const intnat file_id  = l->ids[multiple ? ON_FILE_RESULTS : ON_FILE_RESULT];
+        if (file_id >= 0) {
+            event.id = file_id;
+            /* The browser reports -1 for cancellation and 1 for a choice. */
+            if (a == -1) {
+                event.tag = EVENT_CLICKED; /* no path payload */
+            } else if (a == 1) {
+                if (multiple) {
+                    push_file_results(s, node, file_id);
+                    return;
+                }
+                event.tag = EVENT_TEXT;
+                text      = BK_get_str(node, "path");
+                if (!text || !text[0]) {
+                    return;
+                }
+            } else {
+                return;
+            }
+        } else {
+            event.tag = EVENT_TEXT;
+            event.id  = l->ids[ON_TEXT_SUBMIT];
+            text =
+                BK_get_str(node, "edit"); /* Return emits before BUI closes the editing buffer. */
+        }
+    } else if (kind == BK_EV_TOGGLE) {
+        /* v0.6.0 uses column -1 for a branch toggle. Its ref is the tree item
+           reference that we registered, not the item's current visible row. */
+        if (a != -1 || l->ids[ON_TREE_EXPANSION] < 0 || !l->tree || !ref) {
+            return;
+        }
+        const struct tree_entry* entry = ref;
+        event.tag                      = EVENT_EXPANDED;
+        event.id                       = l->ids[ON_TREE_EXPANSION];
+        event.row                      = entry->index;
+        event.payload.expanded         = b != 0;
+    } else if (kind == BK_EV_RENAME) {
+        const int count = l->tree ? l->tree->count : BK_strs_count(node, "items");
+        if (l->ids[ON_ROW_RENAME] < 0 || !(a >= 0 && a < count)) {
+            return;
+        }
+        const int row = (int)a;
+        if (a != row) {
+            return;
+        }
+
+        event.tag = EVENT_RENAME;
+        event.id  = l->ids[ON_ROW_RENAME];
+        if (l->tree) {
+            BKTreeItem*              item  = BK_tree_row(node, row);
+            const struct tree_entry* entry = item ? BK_tree_item_ref(item) : NULL;
+            if (!entry) {
+                return;
+            }
+            event.row = entry->index;
+            text      = BK_tree_item_label(item);
+        } else {
+            event.row = row;
+            text      = BK_strs_get(node, "items", row);
+        }
+    } else if (l->ids[ON_TREE_SELECT] >= 0) {
+        BKTreeItem*              item  = BK_tree_selected(node);
+        const struct tree_entry* entry = item ? BK_tree_item_ref(item) : NULL;
+        if (!entry) {
+            return;
+        }
+        event.tag = EVENT_INDEX;
+        event.id  = l->ids[ON_TREE_SELECT];
+        event.row = entry->index;
+    } else if (l->ids[ON_TAB_CHANGE] >= 0) {
+        event.tag            = EVENT_NUMBER;
+        event.id             = l->ids[ON_TAB_CHANGE];
+        event.payload.number = a;
+
+        const int previous = l->tab_page;
+        const int current  = (int)BK_get_num(node, "value");
+        l->tab_page        = current;
+        if (previous != current) {
+            hide_tab_page(node, previous);
+        }
+    } else if (l->ids[ON_TEXT_CHANGE] >= 0) {
         event.tag = EVENT_TEXT;
-        text = BK_get_str(node, "path");
-        if (!text || !text[0]) {
-          return;
+        event.id  = l->ids[ON_TEXT_CHANGE];
+        text      = BK_get_str(node, "value");
+    } else if (l->ids[ON_COLOR_CHANGE] >= 0) {
+        event.tag = EVENT_COLOR;
+        event.id  = l->ids[ON_COLOR_CHANGE];
+        if (!BK_get_color(node, "value", event.payload.rgba)) {
+            return;
         }
-      }
-      else {
-        return;
-      }
+    } else {
+        event.tag            = EVENT_NUMBER;
+        event.id             = l->ids[ON_NUMBER];
+        event.payload.number = a;
     }
-    else {
-      event.tag = EVENT_TEXT;
-      event.id = l->ids[ON_TEXT_SUBMIT];
-      text = BK_get_str(node, "edit"); /* Return emits before BUI closes the editing buffer. */
-    }
-  }
-  else if (kind == BK_EV_TOGGLE) {
-    /* v0.6.0 uses column -1 for a branch toggle. Its ref is the tree item
-       reference that we registered, not the item's current visible row. */
-    if (a != -1 || l->ids[ON_TREE_EXPANSION] < 0 || !l->tree || !ref) {
-      return;
-    }
-    const struct tree_entry *entry = ref;
-    event.tag = EVENT_EXPANDED;
-    event.id = l->ids[ON_TREE_EXPANSION];
-    event.row = entry->index;
-    event.payload.expanded = b != 0;
-  }
-  else if (kind == BK_EV_RENAME) {
-    const int count = l->tree ? l->tree->count : BK_strs_count(node, "items");
-    if (l->ids[ON_ROW_RENAME] < 0 || !(a >= 0 && a < count)) {
-      return;
-    }
-    const int row = (int)a;
-    if (a != row) {
-      return;
-    }
-    event.tag = EVENT_RENAME;
-    event.id = l->ids[ON_ROW_RENAME];
-    if (l->tree) {
-      BKTreeItem *item = BK_tree_row(node, row);
-      const struct tree_entry *entry = item ? BK_tree_item_ref(item) : NULL;
-      if (!entry) {
-        return;
-      }
-      event.row = entry->index;
-      text = BK_tree_item_label(item);
-    }
-    else {
-      event.row = row;
-      text = BK_strs_get(node, "items", row);
-    }
-  }
-  else if (l->ids[ON_TREE_SELECT] >= 0) {
-    BKTreeItem *item = BK_tree_selected(node);
-    const struct tree_entry *entry = item ? BK_tree_item_ref(item) : NULL;
-    if (!entry) {
-      return;
-    }
-    event.tag = EVENT_INDEX;
-    event.id = l->ids[ON_TREE_SELECT];
-    event.row = entry->index;
-  }
-  else if (l->ids[ON_TAB_CHANGE] >= 0) {
-    event.tag = EVENT_NUMBER;
-    event.id = l->ids[ON_TAB_CHANGE];
-    event.payload.number = a;
-    const int previous = l->tab_page;
-    const int current = (int)BK_get_num(node, "value");
-    l->tab_page = current;
-    if (previous != current) {
-      hide_tab_page(node, previous);
-    }
-  }
-  else if (l->ids[ON_TEXT_CHANGE] >= 0) {
-    event.tag = EVENT_TEXT;
-    event.id = l->ids[ON_TEXT_CHANGE];
-    text = BK_get_str(node, "value");
-  }
-  else if (l->ids[ON_COLOR_CHANGE] >= 0) {
-    event.tag = EVENT_COLOR;
-    event.id = l->ids[ON_COLOR_CHANGE];
-    if (!BK_get_color(node, "value", event.payload.rgba)) {
-      return;
-    }
-  }
-  else {
-    event.tag = EVENT_NUMBER;
-    event.id = l->ids[ON_NUMBER];
-    event.payload.number = a;
-  }
-  push_event(s, event, text);
+
+    push_event(s, event, text);
 }
 
-CAMLprim value ocaml_bui_next_event(value handle)
-{
-  struct session *s = Session_val(handle);
-  if (s->event_oom) {
-    caml_raise_out_of_memory();
-  }
-  if (!s->count) {
-    return Val_int(0);
-  }
-  const struct event event = s->events[s->read];
+CAMLprim value ocaml_bui_next_event(value handle) {
+    struct session* s = Session_val(handle);
+    if (s->event_oom) {
+        caml_raise_out_of_memory();
+    }
+    if (!s->count) {
+        return Val_int(0);
+    }
+    const struct event event = s->events[s->read];
 
-  CAMLparam0();
-  CAMLlocal2(payload, block);
-  if (event.tag == EVENT_CLICKED) {
-    block = caml_alloc_small(1, EVENT_CLICKED);
-  }
-  else if (event.tag == EVENT_INDEX) {
-    block = caml_alloc_small(2, EVENT_INDEX);
-    Field(block, 1) = Val_int(event.row);
-  }
-  else if (event.tag == EVENT_EXPANDED) {
-    block = caml_alloc_small(3, EVENT_EXPANDED);
-    Field(block, 1) = Val_int(event.row);
-    Field(block, 2) = Val_bool(event.payload.expanded);
-  }
-  else if (event.tag == EVENT_RESIZED) {
-    block = caml_alloc_small(3, EVENT_RESIZED);
-    Field(block, 1) = Val_int(event.payload.size.width);
-    Field(block, 2) = Val_int(event.payload.size.height);
-  }
-  else {
-    if (event.tag == EVENT_TEXT || event.tag == EVENT_RENAME) {
-      const size_t length = event.payload.text.length;
-      const char *text = length ? s->event_text + event.payload.text.offset : "";
-      payload = caml_alloc_initialized_string(length, text);
+    CAMLparam0();
+    CAMLlocal2(payload, block);
+
+    if (event.tag == EVENT_CLICKED) {
+        block = caml_alloc_small(1, EVENT_CLICKED);
+    } else if (event.tag == EVENT_INDEX) {
+        block           = caml_alloc_small(2, EVENT_INDEX);
+        Field(block, 1) = Val_int(event.row);
+    } else if (event.tag == EVENT_EXPANDED) {
+        block           = caml_alloc_small(3, EVENT_EXPANDED);
+        Field(block, 1) = Val_int(event.row);
+        Field(block, 2) = Val_bool(event.payload.expanded);
+    } else if (event.tag == EVENT_RESIZED) {
+        block           = caml_alloc_small(3, EVENT_RESIZED);
+        Field(block, 1) = Val_int(event.payload.size.width);
+        Field(block, 2) = Val_int(event.payload.size.height);
+    } else {
+        if (event.tag == EVENT_TEXT || event.tag == EVENT_RENAME) {
+            const size_t length = event.payload.text.length;
+            const char*  text   = length ? s->event_text + event.payload.text.offset : "";
+            payload             = caml_alloc_initialized_string(length, text);
+        } else if (event.tag == EVENT_COLOR) {
+            /* Float.Array.t is flat even in OCaml builds with boxed float arrays. */
+            payload = caml_alloc_small(4 * Double_wosize, Double_array_tag);
+            for (int i = 0; i < 4; ++i) {
+                Store_double_flat_field(payload, i, event.payload.rgba[i]);
+            }
+        } else {
+            payload = caml_copy_double(event.payload.number);
+        }
+
+        if (event.tag == EVENT_RENAME) {
+            block           = caml_alloc_small(3, EVENT_RENAME);
+            Field(block, 1) = Val_int(event.row);
+            Field(block, 2) = payload;
+        } else {
+            block           = caml_alloc_small(2, event.tag);
+            Field(block, 1) = payload;
+        }
     }
-    else if (event.tag == EVENT_COLOR) {
-      /* Float.Array.t is flat even in OCaml builds with boxed float arrays. */
-      payload = caml_alloc_small(4 * Double_wosize, Double_array_tag);
-      for (int i = 0; i < 4; ++i) {
-        Store_double_flat_field(payload, i, event.payload.rgba[i]);
-      }
+
+    Field(block, 0) = Val_long(event.id);
+    if (++s->read == s->count) {
+        s->read = s->count = s->text_used = 0;
     }
-    else {
-      payload = caml_copy_double(event.payload.number);
-    }
-    if (event.tag == EVENT_RENAME) {
-      block = caml_alloc_small(3, EVENT_RENAME);
-      Field(block, 1) = Val_int(event.row);
-      Field(block, 2) = payload;
-    }
-    else {
-      block = caml_alloc_small(2, event.tag);
-      Field(block, 1) = payload;
-    }
-  }
-  Field(block, 0) = Val_long(event.id);
-  if (++s->read == s->count) {
-    s->read = s->count = s->text_used = 0;
-  }
-  CAMLreturn(block);
+    CAMLreturn(block);
 }
 
-CAMLprim value ocaml_bui_context(value handle)
-{
-  struct session *s = Session_val(handle);
-  s->context = BK_context_new(s->root);
-  if (!s->context) {
-    caml_failwith("Bui: The C kit could not create a context.");
-  }
-  const BKHost host = {.data = s, .emit = emit};
-  BK_context_set_host(s->context, &host);
-  return Val_unit;
-}
+CAMLprim value ocaml_bui_context(value handle) {
+    struct session* s = Session_val(handle);
+    s->context        = BK_context_new(s->root);
+    if (!s->context) {
+        caml_failwith("Bui: The C kit could not create a context.");
+    }
 
-CAMLprim value ocaml_bui_bind_shortcuts(value handle, value bindings)
-{
-  struct session *s = Session_val(handle);
-  const mlsize_t count = Wosize_val(bindings);
-  /* The pinned kit silently ignores BK_bind calls beyond BK_MAX_KEYS. */
-  if (count > 64) {
-    caml_invalid_argument("Bui: A session supports at most 64 shortcuts.");
-  }
-  if (!s->context || s->shortcut_ids) {
-    caml_failwith("Bui: Shortcuts need a new context.");
-  }
-  if (count == 0) {
+    const BKHost host = {.data = s, .emit = emit};
+    BK_context_set_host(s->context, &host);
     return Val_unit;
-  }
-  s->shortcut_ids = malloc(count * sizeof(*s->shortcut_ids));
-  if (!s->shortcut_ids) {
-    caml_raise_out_of_memory();
-  }
-  for (mlsize_t i = 0; i < count; ++i) {
-    const value binding = Field(bindings, i);
-    s->shortcut_ids[i] = Long_val(Field(binding, 1));
-    BK_bind(s->context, String_val(Field(binding, 0)), &s->shortcut_ids[i]);
-  }
-  s->shortcut_count = count;
-  return Val_unit;
 }
 
-CAMLprim value ocaml_bui_watch_window_size(value handle, value id)
-{
-  Session_val(handle)->resize_id = Long_val(id);
-  return Val_unit;
+CAMLprim value ocaml_bui_bind_shortcuts(value handle, value bindings) {
+    struct session* s     = Session_val(handle);
+    const mlsize_t  count = Wosize_val(bindings);
+    /* The pinned kit silently ignores BK_bind calls beyond BK_MAX_KEYS. */
+    if (count > 64) {
+        caml_invalid_argument("Bui: A session supports at most 64 shortcuts.");
+    }
+    if (!s->context || s->shortcut_ids) {
+        caml_failwith("Bui: Shortcuts need a new context.");
+    }
+    if (count == 0) {
+        return Val_unit;
+    }
+
+    s->shortcut_ids = malloc(count * sizeof(*s->shortcut_ids));
+    if (!s->shortcut_ids) {
+        caml_raise_out_of_memory();
+    }
+
+    for (mlsize_t i = 0; i < count; ++i) {
+        const value binding = Field(bindings, i);
+        s->shortcut_ids[i]  = Long_val(Field(binding, 1));
+        BK_bind(s->context, String_val(Field(binding, 0)), &s->shortcut_ids[i]);
+    }
+    s->shortcut_count = count;
+    return Val_unit;
 }
 
-CAMLprim value ocaml_bui_watch_window_close(value handle, value id)
-{
-  Session_val(handle)->close_id = Long_val(id);
-  return Val_unit;
+CAMLprim value ocaml_bui_watch_window_size(value handle, value id) {
+    Session_val(handle)->resize_id = Long_val(id);
+    return Val_unit;
 }
 
-static int emit_close_request(void *data, BKWindow *window)
-{
-  (void)window;
-  struct session *s = data;
-  if (!s->event_oom) {
-    push_event(s, (struct event){.id = s->close_id, .tag = EVENT_CLICKED}, NULL);
-  }
-  return 0; /* OCaml decides after the native loop returns. */
+CAMLprim value ocaml_bui_watch_window_close(value handle, value id) {
+    Session_val(handle)->close_id = Long_val(id);
+    return Val_unit;
+}
+
+static int emit_close_request(void* data, BKWindow* window) {
+    (void)window;
+    struct session* s = data;
+    if (!s->event_oom) {
+        push_event(s, (struct event){.id = s->close_id, .tag = EVENT_CLICKED}, NULL);
+    }
+    return 0; /* OCaml decides after the native loop returns. */
 }
 
 /* Sample the host's window size, not the root widget's layout height. */
-static void report_window_size(struct session *s)
-{
-  if (s->resize_id < 0 || s->event_oom) {
-    return;
-  }
-  int w, h;
-  BK_window_get_size(s->window, &w, &h);
-  if (w <= 0 || h <= 0 || (w == s->last_width && h == s->last_height)) {
-    return;
-  }
-  s->last_width = w;
-  s->last_height = h;
-  struct event event = {.id = s->resize_id, .tag = EVENT_RESIZED};
-  event.payload.size.width = w;
-  event.payload.size.height = h;
-  push_event(s, event, NULL);
+static void report_window_size(struct session* s) {
+    if (s->resize_id < 0 || s->event_oom) {
+        return;
+    }
+
+    int w, h;
+    BK_window_get_size(s->window, &w, &h);
+    if (w <= 0 || h <= 0 || (w == s->last_width && h == s->last_height)) {
+        return;
+    }
+
+    s->last_width             = w;
+    s->last_height            = h;
+    struct event event        = {.id = s->resize_id, .tag = EVENT_RESIZED};
+    event.payload.size.width  = w;
+    event.payload.size.height = h;
+    push_event(s, event, NULL);
 }
 
-CAMLprim value ocaml_bui_open_window(value handle, value title, value width, value height, value gpu)
-{
-  struct session *s = Session_val(handle);
-  if (!BK_window_supported()) {
-    caml_failwith("Bui: No native display is available. Use Bui.Offscreen for rendering without a display.");
-  }
-  s->window = BK_window_new(s->context, String_val(title), Int_val(width), Int_val(height));
-  if (!s->window) {
-    caml_failwith("Bui: The C kit could not open a window.");
-  }
-  if (Is_block(gpu)) {
-    BK_window_set_gpu(s->window, Bool_val(Field(gpu, 0)));
-  }
-  if (s->close_id >= 0) {
-    const BKWindowCallbacks callbacks = {.data = s, .on_close = emit_close_request};
-    BK_window_set_callbacks(s->window, &callbacks);
-  }
-  BK_window_show(s->window);
-  report_window_size(s);
-  return Val_unit;
+CAMLprim value ocaml_bui_open_window(value handle, value title, value width, value height,
+                                     value gpu) {
+    struct session* s = Session_val(handle);
+    if (!BK_window_supported()) {
+        caml_failwith("Bui: No native display is available. Use Bui.Offscreen for rendering "
+                      "without a display.");
+    }
+
+    s->window = BK_window_new(s->context, String_val(title), Int_val(width), Int_val(height));
+    if (!s->window) {
+        caml_failwith("Bui: The C kit could not open a window.");
+    }
+
+    if (Is_block(gpu)) {
+        BK_window_set_gpu(s->window, Bool_val(Field(gpu, 0)));
+    }
+    if (s->close_id >= 0) {
+        const BKWindowCallbacks callbacks = {.data = s, .on_close = emit_close_request};
+        BK_window_set_callbacks(s->window, &callbacks);
+    }
+
+    BK_window_show(s->window);
+    report_window_size(s);
+    return Val_unit;
 }
 
-CAMLprim value ocaml_bui_window_open(value handle)
-{
-  return Val_bool(BK_window_is_open(Session_val(handle)->window));
+CAMLprim value ocaml_bui_window_open(value handle) {
+    return Val_bool(BK_window_is_open(Session_val(handle)->window));
 }
 
-CAMLprim value ocaml_bui_inbox_enable(value unit)
-{
-  (void)unit;
-  if (!BK_window_wake_init(NULL)) {
-    caml_failwith("Bui: The window host could not initialize wakeups.");
-  }
-  return Val_unit;
+CAMLprim value ocaml_bui_inbox_enable(value unit) {
+    (void)unit;
+    if (!BK_window_wake_init(NULL)) {
+        caml_failwith("Bui: The window host could not initialize wakeups.");
+    }
+    return Val_unit;
 }
 
 /* The OCaml inbox mutex keeps the session alive for these two calls. A
    producer never reads the context or runs BUI input or drawing code. */
-CAMLprim value ocaml_bui_inbox_wake(value handle)
-{
-  atomic_store_explicit(&Session_val(handle)->posted, true, memory_order_release);
-  BK_window_wake();
-  return Val_unit;
+CAMLprim value ocaml_bui_inbox_wake(value handle) {
+    atomic_store_explicit(&Session_val(handle)->posted, true, memory_order_release);
+    BK_window_wake();
+    return Val_unit;
 }
 
-CAMLprim value ocaml_bui_inbox_clear(value handle)
-{
-  atomic_store_explicit(&Session_val(handle)->posted, false, memory_order_release);
-  return Val_unit;
+CAMLprim value ocaml_bui_inbox_clear(value handle) {
+    atomic_store_explicit(&Session_val(handle)->posted, false, memory_order_release);
+    return Val_unit;
 }
 
 /* BUI's stop predicate is process-wide and takes no user data. Only the UI
    thread can run the loop or read this pointer. */
-static struct session *waiting;
+static struct session* waiting;
 
-static int pending(void)
-{
-  report_window_size(waiting);
-  return waiting->count != 0 || waiting->event_oom ||
-         atomic_load_explicit(&waiting->posted, memory_order_acquire);
+static int pending(void) {
+    report_window_size(waiting);
+    return waiting->count != 0 || waiting->event_oom ||
+           atomic_load_explicit(&waiting->posted, memory_order_acquire);
 }
 
-CAMLprim value ocaml_bui_wait(value handle)
-{
-  struct session *s = Session_val(handle);
-  if (atomic_load_explicit(&s->posted, memory_order_acquire)) {
-    /* Take a native turn even if a producer always keeps the inbox full. */
-    caml_enter_blocking_section();
-    BK_window_pump();
-    report_window_size(s);
-    caml_leave_blocking_section();
-  }
-  else if (!s->count && !s->event_oom) {
-    caml_enter_blocking_section();
-    waiting = s;
-    BK_window_set_stop_check(pending);
-    BK_window_run();
-    BK_window_set_stop_check(NULL);
-    waiting = NULL;
-    caml_leave_blocking_section();
-  }
-  return Val_unit;
-}
-
-static BuiRaster *create_raster(int width, int height)
-{
-  BuiRaster *raster = BUI_raster_create(width, height);
-  if (raster && !BUI_raster_pixels(raster)) {
-    BUI_raster_free(raster);
-    return NULL;
-  }
-  return raster;
-}
-
-CAMLprim value ocaml_bui_open_raster(value handle, value width, value height)
-{
-  struct session *s = Session_val(handle);
-  s->previous_scale = BK_scale();
-  s->raster = create_raster(Int_val(width), Int_val(height));
-  if (!s->raster) {
-    caml_raise_out_of_memory();
-  }
-  BK_set_scale(1.0f);
-  return Val_unit;
-}
-
-CAMLprim value ocaml_bui_resize_raster(value handle, value width, value height)
-{
-  struct session *s = Session_val(handle);
-  const int w = Int_val(width), h = Int_val(height);
-  BuiRaster *old = s->raster;
-  if (w == BUI_raster_width(old) && h == BUI_raster_height(old)) {
+CAMLprim value ocaml_bui_wait(value handle) {
+    struct session* s = Session_val(handle);
+    if (atomic_load_explicit(&s->posted, memory_order_acquire)) {
+        /* Take a native turn even if a producer always keeps the inbox full. */
+        caml_enter_blocking_section();
+        BK_window_pump();
+        report_window_size(s);
+        caml_leave_blocking_section();
+    } else if (!s->count && !s->event_oom) {
+        caml_enter_blocking_section();
+        waiting = s;
+        BK_window_set_stop_check(pending);
+        BK_window_run();
+        BK_window_set_stop_check(NULL);
+        waiting = NULL;
+        caml_leave_blocking_section();
+    }
     return Val_unit;
-  }
-  caml_enter_blocking_section();
-  /* Allocate before changing the context. BUI's in-place resize drops
-     its old pixels before it tries to allocate new ones. */
-  BuiRaster *raster = create_raster(w, h);
-  if (raster) {
-    BK_render(s->context, raster, w, h, 1);
-    s->raster = raster;
-    /* The context uses the last drawn raster for eyedropper input. */
-    BUI_raster_free(old);
-  }
-  caml_leave_blocking_section();
-  if (!raster) {
-    caml_raise_out_of_memory();
-  }
-  return Val_unit;
 }
 
-CAMLprim value ocaml_bui_raster_contains(value handle, value x, value y)
-{
-  BuiRaster *raster = Session_val(handle)->raster;
-  const intnat px = Long_val(x), py = Long_val(y);
-  return Val_bool(px >= 0 && px < BUI_raster_width(raster) &&
-                  py >= 0 && py < BUI_raster_height(raster));
+static BuiRaster* create_raster(int width, int height) {
+    BuiRaster* raster = BUI_raster_create(width, height);
+    if (raster && !BUI_raster_pixels(raster)) {
+        BUI_raster_free(raster);
+        return NULL;
+    }
+    return raster;
 }
 
-static int render(struct session *s)
-{
-  return BK_render(s->context, s->raster, BUI_raster_width(s->raster), BUI_raster_height(s->raster), 0);
+CAMLprim value ocaml_bui_open_raster(value handle, value width, value height) {
+    struct session* s = Session_val(handle);
+    s->previous_scale = BK_scale();
+    s->raster         = create_raster(Int_val(width), Int_val(height));
+    if (!s->raster) {
+        caml_raise_out_of_memory();
+    }
+
+    BK_set_scale(1.0f);
+    return Val_unit;
 }
 
-CAMLprim value ocaml_bui_render(value handle)
-{
-  struct session *s = Session_val(handle);
-  caml_enter_blocking_section();
-  int regions = render(s);
-  caml_leave_blocking_section();
-  return Val_int(regions);
+CAMLprim value ocaml_bui_resize_raster(value handle, value width, value height) {
+    struct session* s = Session_val(handle);
+    const int       w = Int_val(width), h = Int_val(height);
+    BuiRaster*      old = s->raster;
+    if (w == BUI_raster_width(old) && h == BUI_raster_height(old)) {
+        return Val_unit;
+    }
+
+    caml_enter_blocking_section();
+    /* Allocate before changing the context. BUI's in-place resize drops
+       its old pixels before it tries to allocate new ones. */
+    BuiRaster* raster = create_raster(w, h);
+    if (raster) {
+        BK_render(s->context, raster, w, h, 1);
+        s->raster = raster;
+        /* The context uses the last drawn raster for eyedropper input. */
+        BUI_raster_free(old);
+    }
+    caml_leave_blocking_section();
+
+    if (!raster) {
+        caml_raise_out_of_memory();
+    }
+    return Val_unit;
 }
 
-CAMLprim value ocaml_bui_rgb(value handle)
-{
-  BuiRaster *raster = Session_val(handle)->raster;
-  size_t count = (size_t)BUI_raster_width(raster) * (size_t)BUI_raster_height(raster);
-  const uint32_t *pixels = BUI_raster_pixels(raster);
-  value bytes = caml_alloc_string(3 * count);
-  unsigned char *out = Bytes_val(bytes);
-  for (size_t i = 0; i < count; ++i) {
-    const uint32_t pixel = pixels[i];
-    *out++ = (unsigned char)(pixel >> 16);
-    *out++ = (unsigned char)(pixel >> 8);
-    *out++ = (unsigned char)pixel;
-  }
-  return bytes;
+CAMLprim value ocaml_bui_raster_contains(value handle, value x, value y) {
+    BuiRaster*   raster = Session_val(handle)->raster;
+    const intnat px = Long_val(x), py = Long_val(y);
+    return Val_bool(px >= 0 && px < BUI_raster_width(raster) && py >= 0 &&
+                    py < BUI_raster_height(raster));
 }
 
-CAMLprim value ocaml_bui_gesture(value handle, value x0, value y0, value x1, value y1)
-{
-  struct session *s = Session_val(handle);
-  /* Layout and the last frame must exist before simulating a pointer. */
-  (void)render(s);
-  BK_press(s->context, Int_val(x0), Int_val(y0), BK_BUTTON1);
-  if (x0 != x1 || y0 != y1) {
-    BK_motion(s->context, Int_val(x1), Int_val(y1), BK_BUTTON1);
-  }
-  BK_release(s->context, Int_val(x1), Int_val(y1), 0);
-  return Val_unit;
+static int render(struct session* s) {
+    return BK_render(s->context, s->raster, BUI_raster_width(s->raster),
+                     BUI_raster_height(s->raster), 0);
 }
 
-CAMLprim value ocaml_bui_move_pointer(value handle, value x, value y)
-{
-  struct session *s = Session_val(handle);
-  (void)render(s);
-  BK_motion(s->context, Int_val(x), Int_val(y), 0);
-  return Val_unit;
+CAMLprim value ocaml_bui_render(value handle) {
+    struct session* s = Session_val(handle);
+    caml_enter_blocking_section();
+    int regions = render(s);
+    caml_leave_blocking_section();
+    return Val_int(regions);
 }
 
-CAMLprim value ocaml_bui_context_menu(value handle, value x, value y)
-{
-  struct session *s = Session_val(handle);
-  (void)render(s);
-  const int px = Int_val(x), py = Int_val(y);
-  BK_context_menu(s->context, px, py, 0);
-  BK_button(s->context, px, py, 3, 1, 0);
-  return Val_unit;
+CAMLprim value ocaml_bui_rgb(value handle) {
+    BuiRaster*      raster = Session_val(handle)->raster;
+    size_t          count  = (size_t)BUI_raster_width(raster) * (size_t)BUI_raster_height(raster);
+    const uint32_t* pixels = BUI_raster_pixels(raster);
+
+    value          bytes = caml_alloc_string(3 * count);
+    unsigned char* out   = Bytes_val(bytes);
+    for (size_t i = 0; i < count; ++i) {
+        const uint32_t pixel = pixels[i];
+        *out++               = (unsigned char)(pixel >> 16);
+        *out++               = (unsigned char)(pixel >> 8);
+        *out++               = (unsigned char)pixel;
+    }
+    return bytes;
 }
 
-CAMLprim value ocaml_bui_wheel(value handle, value x, value y, value delta, value ctrl)
-{
-  struct session *s = Session_val(handle);
-  (void)render(s);
-  BK_wheel(s->context, Int_val(x), Int_val(y), Int_val(delta), Bool_val(ctrl) ? BK_CTRL : 0);
-  return Val_unit;
+CAMLprim value ocaml_bui_gesture(value handle, value x0, value y0, value x1, value y1) {
+    struct session* s = Session_val(handle);
+    /* Layout and the last frame must exist before simulating a pointer. */
+    (void)render(s);
+
+    BK_press(s->context, Int_val(x0), Int_val(y0), BK_BUTTON1);
+    if (x0 != x1 || y0 != y1) {
+        BK_motion(s->context, Int_val(x1), Int_val(y1), BK_BUTTON1);
+    }
+    BK_release(s->context, Int_val(x1), Int_val(y1), 0);
+    return Val_unit;
 }
 
-CAMLprim value ocaml_bui_scroll_px(value handle, value x, value y, value dy, value ctrl)
-{
-  struct session *s = Session_val(handle);
-  (void)render(s);
-  BK_scroll_px(s->context, Int_val(x), Int_val(y), 0.0f, (float)Double_val(dy),
-               Bool_val(ctrl) ? BK_CTRL : 0);
-  return Val_unit;
+CAMLprim value ocaml_bui_move_pointer(value handle, value x, value y) {
+    struct session* s = Session_val(handle);
+    (void)render(s);
+
+    BK_motion(s->context, Int_val(x), Int_val(y), 0);
+    return Val_unit;
 }
 
-CAMLprim value ocaml_bui_key(value handle, value text, value keysym, value modifiers)
-{
-  BKContext *ctx = Session_val(handle)->context;
-  const char *key = String_val(keysym);
-  const int mask = Int_val(modifiers); /* Shortcut.make: Ctrl, Shift, Alt */
-  const int mods = ((mask & 1) ? BK_CTRL : 0) | ((mask & 2) ? BK_SHIFT : 0) | ((mask & 4) ? BK_ALT : 0);
-  BK_key(ctx, String_val(text), key, mods);
-  if (key[0]) {
-    BK_key_release(ctx, key, mods);
-  }
-  return Val_unit;
+CAMLprim value ocaml_bui_context_menu(value handle, value x, value y) {
+    struct session* s = Session_val(handle);
+    (void)render(s);
+
+    const int px = Int_val(x), py = Int_val(y);
+    BK_context_menu(s->context, px, py, 0);
+    BK_button(s->context, px, py, 3, 1, 0);
+    return Val_unit;
+}
+
+CAMLprim value ocaml_bui_wheel(value handle, value x, value y, value delta, value ctrl) {
+    struct session* s = Session_val(handle);
+    (void)render(s);
+
+    BK_wheel(s->context, Int_val(x), Int_val(y), Int_val(delta), Bool_val(ctrl) ? BK_CTRL : 0);
+    return Val_unit;
+}
+
+CAMLprim value ocaml_bui_scroll_px(value handle, value x, value y, value dy, value ctrl) {
+    struct session* s = Session_val(handle);
+    (void)render(s);
+
+    BK_scroll_px(s->context, Int_val(x), Int_val(y), 0.0f, (float)Double_val(dy),
+                 Bool_val(ctrl) ? BK_CTRL : 0);
+    return Val_unit;
+}
+
+CAMLprim value ocaml_bui_key(value handle, value text, value keysym, value modifiers) {
+    BKContext*  ctx  = Session_val(handle)->context;
+    const char* key  = String_val(keysym);
+    const int   mask = Int_val(modifiers); /* Shortcut.make: Ctrl, Shift, Alt */
+    const int   mods =
+        ((mask & 1) ? BK_CTRL : 0) | ((mask & 2) ? BK_SHIFT : 0) | ((mask & 4) ? BK_ALT : 0);
+
+    BK_key(ctx, String_val(text), key, mods);
+    if (key[0]) {
+        BK_key_release(ctx, key, mods);
+    }
+    return Val_unit;
 }
