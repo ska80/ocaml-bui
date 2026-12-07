@@ -58,6 +58,11 @@ Pass `Value.const` for a fixed weight or `Value.from_model` to change it at runt
 be an integer from 0 to 4096. Changing it does not replace the child. If there is not enough room, a
 positive weight does not guarantee the child's requested width.
 
+Use `Widget.size_request` to set the width or height that a child asks for. Each supplied size must
+be from 1 to 4096 pixels. Pass `Value.const` for a fixed request or `Value.from_model` to change it
+later. BUI still assigns the actual size. For example, a row uses a child's requested width when its
+weight is zero.
+
 A `grid` places its children in list order, from left to right across each row. Set `~columns` from
 1 to 4096. BUI uses the same width for every column and its own gaps between cells. A partial final
 row leaves the unused cells empty. To add padding, place the grid inside a `box` or a `column`.

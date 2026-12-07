@@ -128,17 +128,24 @@ BUI_WINDOW_BACKEND=x11 opam exec -- dune exec ./examples/form.exe
 
 `Fields` groups the two inputs. `Name` and `Submit` carry strings. `Format` carries an OCaml value
 of type `format`, such as `Png`. The update function stores the draft name and format in the
-model. The preview uses the current format.
+model. The preview uses the current format. The format picker requests 150 pixels and has a row
+weight of zero. The file name field takes the remaining width.
 
 ```ocaml
-W.box ~padding:10 ~spacing:6
-  [ W.text_input ~placeholder:"File name"
-      ~value:(V.from_model (fun m -> m.name)) ~on_change:(fun name -> Name name)
-      ~on_submit:(fun name -> Submit name) ();
-    W.dropdown ~label:"Format" ~equal:( = )
-      ~choices:[Png, "PNG"; Jpeg, "JPEG"; Webp, "WebP"]
-      ~value:(V.from_model (fun m -> m.format))
-      ~on_change:(fun format -> Format format) () ]
+let name =
+  W.text_input ~placeholder:"File name"
+    ~value:(V.from_model (fun m -> m.name)) ~on_change:(fun name -> Name name)
+    ~on_submit:(fun name -> Submit name) ()
+in
+let format =
+  W.dropdown ~label:"Format" ~equal:( = )
+    ~choices:[Png, "PNG"; Jpeg, "JPEG"; Webp, "WebP"]
+    ~value:(V.from_model (fun m -> m.format))
+    ~on_change:(fun format -> Format format) ()
+  |> W.size_request ~width:(V.const 150)
+  |> W.row_weight (V.const 0)
+in
+W.box ~padding:10 [ W.row ~spacing:8 [ name; format ] ]
 ```
 
 ## Edit notes below a grid

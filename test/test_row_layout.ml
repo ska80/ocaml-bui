@@ -11,8 +11,8 @@ let tile ?width pixel =
   W.image ?width ~fit:Image.Fill
     (V.const (Image.rgba8 ~width:1 ~height:1 pixel))
 
-let pixel ?(width = width) rgb x =
-  let offset = 3 * ((10 * width) + x) in
+let pixel ?(width = width) ?(y = 10) rgb x =
+  let offset = 3 * ((y * width) + x) in
   let channel i = Bytes.get_uint8 rgb (offset + i) in
   (channel 0, channel 1, channel 2)
 
@@ -53,6 +53,38 @@ let test_proportions () =
       assert (pixel updated 80 = (255, 0, 0));
       assert (pixel updated 110 = (0, 255, 0));
       assert (pixel updated 142 = (0, 0, 255)))
+
+let test_size_request () =
+  let red =
+    tile ~width:8 "\255\000\000\255"
+    |> W.size_request ~width:(V.from_model fst)
+    |> W.size_request ~height:(V.from_model snd)
+    |> W.row_weight (V.const 0)
+  in
+  let view =
+    W.column ~padding:0 ~spacing:0
+      [
+        W.row ~padding:0 ~spacing:0 [ red; tile "\000\255\000\255" ];
+        W.size_request ~height:(V.const 8) (tile "\000\000\255\255");
+      ]
+  in
+  with_view (32, 24)
+    (fun _ size -> App.Continue size)
+    view
+    (fun t ->
+      let initial = Offscreen.rgb t in
+      (* The outer height request keeps the inner width request, which in
+         turn overrides the image widget's width of eight pixels. *)
+      assert (pixel initial 20 = (255, 0, 0));
+      assert (pixel initial 45 = (0, 255, 0));
+      assert (pixel ~y:25 initial 10 = (0, 0, 255));
+      assert (App.Inbox.post (Offscreen.inbox t) (96, 40));
+      Offscreen.flush t;
+      let updated = Offscreen.rgb t in
+      assert (pixel updated 80 = (255, 0, 0));
+      assert (pixel updated 110 = (0, 255, 0));
+      assert (pixel ~y:25 updated 10 = (255, 0, 0));
+      assert (pixel ~y:41 updated 10 = (0, 0, 255)))
 
 let test_focus () =
   let view =
@@ -116,9 +148,20 @@ let test_invalid_weights () =
           with_view () (fun () _ -> App.Continue ()) view ignore))
     [ -1; 4097 ]
 
+let test_invalid_size_requests () =
+  let label = W.label (V.const "Label") in
+  let check view =
+    expect_invalid (fun () ->
+        with_view () (fun () _ -> App.Continue ()) view ignore)
+  in
+  check (W.size_request ~width:(V.const 0) label);
+  check (W.size_request ~height:(V.const 4097) label)
+
 let () =
   test_proportions ();
+  test_size_request ();
   test_focus ();
   test_resize_input ();
   test_invalid_weights ();
-  print_endline "BUI row layout tests passed"
+  test_invalid_size_requests ();
+  print_endline "BUI layout tests passed"

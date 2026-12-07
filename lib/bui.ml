@@ -56,6 +56,7 @@ module Native = struct
   external file_filters : node -> string array -> unit = "ocaml_bui_file_filters"
   external grid_colors : node -> Float.Array.t option array -> unit = "ocaml_bui_grid_colors"
   external set_swatch : node -> Float.Array.t -> unit = "ocaml_bui_set_swatch"
+  external request_size : node -> int -> int -> unit = "ocaml_bui_request_size"
   external image_layout : node -> image_fit -> int -> int -> unit = "ocaml_bui_image_layout"
   external set_image : node -> int -> int -> string -> unit = "ocaml_bui_set_image"
   external decode_image : string -> int -> int -> image_decode = "ocaml_bui_decode_image"
@@ -393,6 +394,7 @@ type ('model, 'msg) spec = {
   install : ('model, 'msg) mounting -> Native.node -> unit;
   children : ('model, 'msg) children;
   row_weight : ('model, int) Value.t option;
+  requested_size : (('model, int) Value.t option * ('model, int) Value.t option) option;
 }
 and ('model, 'msg) children =
   | Fixed of ('model, 'msg) spec list
@@ -458,7 +460,8 @@ let listen mounting node kind to_message =
   Native.listen node kind (register_mounted mounting kind to_message)
 
 module Widget = struct
-  let node_spec kind install children = { kind; install; children; row_weight = None }
+  let node_spec kind install children =
+    { kind; install; children; row_weight = None; requested_size = None }
 
   let layout kind ?padding ?spacing children =
     let valid n =
@@ -482,6 +485,15 @@ module Widget = struct
 
   let row_weight weight child =
     element { (spec child) with row_weight = Some weight }
+
+  let size_request ?width ?height child =
+    match width, height with
+    | None, None -> child
+    | _ ->
+        let s = spec child in
+        let old_width, old_height = Option.value s.requested_size ~default:(None, None) in
+        let merge request previous = match request with None -> previous | Some _ -> request in
+        element { s with requested_size = Some (merge width old_width, merge height old_height) }
 
   let keyed_stack kind ?padding ?spacing ~keys ~item () =
     layout kind ?padding ?spacing (Keyed (keys, fun key -> spec (item key)))
@@ -982,6 +994,19 @@ let distinct_keys keys =
     Hashtbl.add set key ()) keys;
   set
 
+let bind_size scope node = function
+  | None -> ()
+  | Some (width, height) ->
+      let bind_dimension horizontal = Option.iter (fun dimension ->
+        property scope dimension (fun pixels ->
+          if pixels < 1 || pixels > max_dimension then
+            invalid "Requested size must be in 1 to 4096 pixels.";
+          if horizontal then Native.request_size node pixels 0
+          else Native.request_size node 0 pixels))
+      in
+      bind_dimension true width;
+      bind_dimension false height
+
 let rec mount_scope ?theme runtime initial parent description =
   let scope = { runtime; initial; refresh = []; listener_ids = []; forget_children = [] } in
   (match theme with
@@ -995,6 +1020,7 @@ let rec mount_scope ?theme runtime initial parent description =
   let rec walk parent s =
     let node = Native.node runtime.native parent s.kind in
     s.install scope node;
+    bind_size scope node s.requested_size;
     Option.iter (fun weight ->
       property scope weight (fun value ->
         if value < 0 || value > max_dimension then

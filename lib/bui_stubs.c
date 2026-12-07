@@ -591,6 +591,25 @@ CAMLprim value ocaml_bui_decode_image(value data, value max_width, value max_hei
     CAMLreturn(decoded);
 }
 
+static void request_size(BKNode* node, intnat width, intnat height) {
+    if (width) {
+        BK_geom_set(node, "reqwidth", (double)width);
+    }
+    if (height) {
+        BK_geom_set(node, "reqheight", (double)height);
+    }
+}
+
+CAMLprim value ocaml_bui_request_size(value node, value width, value height) {
+    const intnat w = Long_val(width), h = Long_val(height);
+    if (w < 0 || w > 4096 || h < 0 || h > 4096) {
+        caml_invalid_argument("Bui: Invalid widget size request.");
+    }
+
+    request_size(Node_val(node), w, h);
+    return Val_unit;
+}
+
 CAMLprim value ocaml_bui_image_layout(value node, value fit, value width, value height) {
     /* Match Native.image_fit. The empty source sets the fit without reading a
        file. Subsequent BK_node_set_image calls keep that fit. */
@@ -607,12 +626,7 @@ CAMLprim value ocaml_bui_image_layout(value node, value fit, value width, value 
 
     BKNode* n = Node_val(node);
     BK_node_set_image_source(n, "", modes[mode]);
-    if (w) {
-        BK_geom_set(n, "reqwidth", (double)w);
-    }
-    if (h) {
-        BK_geom_set(n, "reqheight", (double)h);
-    }
+    request_size(n, w, h);
     return Val_unit;
 }
 

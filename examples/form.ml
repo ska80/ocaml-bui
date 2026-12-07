@@ -30,16 +30,20 @@ module Fields : Element with type model = state and type msg = message = struct
   type model = state
   type msg = message
 
-  let spec =
-    spec
-      (W.box ~padding:10 ~spacing:6
-         [ W.text_input ~placeholder:"File name"
-             ~value:(V.from_model (fun m -> m.name)) ~on_change:(fun name -> Name name)
-             ~on_submit:(fun name -> Submit name) ();
-           W.dropdown ~label:"Format" ~equal:( = )
-             ~choices:[Png, "PNG"; Jpeg, "JPEG"; Webp, "WebP"]
-             ~value:(V.from_model (fun m -> m.format))
-             ~on_change:(fun format -> Format format) () ])
+  let name =
+    W.text_input ~placeholder:"File name"
+      ~value:(V.from_model (fun m -> m.name)) ~on_change:(fun name -> Name name)
+      ~on_submit:(fun name -> Submit name) ()
+
+  let format =
+    W.dropdown ~label:"Format" ~equal:( = )
+      ~choices:[Png, "PNG"; Jpeg, "JPEG"; Webp, "WebP"]
+      ~value:(V.from_model (fun m -> m.format))
+      ~on_change:(fun format -> Format format) ()
+    |> W.size_request ~width:(V.const 150)
+    |> W.row_weight (V.const 0)
+
+  let spec = spec (W.box ~padding:10 [ W.row ~spacing:8 [ name; format ] ])
 end
 
 let view : (state, message) element =

@@ -186,6 +186,14 @@ module Widget : sig
       width without replacing the child. If applied twice, the outer weight
       replaces the inner one. *)
 
+  val size_request :
+    ?width:('model, int) Value.t -> ?height:('model, int) Value.t ->
+    ('model, 'msg) element -> ('model, 'msg) element
+  (** Override the element's requested size without adding a widget. Each
+      supplied dimension must be in 1 to 4096 pixels. An omitted dimension
+      keeps its existing request. The parent still decides the actual size.
+      Model updates change the request without replacing the child. *)
+
   val box :
     ?padding:int -> ?spacing:int -> ('model, 'msg) element list ->
     ('model, 'msg) element
