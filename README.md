@@ -16,6 +16,7 @@ Use OCaml 5.5.2 or a newer OCaml 5 release. Use Dune 3.25.0 or later.
 - [Keep widget identity as lists change](docs/identity.md)
 - [Find widgets and their parameters](docs/widgets.md)
 - [Run and adapt the examples](docs/examples.md)
+- [Measure offscreen updates and rendering](docs/benchmarks.md)
 
 ## License
 

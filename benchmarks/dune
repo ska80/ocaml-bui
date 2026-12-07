@@ -1,0 +1,4 @@
+(executable
+ (name offscreen_bench)
+ (libraries bui)
+ (modes exe byte))

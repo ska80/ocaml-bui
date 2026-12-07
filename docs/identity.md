@@ -21,8 +21,11 @@ text edit, and any state that BUI holds for the child. A model change to a prope
 that state. For example, disabling a text field ends its edit.
 
 If a key leaves, the binding removes the child and stops reading its model-dependent properties.
-BUI clears focus and other input state that refers to that child. If the key returns later, `item`
-makes a new child. The old BUI state does not return.
+BUI clears focus and other input state for that child. Removing a list or tree discards any
+unfinished rename. If the user submits a rename in the same batch as a posted removal, `update`
+receives the rename first.
+
+If the key returns later, `item` makes a new child. The old BUI state does not return.
 
 ## Keep native and OCaml lifetimes separate
 

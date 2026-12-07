@@ -146,6 +146,80 @@ let test_nested_cleanup () =
       Offscreen.keys t [ Enter ];
       assert (not (Offscreen.model t)))
 
+let test_remove_during_rename describe =
+  let mounts = ref 0 in
+  let original = "Original" in
+  let item _ =
+    incr mounts;
+    let mount = !mounts in
+    W.column ~spacing:0
+      [
+        describe ~label:original ~on_rename:(fun value label ->
+            `Rename (mount, value, label));
+      ]
+  in
+  let view =
+    W.keyed_column
+      ~keys:(fun (present, _) -> if present then [ "editor" ] else [])
+      ~item ()
+  in
+  let update (present, renames) = function
+    | `Present present -> App.Continue (present, renames)
+    | `Rename rename ->
+        assert present;
+        App.Continue (present, rename :: renames)
+  in
+  with_view (true, []) update view (fun t ->
+      let inbox = Offscreen.inbox t in
+      let post_present present =
+        assert (App.Inbox.post inbox (`Present present))
+      in
+      let hover () = Offscreen.move_pointer t ~x:12 ~y:12 in
+      ignore (Offscreen.render t);
+      for mount = 1 to 16 do
+        let _, renames = Offscreen.model t in
+        hover ();
+        let before_edit = Offscreen.rgb t in
+        Offscreen.keys t [ F2; Text "Draft" ];
+        assert (not (Bytes.equal before_edit (Offscreen.rgb t)));
+        assert (Offscreen.model t = (true, renames));
+        post_present false;
+        let renames =
+          if mount mod 2 = 0 then (
+            (* A native submit reaches update before the posted removal. *)
+            Offscreen.keys t [ Enter ];
+            (mount, "item", "Draft") :: renames)
+          else (
+            Offscreen.flush t;
+            renames)
+        in
+        assert (Offscreen.model t = (false, renames));
+        Offscreen.keys t [ Text "Ignored"; Enter ];
+        assert (Offscreen.model t = (false, renames));
+        post_present true;
+        Offscreen.flush t;
+        assert (!mounts = mount + 1);
+        Offscreen.keys t [ Text "Ignored"; Enter ];
+        assert (Offscreen.model t = (true, renames));
+        (* The replacement has a fresh label, editor, and rename handler. *)
+        hover ();
+        Offscreen.keys t [ F2; End; Text " again"; Enter ];
+        assert (
+          Offscreen.model t
+          = (true, (mount + 1, "item", original ^ " again") :: renames))
+      done)
+
+let test_rename_cleanup () =
+  let on_change _ = failwith "Unexpected selection during rename" in
+  test_remove_during_rename (fun ~label ~on_rename ->
+      W.list_view ~rows:2 ~equal:String.equal
+        ~items:[ ("item", label) ]
+        ~value:(V.const "item") ~on_change ~on_rename ());
+  test_remove_during_rename (fun ~label ~on_rename ->
+      W.tree_view ~rows:2 ~key:Fun.id
+        ~roots:[ Tree.item ~label "item" [] ]
+        ~selected:(V.const (Some "item")) ~on_change ~on_rename ())
+
 let test_invalid_and_failed_updates () =
   let created = ref [] in
   let item key =
@@ -188,5 +262,6 @@ let () =
   test_grid_reflow ();
   test_final_model_only ();
   test_nested_cleanup ();
+  test_rename_cleanup ();
   test_invalid_and_failed_updates ();
   print_endline "BUI keyed layout tests passed"
