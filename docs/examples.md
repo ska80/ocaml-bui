@@ -148,20 +148,25 @@ insert four spaces. Use Reset to restore the example text.
 BUI_WINDOW_BACKEND=x11 opam exec -- dune exec ./examples/notes.exe
 ```
 
-The model is a string. `Edit text` replaces that string when the user changes the notes. The line
-count reads the same model. The toolbar and text area keep their places when text changes.
-`Icon.of_name` adds a built-in icon without changing the button text or message.
+The model stores the notes and whether the confirmation is visible. `Edit text` replaces the notes,
+and the line count reads the same text. `Icon.of_name` adds built-in icons to the toolbar without
+changing the button messages.
 
 ```ocaml
 Widget.column ~padding:12 ~spacing:8
   [ Widget.grid ~columns:2
-      [ Widget.label (Value.from_model line_count);
+      [ Widget.label (Value.from_model (fun m -> line_count m.text));
         Widget.button ?icon:(Icon.of_name "REMOVE") ~text:"Clear" ~on_click:Clear ();
         Widget.button ?icon:(Icon.of_name "LOOP_BACK") ~text:"Reset" ~on_click:Reset ();
         Widget.button ?icon:(Icon.of_name "CANCEL") ~text:"Close" ~on_click:Close () ];
-    Widget.text_area ~rows:8 ~value:(Value.from_model Fun.id)
+    confirm_close;
+    Widget.text_area ~rows:8 ~value:(Value.from_model (fun m -> m.text))
       ~on_change:(fun text -> Edit text) () ]
 ```
+
+Both the toolbar Close button and `App.run ~on_close_request:Close` send the same message. If there
+are edits, Notes asks whether to discard them. Keep editing leaves the draft in place.  Discard
+returns `App.Quit`. This example does not save the notes.
 
 ## Scroll a list
 

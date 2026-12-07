@@ -82,6 +82,15 @@ turn can give one message. A change to the root widget's layout alone does not c
 resize. The binding calls `on_resize` only after native input returns, before it delivers the posted
 messages for that batch.
 
+## Window close requests
+
+Pass `~on_close_request` to `App.run` to handle the window manager's Close request as a message.
+The native callback queues the message and keeps the window open. OCaml receives it after the native
+loop returns. Use `App.Continue` to keep the window open or `App.Quit` to close it.
+
+If you omit `~on_close_request`, the window host closes the window directly. `App.Quit` does not
+send another close request.
+
 ## Keyboard shortcuts
 
 A shortcut pairs a key combination with a message. `Shortcut.make` takes a key and optional Ctrl,

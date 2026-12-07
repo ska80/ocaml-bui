@@ -81,7 +81,7 @@ struct session {
   BKNode *root;
   BKContext *context;
   BKWindow *window;
-  intnat resize_id;
+  intnat resize_id, close_id;
   int last_width, last_height;
   BuiRaster *raster;
   float previous_scale;
@@ -132,6 +132,7 @@ CAMLprim value ocaml_bui_create(value unit)
     caml_raise_out_of_memory();
   }
   Session_val(handle)->resize_id = -1;
+  Session_val(handle)->close_id = -1;
   atomic_init(&Session_val(handle)->posted, false);
   return handle;
 }
@@ -1226,6 +1227,22 @@ CAMLprim value ocaml_bui_watch_window_size(value handle, value id)
   return Val_unit;
 }
 
+CAMLprim value ocaml_bui_watch_window_close(value handle, value id)
+{
+  Session_val(handle)->close_id = Long_val(id);
+  return Val_unit;
+}
+
+static int emit_close_request(void *data, BKWindow *window)
+{
+  (void)window;
+  struct session *s = data;
+  if (!s->event_oom) {
+    push_event(s, (struct event){.id = s->close_id, .tag = EVENT_CLICKED}, NULL);
+  }
+  return 0; /* OCaml decides after the native loop returns. */
+}
+
 /* Sample the host's window size, not the root widget's layout height. */
 static void report_window_size(struct session *s)
 {
@@ -1257,6 +1274,10 @@ CAMLprim value ocaml_bui_open_window(value handle, value title, value width, val
   }
   if (Is_block(gpu)) {
     BK_window_set_gpu(s->window, Bool_val(Field(gpu, 0)));
+  }
+  if (s->close_id >= 0) {
+    const BKWindowCallbacks callbacks = {.data = s, .on_close = emit_close_request};
+    BK_window_set_callbacks(s->window, &callbacks);
   }
   BK_window_show(s->window);
   report_window_size(s);

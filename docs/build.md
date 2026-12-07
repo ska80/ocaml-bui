@@ -86,15 +86,17 @@ env -u DISPLAY -u WAYLAND_DISPLAY .bui/build/examples/bui_kit_hello
 bytecode. The image file and X11 window tests use `timeout` from GNU Coreutils to stop a hung
 test. See [the examples](examples.md) to open a window or save an image after the build.
 
-If you have an X11 display, run the window tests in native code and bytecode:
+If you have an X11 display and the X11 development headers, run the window tests in native code and
+bytecode:
 
 ```sh
 opam exec -- dune build --force @runtest-x11
 ```
 
 The tests make sure that the initial window size arrives once, even if the layout changes.  They
-also make sure that a message from a background domain wakes an idle window without user input and
-that the inbox closes after `Quit` or an exception.
+compile a small C helper to send X11 close requests. They test default closing and a close handler
+that keeps the window open. They also test that background messages wake an idle window and that the
+inbox closes after `Quit` or an exception.
 
 ## Replay a property test
 

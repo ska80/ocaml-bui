@@ -2,15 +2,22 @@ open Bui
 module W = Widget
 module V = Value
 
-type message = Edit of string | Clear | Reset | Close
+type state = { text : string; confirm_close : bool }
 
-let initial = "Meeting notes\n- Write down the next step.\n"
+type message = Edit of string | Clear | Reset | Close | Keep_editing | Discard
 
-let update _ = function
-  | Edit text -> App.Continue text
-  | Clear -> App.Continue ""
+let initial_text = "Meeting notes\n- Write down the next step.\n"
+
+let initial = { text = initial_text; confirm_close = false }
+
+let update model = function
+  | Edit text -> App.Continue { model with text }
+  | Clear -> App.Continue { model with text = "" }
   | Reset -> App.Continue initial
-  | Close -> App.Quit
+  | Close when String.equal model.text initial_text -> App.Quit
+  | Close -> App.Continue { model with confirm_close = true }
+  | Keep_editing -> App.Continue { model with confirm_close = false }
+  | Discard -> App.Quit
 
 let line_count text =
   let count =
@@ -18,9 +25,8 @@ let line_count text =
   in
   Printf.sprintf "%d %s" count (if count = 1 then "line" else "lines")
 
-module Toolbar : Element with type model = string and type msg = message =
-struct
-  type model = string
+module Toolbar : Element with type model = state and type msg = message = struct
+  type model = state
 
   type msg = message
 
@@ -28,7 +34,7 @@ struct
     spec
       (W.grid ~columns:2
          [
-           W.label (V.from_model line_count);
+           W.label (V.from_model (fun m -> line_count m.text));
            W.button ?icon:(Icon.of_name "REMOVE") ~text:"Clear" ~on_click:Clear
              ();
            W.button ?icon:(Icon.of_name "LOOP_BACK") ~text:"Reset"
@@ -38,15 +44,30 @@ struct
          ])
 end
 
-let view : (string, message) element =
+let confirm_close =
+  W.keyed_column
+    ~keys:(fun m -> if m.confirm_close then [ "confirm" ] else [])
+    ~item:(fun _ ->
+      W.row ~spacing:8
+        [
+          W.label (V.const "Discard changes?");
+          W.button ~text:"Keep editing" ~on_click:Keep_editing ();
+          W.button ~text:"Discard" ~on_click:Discard ();
+        ])
+    ()
+
+let view : (state, message) element =
   W.column ~padding:12 ~spacing:8
     [
       W.label ?icon:(Icon.of_name "FILE_TEXT") (V.const "Notes");
       (module Toolbar);
-      W.text_area ~rows:8 ~value:(V.from_model Fun.id)
+      confirm_close;
+      W.text_area ~rows:8
+        ~value:(V.from_model (fun m -> m.text))
         ~on_change:(fun text -> Edit text)
         ();
     ]
 
 let () =
-  App.run ~title:"BUI notes" ~width:420 ~height:250 ~init:initial ~update view
+  App.run ~title:"BUI notes" ~width:420 ~height:280 ~init:initial ~update
+    ~on_close_request:Close view

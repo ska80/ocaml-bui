@@ -465,7 +465,7 @@ module App : sig
   val run :
     ?gpu:bool -> ?theme:('model, Theme.t) Value.t -> ?shortcuts:(Shortcut.t * 'msg) list ->
     ?on_ready:('msg Inbox.t -> unit) ->
-    ?on_resize:(width:int -> height:int -> 'msg) ->
+    ?on_resize:(width:int -> height:int -> 'msg) -> ?on_close_request:'msg ->
     title:string -> width:int -> height:int -> init:'model ->
     update:('model -> 'msg -> 'model action) -> ('model, 'msg) element -> unit
   (** Run one native window on the main thread, until it closes or [update]
@@ -480,7 +480,9 @@ module App : sig
       this function so the loop can run. [on_resize] sends a message for
       the initial window size and for later changes. It receives the size
       reported by the native host, in pixels on X11. Intermediate sizes
-      within one native turn can be skipped. *)
+      within one native turn can be skipped. If you set [on_close_request],
+      a native close request sends that message instead of closing the window.
+      Return [Quit] from [update] to close it. *)
 end
 
 module Offscreen : sig

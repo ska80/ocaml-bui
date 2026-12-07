@@ -69,6 +69,5 @@
    (setenv BUI_WINDOW_BACKEND x11
     (setenv BUI_GPU 0
      (setenv BUI_UI_SCALE 1
-      (progn
-       (run timeout -k 2s 10s ./%{dep:test_inbox_x11.exe})
-       (run timeout -k 2s 10s ./%{dep:test_inbox_x11.bc}))))))))
+      (run sh %{dep:run_x11_checks.sh} %{dep:send_close_x11.c}
+       ./%{dep:test_inbox_x11.exe} ./%{dep:test_inbox_x11.bc})))))))

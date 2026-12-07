@@ -85,8 +85,49 @@ let test_window_size () =
     view;
   assert !finished
 
+let test_window_close helper =
+  let title suffix =
+    Printf.sprintf "BUI %s close test %d" suffix (Unix.getpid ())
+  in
+  let send_close title =
+    let pid =
+      Unix.create_process helper [| helper; title |] Unix.stdin Unix.stdout
+        Unix.stderr
+    in
+    match Unix.waitpid [] pid with
+    | _, Unix.WEXITED 0 -> ()
+    | _ -> failwith "Could not send the native close request"
+  in
+  let view () = Widget.label (Value.const "Window close test") in
+  let default_title = title "default" in
+  App.run ~gpu:false ~title:default_title ~width:320 ~height:80 ~init:()
+    ~update:(fun () () -> failwith "Unexpected message for default close")
+    ~on_ready:(fun _ -> send_close default_title)
+    (view ());
+  let watched_title = title "watched" in
+  let finished = ref false in
+  let update requests () =
+    if requests = 0 then (
+      send_close watched_title;
+      App.Continue 1)
+    else (
+      assert (requests = 1);
+      finished := true;
+      App.Quit)
+  in
+  App.run ~gpu:false ~title:watched_title ~width:320 ~height:80 ~init:0 ~update
+    ~on_ready:(fun _ -> send_close watched_title)
+    ~on_close_request:() (view ());
+  assert !finished
+
 let () =
+  let helper =
+    match Array.to_list Sys.argv with
+    | [ _; helper ] -> helper
+    | _ -> failwith "Run this test with the @runtest-x11 target"
+  in
   test_window_size ();
+  test_window_close helper;
   run_session ~fail_on_finish:false;
   run_session ~fail_on_finish:true;
-  print_endline "BUI X11 window size and inbox tests passed"
+  print_endline "BUI X11 window size, close, and inbox tests passed"

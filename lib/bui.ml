@@ -71,6 +71,7 @@ module Native = struct
     = "ocaml_bui_open_window"
 
   external watch_window_size : session -> int -> unit = "ocaml_bui_watch_window_size"
+  external watch_window_close : session -> int -> unit = "ocaml_bui_watch_window_close"
   external window_open : session -> bool = "ocaml_bui_window_open"
   external wait : session -> unit = "ocaml_bui_wait"
   external inbox_enable : unit -> unit = "ocaml_bui_inbox_enable"
@@ -1078,7 +1079,7 @@ let check_shortcuts shortcuts =
       invalid (Printf.sprintf "Duplicate shortcut %S." combo);
     Hashtbl.add seen combo ()) shortcuts
 
-let mount session ?theme ?on_resize ~shortcuts initial update view =
+let mount session ?theme ?on_resize ?on_close_request ~shortcuts initial update view =
   check_shortcuts shortcuts;
   let runtime = { native = session; listeners = Hashtbl.create 16; next_id = 0 } in
   let root = mount_scope ?theme runtime initial None (spec view) in
@@ -1092,6 +1093,9 @@ let mount session ?theme ?on_resize ~shortcuts initial update view =
     let id = register runtime (Listen (Native.Window_resize, fun (width, height) ->
       resize ~width ~height)) in
     Native.watch_window_size session id) on_resize;
+  Option.iter (fun message ->
+    let id = register runtime (Listen (Native.Click, fun () -> message)) in
+    Native.watch_window_close session id) on_close_request;
   { session; update; refresh = root.refreshes;
     listeners = runtime.listeners; model = initial; stopped = false }
 
@@ -1207,11 +1211,12 @@ module App = struct
   module Inbox = Inbox
   type nonrec 'model action = 'model action = Continue of 'model | Quit
 
-  let run ?gpu ?theme ?(shortcuts = []) ?on_ready ?on_resize ~title ~width ~height ~init ~update view =
+  let run ?gpu ?theme ?(shortcuts = []) ?on_ready ?on_resize ?on_close_request
+      ~title ~width ~height ~init ~update view =
     dimensions width height;
     no_nul title;
     with_session (fun session ->
-      let state = mount session ?theme ?on_resize ~shortcuts init update view in
+      let state = mount session ?theme ?on_resize ?on_close_request ~shortcuts init update view in
       Native.open_window session title width height gpu;
       let rec loop inbox =
         Native.wait session;
