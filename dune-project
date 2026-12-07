@@ -2,6 +2,8 @@
 
 (name bui)
 
+(version 1.0.0)
+
 (source
  (github ska80/ocaml-bui))
 
