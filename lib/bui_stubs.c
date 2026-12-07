@@ -45,7 +45,8 @@ enum event_tag {
     EVENT_RENAME,
     EVENT_INDEX,
     EVENT_EXPANDED,
-    EVENT_RESIZED
+    EVENT_RESIZED,
+    EVENT_FOCUSED
 };
 
 struct tree_entry {
@@ -78,6 +79,7 @@ struct event {
     union {
         double number;
         bool   expanded;
+        bool   focused;
         struct {
             int width, height;
         } size;
@@ -92,8 +94,8 @@ struct session {
     BKNode*    root;
     BKContext* context;
     BKWindow*  window;
-    intnat     resize_id, close_id;
-    int        last_width, last_height;
+    intnat     resize_id, close_id, focus_id;
+    int        last_width, last_height, last_focus;
 
     BuiRaster* raster;
     float      previous_scale;
@@ -145,8 +147,10 @@ CAMLprim value ocaml_bui_create(value unit) {
         caml_raise_out_of_memory();
     }
 
-    Session_val(handle)->resize_id = -1;
-    Session_val(handle)->close_id  = -1;
+    Session_val(handle)->resize_id  = -1;
+    Session_val(handle)->close_id   = -1;
+    Session_val(handle)->focus_id   = -1;
+    Session_val(handle)->last_focus = -1;
     atomic_init(&Session_val(handle)->posted, false);
     return handle;
 }
@@ -1162,6 +1166,9 @@ CAMLprim value ocaml_bui_next_event(value handle) {
         block           = caml_alloc_small(3, EVENT_RESIZED);
         Field(block, 1) = Val_int(event.payload.size.width);
         Field(block, 2) = Val_int(event.payload.size.height);
+    } else if (event.tag == EVENT_FOCUSED) {
+        block           = caml_alloc_small(2, EVENT_FOCUSED);
+        Field(block, 1) = Val_bool(event.payload.focused);
     } else {
         if (event.tag == EVENT_TEXT || event.tag == EVENT_RENAME) {
             const size_t length = event.payload.text.length;
@@ -1244,6 +1251,25 @@ CAMLprim value ocaml_bui_watch_window_close(value handle, value id) {
     return Val_unit;
 }
 
+CAMLprim value ocaml_bui_watch_window_focus(value handle, value id) {
+    Session_val(handle)->focus_id = Long_val(id);
+    return Val_unit;
+}
+
+static void emit_window_focus(void* data, BKWindow* window, int active) {
+    (void)window;
+    struct session* s       = data;
+    const int       focused = active != 0;
+    if (s->last_focus == focused || s->event_oom) {
+        return;
+    }
+
+    s->last_focus         = focused;
+    struct event event    = {.id = s->focus_id, .tag = EVENT_FOCUSED};
+    event.payload.focused = focused != 0;
+    push_event(s, event, NULL);
+}
+
 static int emit_close_request(void* data, BKWindow* window) {
     (void)window;
     struct session* s = data;
@@ -1289,8 +1315,12 @@ CAMLprim value ocaml_bui_open_window(value handle, value title, value width, val
     if (Is_block(gpu)) {
         BK_window_set_gpu(s->window, Bool_val(Field(gpu, 0)));
     }
-    if (s->close_id >= 0) {
-        const BKWindowCallbacks callbacks = {.data = s, .on_close = emit_close_request};
+    if (s->close_id >= 0 || s->focus_id >= 0) {
+        const BKWindowCallbacks callbacks = {
+            .data     = s,
+            .on_close = s->close_id >= 0 ? emit_close_request : NULL,
+            .on_focus = s->focus_id >= 0 ? emit_window_focus : NULL,
+        };
         BK_window_set_callbacks(s->window, &callbacks);
     }
 

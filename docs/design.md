@@ -91,6 +91,13 @@ loop returns. Use `App.Continue` to keep the window open or `App.Quit` to close 
 If you omit `~on_close_request`, the window host closes the window directly. `App.Quit` does not
 send another close request.
 
+## Window focus messages
+
+`App.run ~on_focus_change` sends a message when the native window gains or loses keyboard focus.
+The callback receives `true` for a gain and `false` for a loss. The binding skips repeated reports
+of the same state. OCaml receives the messages after native input returns. A headless view has no
+native window focus messages.
+
 ## Keyboard shortcuts
 
 A shortcut pairs a key combination with a message. `Shortcut.make` takes a key and optional Ctrl,

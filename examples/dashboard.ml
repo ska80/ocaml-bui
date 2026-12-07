@@ -3,17 +3,27 @@ open Bui
 module W = Widget
 module V = Value
 
-type state = { clicks : int; enabled : bool; amount : float }
-type message = Increment | Reset | Enable of bool | Set_amount of float | Close
+type state = { clicks : int; enabled : bool; amount : float; focused : bool option }
+type message =
+  | Increment | Reset | Enable of bool | Set_amount of float | Focus of bool | Close
 
-let init = { clicks = 0; enabled = true; amount = 35. }
+let init = { clicks = 0; enabled = true; amount = 35.; focused = None }
 
 let update model = function
   | Increment -> App.Continue { model with clicks = model.clicks + 1 }
-  | Reset -> App.Continue init
+  | Reset -> App.Continue { init with focused = model.focused }
   | Enable enabled -> App.Continue { model with enabled }
   | Set_amount amount -> App.Continue { model with amount }
+  | Focus focused -> App.Continue { model with focused = Some focused }
   | Close -> App.Quit
+
+let status model =
+  let focus = match model.focused with
+    | None -> ""
+    | Some true -> "   |   Focused"
+    | Some false -> "   |   Not focused"
+  in
+  Printf.sprintf "Clicks: %d%s" model.clicks focus
 
 let increment_key = Shortcut.make ~ctrl:true (Shortcut.Letter 'i')
 let reset_key = Shortcut.make ~ctrl:true (Shortcut.Letter 'r')
@@ -50,7 +60,7 @@ let view : (state, message) element =
         ~menus:[ "Actions", actions;
                  "Window", [Menu.action ?icon:(Icon.of_name "CANCEL")
                               ~label:"Close" ~shortcut:close_key Close] ]
-        ~status:(V.from_model (fun m -> Printf.sprintf "Clicks: %d" m.clicks)) ();
+        ~status:(V.from_model status) ();
       W.row ~spacing:8
         [ W.button ~text:"Add one" ~on_click:Increment ();
           W.button ~text:"Reset" ~on_click:Reset () ];
@@ -69,7 +79,8 @@ let snapshot path =
 
 let () =
   match Array.to_list Sys.argv with
-  | [_] -> App.run ~gpu:true ~shortcuts ~title:"BUI dashboard" ~width ~height ~init ~update view
+  | [_] -> App.run ~gpu:true ~shortcuts ~title:"BUI dashboard" ~width ~height ~init ~update
+      ~on_focus_change:(fun focused -> Focus focused) view
   | [_; "--ppm"; path] -> snapshot path
   | _ ->
       prerr_endline "Usage: dashboard [--ppm FILE]";

@@ -93,10 +93,11 @@ bytecode:
 opam exec -- dune build --force @runtest-x11
 ```
 
-The tests make sure that the initial window size arrives once, even if the layout changes.  They
-compile a small C helper to send X11 close requests. They test default closing and a close handler
-that keeps the window open. They also test that background messages wake an idle window and that the
-inbox closes after `Quit` or an exception.
+The tests make sure that the initial window size arrives once, even if the layout changes. They
+compile a small C helper to send X11 close requests and focus events. They test default closing, a
+close handler that keeps the window open, and that repeated focus events do not send duplicate
+messages. They also test that background messages wake an idle window and that the inbox closes
+after `Quit` or an exception.
 
 ## Replay a property test
 

@@ -466,7 +466,7 @@ module App : sig
     ?gpu:bool -> ?theme:('model, Theme.t) Value.t -> ?shortcuts:(Shortcut.t * 'msg) list ->
     ?on_ready:('msg Inbox.t -> unit) ->
     ?on_resize:(width:int -> height:int -> 'msg) -> ?on_close_request:'msg ->
-    title:string -> width:int -> height:int -> init:'model ->
+    ?on_focus_change:(bool -> 'msg) -> title:string -> width:int -> height:int -> init:'model ->
     update:('model -> 'msg -> 'model action) -> ('model, 'msg) element -> unit
   (** Run one native window on the main thread, until it closes or [update]
       returns [Quit]. Width and height are in logical pixels (1 to 4096).
@@ -482,7 +482,9 @@ module App : sig
       reported by the native host, in pixels on X11. Intermediate sizes
       within one native turn can be skipped. If you set [on_close_request],
       a native close request sends that message instead of closing the window.
-      Return [Quit] from [update] to close it. *)
+      Return [Quit] from [update] to close it. [on_focus_change] receives [true]
+      when the native window gains keyboard focus and [false] when it loses
+      focus. It reports only native notifications and skips repeats. *)
 end
 
 module Offscreen : sig

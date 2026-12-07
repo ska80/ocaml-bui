@@ -24,6 +24,7 @@ module Native = struct
     | File_result : string option event_kind
     | File_results : string list option event_kind
     | Window_resize : (int * int) event_kind
+    | Window_focus : bool event_kind
 
   (* Only the C stubs construct these events. *)
   type event =
@@ -33,6 +34,7 @@ module Native = struct
     | Index of int * int
     | Expanded of int * int * bool
     | Resized of int * int * int
+    | Focused of int * bool
   [@@warning "-37"]
 
   external version : unit -> string = "ocaml_bui_version"
@@ -72,6 +74,7 @@ module Native = struct
 
   external watch_window_size : session -> int -> unit = "ocaml_bui_watch_window_size"
   external watch_window_close : session -> int -> unit = "ocaml_bui_watch_window_close"
+  external watch_window_focus : session -> int -> unit = "ocaml_bui_watch_window_focus"
   external window_open : session -> bool = "ocaml_bui_window_open"
   external wait : session -> unit = "ocaml_bui_wait"
   external inbox_enable : unit -> unit = "ocaml_bui_inbox_enable"
@@ -1079,7 +1082,8 @@ let check_shortcuts shortcuts =
       invalid (Printf.sprintf "Duplicate shortcut %S." combo);
     Hashtbl.add seen combo ()) shortcuts
 
-let mount session ?theme ?on_resize ?on_close_request ~shortcuts initial update view =
+let mount session ?theme ?on_resize ?on_close_request ?on_focus_change
+    ~shortcuts initial update view =
   check_shortcuts shortcuts;
   let runtime = { native = session; listeners = Hashtbl.create 16; next_id = 0 } in
   let root = mount_scope ?theme runtime initial None (spec view) in
@@ -1096,6 +1100,9 @@ let mount session ?theme ?on_resize ?on_close_request ~shortcuts initial update 
   Option.iter (fun message ->
     let id = register runtime (Listen (Native.Click, fun () -> message)) in
     Native.watch_window_close session id) on_close_request;
+  Option.iter (fun focus ->
+    let id = register runtime (Listen (Native.Window_focus, focus)) in
+    Native.watch_window_focus session id) on_focus_change;
   { session; update; refresh = root.refreshes;
     listeners = runtime.listeners; model = initial; stopped = false }
 
@@ -1117,6 +1124,7 @@ let to_message : type msg. msg listener -> Native.event -> msg =
     | Native.File_results, Native.Text (_, paths) -> f (Some (String.split_on_char '\000' paths))
     | Native.File_results, Native.Clicked _ -> f None
     | Native.Window_resize, Native.Resized (_, width, height) -> f (width, height)
+    | Native.Window_focus, Native.Focused (_, focused) -> f focused
     | _ -> failwith "Bui: The C kit returned an unexpected event payload."
 
 module Inbox = struct
@@ -1188,7 +1196,8 @@ let dispatch ?inbox state =
     | Native.Empty -> (match posted with None -> finish changed | Some batch -> drain_posted batch changed)
     | (Native.Clicked id | Native.Number (id, _) | Native.Text (id, _)
       | Native.Color (id, _) | Native.Rename (id, _, _) | Native.Index (id, _)
-      | Native.Expanded (id, _, _) | Native.Resized (id, _, _)) as event ->
+      | Native.Expanded (id, _, _) | Native.Resized (id, _, _)
+      | Native.Focused (id, _)) as event ->
         match Hashtbl.find state.listeners id with
         | exception Not_found -> drain_native changed
         | listener ->
@@ -1212,11 +1221,12 @@ module App = struct
   type nonrec 'model action = 'model action = Continue of 'model | Quit
 
   let run ?gpu ?theme ?(shortcuts = []) ?on_ready ?on_resize ?on_close_request
-      ~title ~width ~height ~init ~update view =
+      ?on_focus_change ~title ~width ~height ~init ~update view =
     dimensions width height;
     no_nul title;
     with_session (fun session ->
-      let state = mount session ?theme ?on_resize ?on_close_request ~shortcuts init update view in
+      let state = mount session ?theme ?on_resize ?on_close_request ?on_focus_change
+        ~shortcuts init update view in
       Native.open_window session title width height gpu;
       let rec loop inbox =
         Native.wait session;

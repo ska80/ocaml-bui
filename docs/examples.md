@@ -89,7 +89,7 @@ shortcuts](design.md#keyboard-shortcuts) for the rules.
 
 In the dashboard menu bar, open Actions. It offers Add one and Reset, plus a Slider submenu. The
 Reset entry shows Ctrl+R and sends the same `Reset` message as the shortcut. Open Window to close
-the app. The click count appears at the right of the menu bar.
+the app. The click count and window focus state appear at the right of the menu bar.
 
 ```ocaml
 let reset_key = Shortcut.make ~ctrl:true (Shortcut.Letter 'r')
@@ -104,7 +104,7 @@ let actions =
 let bar =
   Widget.menu_bar
     ~menus:[ ("Actions", actions); ("Window", [ Menu.action ~label:"Close" Close ]) ]
-    ~status:(Value.from_model (fun m -> Printf.sprintf "Clicks: %d" m.clicks)) ()
+    ~status:(Value.from_model status) ()
 ```
 
 `Icon.of_name` adds icons beside the menu labels. For a stand-alone button, pass `~text:"Actions"`
@@ -112,6 +112,9 @@ and `~items:actions` to `Widget.menu_button`.
 
 The shortcut hint is only text on the menu. Pass `(reset_key, Reset)` in `~shortcuts` to bind
 Ctrl+R. See [Menu buttons](widgets.md#menu-buttons) for menu navigation.
+
+The Dashboard uses `App.run ~on_focus_change:(fun focused -> Focus focused)`. Switch to another
+window to see Not focused in the status text. Returning to the Dashboard shows Focused.
 
 ## Add a text field and a dropdown
 
