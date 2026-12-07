@@ -157,6 +157,68 @@ let test_window_focus helper =
     (Widget.label (Value.const "Window focus test"));
   assert !finished
 
+type shutdown = Quit | Update_error | Native_close
+
+let run_shutdown_case helper previous shutdown =
+  let module Gate = Semaphore.Binary in
+  let start_posting = Gate.make false in
+  let first_post = Gate.make false in
+  let worker = ref None in
+  let joined = ref None in
+  let handled_shutdown = ref false in
+  let title = Printf.sprintf "BUI inbox shutdown test %d" (Unix.getpid ()) in
+  let produce inbox () =
+    Gate.acquire start_posting;
+    let accepted =
+      Fun.protect ~finally:(fun () -> Gate.release first_post) (fun () ->
+          Inbox.post inbox `Pending)
+    in
+    let rec post_more count =
+      if Inbox.post inbox `Pending then (
+        (* Limit queue growth if the window fails to close. *)
+        if count mod 32 = 0 then Unix.sleepf 0.001;
+        post_more (count + 1))
+    in
+    if accepted then post_more 1;
+    (inbox, accepted)
+  in
+  let on_ready inbox =
+    Option.iter (fun old -> assert (not (Inbox.post old `Pending))) previous;
+    assert (Inbox.post inbox `Shutdown);
+    worker := Some (Domain.spawn (produce inbox))
+  in
+  let update () = function
+    | `Pending -> failwith "Delivered a pending message during shutdown"
+    | `Shutdown ->
+        (* The first pending message arrives after this batch's inbox snapshot. *)
+        Gate.release start_posting;
+        Gate.acquire first_post;
+        handled_shutdown := true;
+        (match shutdown with
+        | Quit -> App.Quit
+        | Update_error -> raise Update_failed
+        | Native_close ->
+            send_window_event helper "close" title;
+            App.Continue ())
+  in
+  Fun.protect
+    ~finally:(fun () ->
+      (* Release the producer if the window closed before handling Shutdown. *)
+      Gate.release start_posting;
+      joined := Option.map Domain.join !worker)
+    (fun () ->
+      match
+        App.run ~gpu:false ~title ~width:320 ~height:80 ~init:() ~update ~on_ready
+          (Widget.label (Value.const "Inbox shutdown test"))
+      with
+      | () when shutdown <> Update_error -> ()
+      | exception Update_failed when shutdown = Update_error -> ()
+      | () -> failwith "Expected an exception from update");
+  assert !handled_shutdown;
+  let inbox, accepted = Option.get !joined in
+  assert accepted;
+  Some inbox
+
 let () =
   let helper =
     match Array.to_list Sys.argv with
@@ -168,4 +230,10 @@ let () =
   test_window_focus helper;
   run_session ~fail_on_finish:false;
   run_session ~fail_on_finish:true;
-  print_endline "BUI X11 window size, close, focus, and inbox tests passed"
+  let previous = ref None in
+  for _ = 1 to 4 do
+    previous :=
+      List.fold_left (run_shutdown_case helper) !previous
+        [ Quit; Update_error; Native_close ]
+  done;
+  print_endline "BUI X11 window size, close, focus, inbox, and shutdown tests passed"
