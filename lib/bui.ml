@@ -395,6 +395,7 @@ type ('model, 'msg) spec = {
   children : ('model, 'msg) children;
   row_weight : ('model, int) Value.t option;
   requested_size : (('model, int) Value.t option * ('model, int) Value.t option) option;
+  visibility : ('model, bool) Value.t option;
 }
 and ('model, 'msg) children =
   | Fixed of ('model, 'msg) spec list
@@ -461,7 +462,7 @@ let listen mounting node kind to_message =
 
 module Widget = struct
   let node_spec kind install children =
-    { kind; install; children; row_weight = None; requested_size = None }
+    { kind; install; children; row_weight = None; requested_size = None; visibility = None }
 
   let layout kind ?padding ?spacing children =
     let valid n =
@@ -485,6 +486,9 @@ module Widget = struct
 
   let row_weight weight child =
     element { (spec child) with row_weight = Some weight }
+
+  let visible show child =
+    element { (spec child) with visibility = Some show }
 
   let size_request ?width ?height child =
     match width, height with
@@ -863,7 +867,11 @@ module Widget = struct
       bind_choice m n ~name ~equal ~kind:Native.Tab_change choices
         (Native.select_tab n) selected on_change
     in
-    let children = List.map (fun (_, _, page) -> spec page) pages in
+    let children = List.map (fun (_, _, page) ->
+      let child = spec page in
+      if Option.is_some child.visibility then
+        invalid "Set visibility on a child within a tab page, not on the page itself.";
+      child) pages in
     element (node_spec kind install (Fixed children))
 
   let tabs ~equal ~pages ~selected ~on_change () =
@@ -964,9 +972,8 @@ module Widget = struct
     in
     (* The kit's raw panel can change sibling states without an event during
        a drag. The model controls this body instead, without remounting it. *)
-    let install m n = property m expanded (set_bool n "visible") in
-    let body = node_spec "box" install (Fixed [ spec child ]) in
-    layout "column" ~spacing:0 (Fixed [ spec header; body ])
+    let body = visible expanded (box [ child ]) in
+    layout "column" ~spacing:0 (Fixed [ spec header; spec body ])
 
   let progress fraction =
     leaf "progress" (fun m n ->
@@ -1026,6 +1033,7 @@ let rec mount_scope ?theme runtime initial parent description =
         if value < 0 || value > max_dimension then
           invalid "Row weight must be in 0 to 4096.";
         Native.set_number node "weight" (float_of_int value))) s.row_weight;
+    Option.iter (fun show -> property scope show (set_bool node "visible")) s.visibility;
     (match s.children with
      | Fixed [] -> ()
      | Fixed children ->

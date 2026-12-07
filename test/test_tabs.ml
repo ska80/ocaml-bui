@@ -196,7 +196,12 @@ let test_invalid_pages () =
   expect_invalid (fun () ->
       tabs [ (First, "A", field ()); (Second, "A", field ()) ] First);
   expect_invalid (fun () -> tabs [ (First, "", field ()) ] First);
+  let hidden = W.visible (V.const false) (field ()) in
+  expect_invalid (fun () -> tabs [ (First, "A", hidden) ] First);
   let keep () _ = App.Continue () in
+  with_view () keep
+    (tabs [ (First, "A", W.column [ hidden ]) ] First)
+    (fun t -> assert (Offscreen.render t > 0));
   expect_invalid (fun () ->
       with_view () keep (tabs [ (First, "A", field ()) ] Missing) ignore);
   with_view () keep

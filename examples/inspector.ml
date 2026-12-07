@@ -51,11 +51,12 @@ let appearance =
            ~value:(V.from_model (fun m -> m.show_grid))
            ~on_change:(fun checked -> Grid checked)
            ();
-         W.int_input ~label:"Grid spacing" ~min:1 ~max:128
-           ~enabled:(V.from_model (fun m -> m.show_grid))
-           ~value:(V.from_model (fun m -> m.grid_spacing))
-           ~on_change:(fun spacing -> Grid_spacing spacing)
-           ();
+         W.visible
+           (V.from_model (fun m -> m.show_grid))
+           (W.int_input ~label:"Grid spacing" ~min:1 ~max:128
+              ~value:(V.from_model (fun m -> m.grid_spacing))
+              ~on_change:(fun spacing -> Grid_spacing spacing)
+              ());
          W.float_input ~label:"Opacity" ~min:0. ~max:1. ~step:0.05 ~precision:2
            ~value:(V.from_model (fun m -> m.opacity))
            ~on_change:(fun opacity -> Opacity opacity)

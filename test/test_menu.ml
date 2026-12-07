@@ -155,6 +155,30 @@ let test_remove_open_bar () =
       Offscreen.keys t [ Down; Enter ];
       assert (not (Offscreen.model t)))
 
+let test_hide_open_menu () =
+  let menu =
+    W.menu_button ~text:"Actions" ~items:[ M.action ~label:"Run" `Run ] ()
+  in
+  let view = W.column [ W.visible (Value.from_model fst) menu ] in
+  let update (shown, runs) = function
+    | `Show shown -> App.Continue (shown, runs)
+    | `Run -> App.Continue (shown, runs + 1)
+  in
+  with_view (true, 0) update view (fun t ->
+      let inbox = Offscreen.inbox t in
+      let show shown =
+        assert (App.Inbox.post inbox (`Show shown));
+        Offscreen.flush t
+      in
+      open_menu t;
+      show false;
+      Offscreen.keys t [ Down; Enter ];
+      assert (Offscreen.model t = (false, 0));
+      show true;
+      open_menu t;
+      Offscreen.keys t [ Down; Enter ];
+      assert (Offscreen.model t = (true, 1)))
+
 let test_icons () =
   let snapshots ?button ?action ?submenu () =
     let menu =
@@ -206,6 +230,7 @@ let () =
   test_remove_open_menu ();
   test_bar_actions_and_status ();
   test_remove_open_bar ();
+  test_hide_open_menu ();
   test_icons ();
   test_validation ();
   print_endline "BUI menu tests passed"

@@ -63,6 +63,12 @@ be from 1 to 4096 pixels. Pass `Value.const` for a fixed request or `Value.from_
 later. BUI still assigns the actual size. For example, a row uses a child's requested width when its
 weight is zero.
 
+Use `Widget.visible` with a boolean `Value.t` to hide or show a widget without removing it.  Rows,
+columns, and grids lay out the remaining children without reserving space for it. Hiding clears
+keyboard focus and closes the widget's popups. Hidden widgets still read model-dependent
+properties. Tabs control their page roots. To hide content on a tab, apply `Widget.visible` to a
+child inside the page.
+
 A `grid` places its children in list order, from left to right across each row. Set `~columns` from
 1 to 4096. BUI uses the same width for every column and its own gaps between cells. A partial final
 row leaves the unused cells empty. To add padding, place the grid inside a `box` or a `column`.

@@ -186,6 +186,14 @@ module Widget : sig
       width without replacing the child. If applied twice, the outer weight
       replaces the inner one. *)
 
+  val visible : ('model, bool) Value.t -> ('model, 'msg) element ->
+    ('model, 'msg) element
+  (** Hide or show an element without remounting it. Hiding clears focus
+      and closes its popups. Hidden children take no layout space in rows,
+      columns, or grids. If applied twice, the outer value takes precedence.
+      Tabs control their own pages' visibility. Use this on a child within a
+      page. Passing a page that sets its own visibility raises [Invalid_argument]. *)
+
   val size_request :
     ?width:('model, int) Value.t -> ?height:('model, int) Value.t ->
     ('model, 'msg) element -> ('model, 'msg) element
