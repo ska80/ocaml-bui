@@ -31,7 +31,7 @@
  (deps test_image_decode.exe test_image_decode.bc ../lib/dllbui_stubs.so (env_var LD_LIBRARY_PATH))
  (action
   (setenv CAML_LD_LIBRARY_PATH ../lib
-   (run timeout -k 2s 10s %{test}))))
+   (run timeout -k 2s 10s ./%{test}))))
 
 (test
  (name test_theme)

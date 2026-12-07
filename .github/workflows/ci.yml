@@ -1,0 +1,46 @@
+name: Linux build and install
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: OCaml 5.5.2 / Dune 3.25.0
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake ninja-build pkg-config \
+            libx11-dev libgl1 libegl1 libgl1-mesa-dri xauth xvfb
+
+      - uses: ocaml/setup-ocaml@v3
+        with:
+          ocaml-compiler: '5.5.2'
+
+      - name: Install OCaml dependencies
+        run: |
+          opam pin add --yes --no-action --kind=version dune 3.25.0
+          opam pin add --yes --no-action --kind=version dune-configurator 3.25.0
+          opam install --yes --deps-only --with-test .
+
+      - name: Build the pinned BUI C kit
+        run: ./scripts/build-bui.sh
+
+      - name: Build the examples
+        run: opam exec -- dune build @all @install
+
+      - name: Test the package and an installed consumer
+        run: opam exec -- ./scripts/check-package.sh
+
+      - name: Test X11 windows
+        run: |
+          xvfb-run -a env BUI_WINDOW_BACKEND=x11 ctest --test-dir .bui/build \
+            --output-on-failure -R '^(bui_window_smoke|bui_gpu_start_test|bui_damage_test|bui_ime_test)$'
+          xvfb-run -a opam exec -- dune build --force @runtest-x11

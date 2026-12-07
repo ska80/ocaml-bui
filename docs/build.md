@@ -1,8 +1,8 @@
 # Build on Linux
 
 Run these commands from the root of this repository. The build uses the [BUI v0.6.0
-release](https://github.com/ppmpreetham/BUI/releases/tag/v0.6.0). The tests passed on Linux x86-64
-with OCaml 5.5.2 and Dune 3.25.0.
+release](https://github.com/ppmpreetham/BUI/releases/tag/v0.6.0). Use OCaml 5.5.2 or a newer OCaml 5
+release. Use Dune and `dune-configurator` 3.25.0 or later.
 
 ## Build the C kit first
 
@@ -33,9 +33,9 @@ path, and version. The script does not install files outside this checkout.
 
 ## Build with opam and Dune
 
-Select an opam switch with OCaml 5. After you build the C kit, Dune finds `.bui/prefix/` in the
-checkout and records its library directory in the build. You do not need to export any paths to run
-the examples from this checkout.
+Select an opam switch with a supported OCaml version. After you build the C kit, Dune finds
+`.bui/prefix/` and records the kit's library path. You do not need to set any paths to run the
+examples from this checkout.
 
 ```sh
 opam install . --deps-only --with-test
@@ -65,10 +65,27 @@ If you use a separate BUI installation, set `PKG_CONFIG_PATH` to the directory w
 `bui-kit.pc`. If Linux cannot find its shared library, add the library directory to
 `LD_LIBRARY_PATH`. Dune uses `pkg-config` when the checkout does not contain the local kit.
 
+## Test the installed package
+
+If the C kit and test dependencies are ready, run this command:
+
+```sh
+opam exec -- ./scripts/check-package.sh
+```
+
+The script exports the current Git commit into a temporary directory without `.bui/prefix/`.  It
+builds and tests the package with the external kit. It then installs to a temporary prefix and runs
+a separate program against that copy in native code and bytecode. It does not install into your opam
+switch or include uncommitted source changes.
+
+Pass a commit or tag to test a different revision. Set `BUI_KIT_PREFIX` if the kit is not in
+`.bui/prefix/`. The Linux CI workflow runs this test and the X11 tests with OCaml 5.5.2 and Dune
+3.25.0.
+
 ## Run the native checks
 
-The script also builds the upstream C example and four C tests. If you have an X11 display, run the
-following tests. Window tests can skip when no display or GPU backend is available.
+The BUI build script also builds the upstream C example and four C tests. If you have an X11
+display, run the following tests. Window tests can skip when no display or GPU backend is available.
 
 ```sh
 BUI_WINDOW_BACKEND=x11 ctest --test-dir .bui/build --output-on-failure \

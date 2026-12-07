@@ -3,6 +3,7 @@
 /.bui/
 
 /_build/
+/compile_commands.json
 *.install
 
 *.ppm

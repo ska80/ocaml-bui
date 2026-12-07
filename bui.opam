@@ -1,6 +1,9 @@
 opam-version: "2.0"
 maintainer: "ocaml-bui contributors"
 authors: ["ocaml-bui contributors"]
+homepage: "https://github.com/ska80/ocaml-bui"
+bug-reports: "https://github.com/ska80/ocaml-bui/issues"
+dev-repo: "git+https://github.com/ska80/ocaml-bui.git"
 synopsis: "Typed, declarative OCaml 5 bindings to the BUI C kit"
 description: """
 Build BUI widget trees with first-class modules and handle input with typed
@@ -8,9 +11,9 @@ messages. Build the BUI v0.6.0 shared C kit before installing this package.
 See docs/build.md.
 """
 depends: [
-  "ocaml" {>= "5.0" & < "6.0"}
-  "dune" {>= "3.12"}
-  "dune-configurator" {build & >= "3.12"}
+  "ocaml" {>= "5.5.2" & < "6.0"}
+  "dune" {>= "3.25.0"}
+  "dune-configurator" {build & >= "3.25.0"}
   "conf-pkg-config" {build}
   "qcheck-core" {with-test & >= "0.25"}
 ]

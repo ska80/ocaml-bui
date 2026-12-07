@@ -1171,13 +1171,7 @@ module Inbox = struct
 
   let create endpoint = { mutex = Mutex.create (); messages = Queue.create (); endpoint }
 
-  (* Mutex.protect is not available in OCaml 5.0. Install the handler without
-     allocating after the lock, and unlock before re-raising. *)
-  let[@inline never] with_lock inbox f =
-    Mutex.lock inbox.mutex;
-    match f () with
-    | result -> Mutex.unlock inbox.mutex; result
-    | exception exn -> Mutex.unlock inbox.mutex; raise exn
+  let with_lock inbox f = Mutex.protect inbox.mutex f
 
   let post inbox message =
     with_lock inbox (fun () ->

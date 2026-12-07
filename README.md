@@ -9,6 +9,8 @@ include tabs, collapsible panels, list views, color swatches, and text inputs. Y
 an image without a display. The build and tests run on Linux. This is not a binding for the full BUI
 API.
 
+Use OCaml 5.5.2 or a newer OCaml 5 release. Use Dune 3.25.0 or later.
+
 - [Build the C kit and the OCaml bindings](docs/build.md)
 - [Read the design and ownership rules](docs/design.md)
 - [Keep widget identity as lists change](docs/identity.md)
