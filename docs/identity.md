@@ -1,19 +1,19 @@
 # Widget identity
 
-Identity lets the binding tell whether a widget is the same one after an update. In a keyed column,
-a key is a string that identifies one child. A key must be unique within its column. Two different
-columns can use the same key.
+Identity lets the binding tell whether a widget is the same one after an update. In a keyed row or
+column, a key is a string that identifies one child. Keys must be unique within their parent.  Two
+different parents can use the same key.
 
-`Widget.keyed_column` takes a `keys` function and an `item` function. `keys` reads the list of keys
-in display order from the model. `item` describes a child when its key first appears. If data for a
-child changes while its key stays, use `Value.from_model` to read the new data. Do not use a child's
-position as its key if it can move.
+`Widget.keyed_column` and `Widget.keyed_row` take a `keys` function and an `item` function.  `keys`
+reads the keys in display order from the model. `item` describes a child when its key first
+appears. If data for a child changes while its key stays, use `Value.from_model` to read the new
+data. Do not use a child's position as its key if it can move.
 
 ## Apply a new order
 
 The binding mounts the initial children and reads `keys` again after each batch of messages. A batch
-that ends in `Quit` does not change the tree. The binding makes sure that all keys in a column are
-unique before it changes that column. Duplicate keys raise `Invalid_argument`.
+that ends in `Quit` does not change the tree. The binding makes sure that the keys are unique before
+it changes that row or column. Duplicate keys raise `Invalid_argument`.
 
 If a key stays in the list, the binding keeps the same native child. If its position changes, the
 binding moves it within the same parent without detaching it. This keeps keyboard focus, the active
@@ -38,6 +38,6 @@ model-dependent properties for retained children. New children get their initial
 final model of the batch. The binding does not rebuild the root or recreate widgets that only
 moved. Each listed child stays mounted even if a scroll view hides it.
 
-Keyed columns can nest, but a move does not transfer a widget to a different parent. The root and
-all ordinary containers keep their declared structure. This contract does not yet cover arbitrary
+Keyed rows and columns can nest. A move keeps the widget in the same parent. The root and all
+ordinary containers keep their declared structure. This contract does not yet cover arbitrary
 replacement of a widget with a different type.

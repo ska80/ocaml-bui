@@ -172,10 +172,15 @@ module Widget : sig
     ?padding:int -> ?spacing:int -> ('model, 'msg) element list ->
     ('model, 'msg) element
 
+  val keyed_row :
+    ?padding:int -> ?spacing:int -> keys:('model -> string list) ->
+    item:(string -> ('model, 'msg) element) -> unit -> ('model, 'msg) element
+  (** Like [keyed_column], but the children are in a row from left to right. *)
+
   val row_weight : ('model, int) Value.t -> ('model, 'msg) element ->
     ('model, 'msg) element
-  (** Set an element's width weight inside a [row], without adding a widget.
-      Weights must be in 0 to 4096. Zero uses the child's requested width.
+  (** Set an element's width weight inside a [row] or [keyed_row], without
+      adding a widget. Weights must be in 0 to 4096. Zero uses the child's requested width.
       Positive weights divide the width that remains after padding, spacing,
       and zero-weight children. The default is 1. A model change adjusts
       width without replacing the child. If applied twice, the outer weight
@@ -185,8 +190,8 @@ module Widget : sig
     ?padding:int -> ?spacing:int -> ('model, 'msg) element list ->
     ('model, 'msg) element
   (** A column with a background and a border. [column], [keyed_column], [row],
-      and [box] take padding and spacing from 0 to 4096 pixels. Omit them for
-      BUI defaults. *)
+      [keyed_row], and [box] take padding and spacing from 0 to 4096 pixels.
+      Omit them for BUI defaults. *)
 
   val grid : columns:int -> ('model, 'msg) element list -> ('model, 'msg) element
   (** Lay out children left to right, then top to bottom, in equal-width

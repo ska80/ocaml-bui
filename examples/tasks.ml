@@ -88,6 +88,17 @@ module Tasks : Element with type model = state and type msg = message = struct
          (W.keyed_column ~spacing:4 ~keys:visible_keys ~item:task ()))
 end
 
+let filter_keys m = if m.query = "" then [ "query" ] else [ "query"; "clear" ]
+
+let filter_item = function
+  | "query" ->
+      W.search_input ~placeholder:"Filter by title"
+        ~value:(V.from_model (fun m -> m.query))
+        ~on_change:(fun query -> Filter query)
+        ()
+  | "clear" -> compact (W.button ~text:"Clear filter" ~on_click:(Filter "") ())
+  | _ -> assert false
+
 let view : (state, message) element =
   W.column ~padding:12 ~spacing:8
     [
@@ -97,14 +108,7 @@ let view : (state, message) element =
           W.button ~text:"Reverse" ~on_click:Reverse ();
           W.button ~text:"Close" ~on_click:Close ();
         ];
-      W.row ~spacing:8
-        [
-          W.search_input ~placeholder:"Filter by title"
-            ~value:(V.from_model (fun m -> m.query))
-            ~on_change:(fun query -> Filter query)
-            ();
-          compact (W.button ~text:"Clear filter" ~on_click:(Filter "") ());
-        ];
+      W.keyed_row ~spacing:8 ~keys:filter_keys ~item:filter_item ();
       (module Tasks);
     ]
 

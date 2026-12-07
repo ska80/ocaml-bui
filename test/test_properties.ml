@@ -331,45 +331,63 @@ let keyed_order =
   in
   let input = Gen.list_size (Gen.int_range 1 15) order in
   let show = Print.list Print.string in
-  Test.make
-    ~name:"Keyed columns keep the requested order and reuse surviving children"
-    ~count:100 ~print:(Print.list show) input (fun orders ->
-      let created = ref [] in
-      let item key =
-        created := key :: !created;
-        Widget.button ~text:key ~on_click:(Pick key) ()
-      in
-      let view =
-        Widget.column ~spacing:0
-          [
-            Widget.button ~text:"Advance" ~on_click:Advance ();
-            Widget.keyed_column ~spacing:0 ~keys:(fun m -> m.order) ~item ();
-          ]
-      in
-      let update model = function
-        | Advance -> (
-            match model.pending with
-            | order :: pending -> App.Continue { order; pending; picks = [] }
-            | [] -> assert false)
-        | Pick key -> App.Continue { model with picks = key :: model.picks }
-      in
-      let init = { order = []; pending = orders; picks = [] } in
-      Offscreen.with_view ~width:160 ~height:150 ~init ~update view (fun t ->
-          let step old next =
-            created := [];
-            click t;
-            check_equal "Child factories" show
-              (List.filter (fun key -> not (List.mem key old)) next)
-              (List.rev !created);
-            (* Click through all possible rows, including one always-empty row. *)
+  let check horizontal orders =
+    let axis = if horizontal then "Row" else "Column" in
+    let created = ref [] in
+    let item key =
+      created := key :: !created;
+      Widget.button ~text:key ~on_click:(Pick key) ()
+    in
+    let keys m = m.order in
+    let children =
+      if horizontal then Widget.keyed_row ~spacing:0 ~keys ~item ()
+      else Widget.keyed_column ~spacing:0 ~keys ~item ()
+    in
+    let view =
+      Widget.column ~spacing:0
+        [ Widget.button ~text:"Advance" ~on_click:Advance (); children ]
+    in
+    let update model = function
+      | Advance -> (
+          match model.pending with
+          | order :: pending -> App.Continue { order; pending; picks = [] }
+          | [] -> assert false)
+      | Pick key -> App.Continue { model with picks = key :: model.picks }
+    in
+    let init = { order = []; pending = orders; picks = [] } in
+    Offscreen.with_view ~width:160 ~height:150 ~init ~update view (fun t ->
+        let step old next =
+          created := [];
+          click t;
+          check_equal
+            (axis ^ " child factories")
+            show
+            (List.filter (fun key -> not (List.mem key old)) next)
+            (List.rev !created);
+          if horizontal then
+            let count = List.length next in
+            if count = 0 then Offscreen.click t ~x:12 ~y:30
+            else
+              for i = 0 to count - 1 do
+                Offscreen.click t ~x:(((i * 160) + 80) / count) ~y:30
+              done
+          else
             for i = 0 to 5 do
               Offscreen.click t ~x:12 ~y:(30 + (i * 20))
             done;
-            check_equal "Visible child order" show next
-              (List.rev (Offscreen.model t).picks);
-            next
-          in
-          ignore (List.fold_left step [] orders));
+          check_equal
+            (axis ^ " visible child order")
+            show next
+            (List.rev (Offscreen.model t).picks);
+          next
+        in
+        ignore (List.fold_left step [] orders))
+  in
+  Test.make
+    ~name:"Keyed rows and columns keep order and reuse surviving children"
+    ~count:100 ~print:(Print.list show) input (fun orders ->
+      check false orders;
+      check true orders;
       true)
 
 type tab_message = Select_tab of bool | Visit_page of bool

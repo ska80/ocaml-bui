@@ -200,24 +200,32 @@ it. The `task` function builds a row, and the text field reads its title by key.
 can change without changing the scroll view or toolbar.
 
 In Filter by title, type `draft` to show only tasks whose title starts with that text. The example
-ignores uppercase and lowercase differences for ASCII letters. Select Clear filter to show all rows
-again. Add task also clears the filter so that the new row is visible.
+ignores uppercase and lowercase differences for ASCII letters. Clear filter appears next to the
+search field when the query is not empty. Select it to show all rows again. Add task also clears the
+filter so that the new row is visible.
 
 ```ocaml
-Widget.row ~spacing:8
-  [ Widget.search_input ~placeholder:"Filter by title"
-      ~value:(Value.from_model (fun m -> m.query))
-      ~on_change:(fun query -> Filter query) ();
-    Widget.row_weight (Value.const 0)
-      (Widget.button ~text:"Clear filter" ~on_click:(Filter "") ()) ]
+let filter_keys m = if m.query = "" then [ "query" ] else [ "query"; "clear" ] in
+let filter_item = function
+  | "query" ->
+      Widget.search_input ~placeholder:"Filter by title"
+        ~value:(Value.from_model (fun m -> m.query))
+        ~on_change:(fun query -> Filter query) ()
+  | "clear" ->
+      Widget.row_weight (Value.const 0)
+        (Widget.button ~text:"Clear filter" ~on_click:(Filter "") ())
+  | _ -> assert false
+in
+Widget.keyed_row ~spacing:8 ~keys:filter_keys ~item:filter_item ()
 ```
 
-The zero weight keeps Clear filter at its requested width. The search field takes the remaining
-width. Each task row uses the same layout for its title field and Remove button.
+The search field keeps its key when the button appears or disappears. Adding the button does not
+interrupt typing. The zero weight keeps the button at its requested width. Each task row uses the
+same weights for its title field and Remove button.
 
 The `Filter` message stores the query in the model. The `visible_keys` function reads the query and
 returns the matching task keys. Matching rows stay mounted as the query changes. When a row returns,
-its title comes from the model. The search field keeps focus because it is outside the keyed column.
+its title comes from the model.
 
 ```ocaml
 Widget.scroll ~height_units:9

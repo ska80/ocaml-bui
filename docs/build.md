@@ -99,7 +99,7 @@ input. It also makes sure that the inbox rejects new messages after `Quit` or an
 
 QCheck2 generates input sequences and makes sure that their results match a small model.  [The
 property tests](../test/test_properties.ml) cover text and search edits, dropdowns, segmented
-choices, tabs, panel layout, scrolling, keyed lists, themes, swatches, list, grid, and tree
+choices, tabs, panel layout, scrolling, keyed layouts, themes, swatches, list, grid, and tree
 navigation, images, shortcuts, menus, numeric inputs, and posted messages. `qcheck-core` is only a
 test dependency. If you only want to build the library, omit `--with-test` and build `@install`
 instead of `@all`.

@@ -476,8 +476,14 @@ module Widget = struct
   let row_weight weight child =
     element { (spec child) with row_weight = Some weight }
 
+  let keyed_stack kind ?padding ?spacing ~keys ~item () =
+    layout kind ?padding ?spacing (Keyed (keys, fun key -> spec (item key)))
+
   let keyed_column ?padding ?spacing ~keys ~item () =
-    layout "column" ?padding ?spacing (Keyed (keys, fun key -> spec (item key)))
+    keyed_stack "column" ?padding ?spacing ~keys ~item ()
+
+  let keyed_row ?padding ?spacing ~keys ~item () =
+    keyed_stack "row" ?padding ?spacing ~keys ~item ()
 
   let grid ~columns children =
     if columns < 1 || columns > max_dimension then
@@ -954,7 +960,7 @@ let distinct_keys keys =
   let set = Hashtbl.create (List.length keys) in
   List.iter (fun key ->
     if Hashtbl.mem set key then
-      invalid (Printf.sprintf "Duplicate key %S in a keyed column." key);
+      invalid (Printf.sprintf "Duplicate key %S in a keyed layout." key);
     Hashtbl.add set key ()) keys;
   set
 

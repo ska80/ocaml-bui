@@ -12,7 +12,7 @@ let expect_invalid f =
   | exception Invalid_argument _ -> ()
   | _ -> failwith "Expected Invalid_argument"
 
-let test_focus () =
+let test_focus layout =
   let initial = ([ "a"; "b" ], [ ("a", ""); ("b", "") ]) in
   let created = ref [] and edits = ref [] in
   let item key =
@@ -32,19 +32,20 @@ let test_focus () =
       | "b", "x" -> ([ "a"; "b" ], ("a", "") :: values)
       | _ -> (order, values))
   in
-  with_view initial update (W.keyed_column ~spacing:0 ~keys:fst ~item ())
-    (fun t ->
+  with_view initial update (layout ~keys:fst ~item) (fun t ->
       click t;
       Offscreen.keys t [ Text "t" ];
       assert (fst (Offscreen.model t) = [ "b"; "a" ]);
-      (* The focused field moved to the second row. Keep typing without a click. *)
+      (* Render the new order before sending more input to the focused field. *)
+      Offscreen.resize t ~width:200 ~height:120;
       Offscreen.keys t [ Text "β"; Text "!" ];
       assert (fst (Offscreen.model t) = [ "b" ]);
       Offscreen.keys t [ Text "ignored" ];
       assert (snd (Offscreen.model t) = [ ("b", "") ]);
       click t;
       Offscreen.keys t [ Text "x" ];
-      (* A new first row was inserted. The focused second row still takes input. *)
+      (* A child was inserted before the focused field. Keep typing. *)
+      ignore (Offscreen.render t);
       Offscreen.keys t [ Text "y" ];
       assert (List.assoc "b" (snd (Offscreen.model t)) = "xy");
       click t;
@@ -148,8 +149,9 @@ let test_invalid_and_failed_updates () =
   with_view [ "ready" ] keep view (fun t -> assert (Offscreen.render t > 0))
 
 let () =
-  test_focus ();
+  test_focus (fun ~keys ~item -> W.keyed_column ~spacing:0 ~keys ~item ());
+  test_focus (fun ~keys ~item -> W.keyed_row ~spacing:0 ~keys ~item ());
   test_final_model_only ();
   test_nested_cleanup ();
   test_invalid_and_failed_updates ();
-  print_endline "BUI keyed column tests passed"
+  print_endline "BUI keyed layout tests passed"

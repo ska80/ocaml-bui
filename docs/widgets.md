@@ -8,6 +8,7 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | `column` | Children in top-to-bottom order | `column` |
 | `keyed_column` | A function that reads child keys and a function that describes each child | `column` |
 | `row` | Children in left-to-right order | `row` |
+| `keyed_row` | A function that reads child keys and a function that describes each child | `row` |
 | `box` | Children in a column with a background and border | `box` |
 | `grid` | Children arranged in a fixed number of equal-width columns | `grid` |
 | `scroll` | One child and an optional height in standard button heights | `scroll` |
@@ -39,18 +40,18 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | `tree_view` | Tree items with optional icons, a key function, an optional selection, and handlers for selection, rename, and expansion | `tree` |
 | `progress` | A fraction between `0.` and `1.` | `progress` |
 
-`column`, `keyed_column`, `row`, and `box` take optional `~padding` and `~spacing`. Padding is the
-space inside a container around its children. Spacing is the gap between children. Both use integer
-pixels from 0 to 4096. Omit them for BUI defaults. BUI calculates the sizes of child widgets.
+`column`, `keyed_column`, `row`, `keyed_row`, and `box` take optional `~padding` and `~spacing`.
+Padding is the space inside a container around its children. Spacing is the gap between children.
+Both use integer pixels from 0 to 4096. Omit them for BUI defaults. BUI calculates widget sizes.
 
-Use `keyed_column` if the list of children can change. Each child has a unique string key within
-that column. A child that moves keeps the same native widget. See [widget identity](identity.md) for
-how to choose keys and update child properties.
+Use `keyed_column` or `keyed_row` if the list of children can change. Each child has a unique string
+key within its parent. A child that moves keeps the same native widget. See [widget
+identity](identity.md) for how to choose keys and update child properties.
 
-Use `Widget.row_weight` on a direct child of `Widget.row` to control its width. The default weight
-is 1. A weight of 0 keeps the child's requested width. Positive weights divide the space left after
-padding, gaps, and zero-weight children. For example, weights 2 and 1 divide the remaining width
-into two thirds and one third.
+Use `Widget.row_weight` on a direct child of `Widget.row` or `Widget.keyed_row` to control its
+width. The default weight is 1. A weight of 0 keeps the child's requested width. Positive weights
+divide the space left after padding, gaps, and zero-weight children. For example, weights 2 and 1
+divide the remaining width into two thirds and one third.
 
 Pass `Value.const` for a fixed weight or `Value.from_model` to change it at runtime. A weight must
 be an integer from 0 to 4096. Changing it does not replace the child. If there is not enough room, a
