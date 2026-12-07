@@ -541,6 +541,8 @@ CAMLprim value ocaml_bui_decode_image(value data, value max_width, value max_hei
     if (mw < 1 || mw > 4096 || mh < 1 || mh > 4096) {
         caml_invalid_argument("Bui: Invalid image decode dimensions.");
     }
+    require_version();
+
     const size_t length = caml_string_length(data);
     if (length == 0) {
         CAMLreturn(Val_int(DECODE_INVALID));

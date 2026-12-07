@@ -20,9 +20,9 @@ once. To mount a tree is to create its native widgets. For each message, the upd
 receives the current model and returns `App.Continue model` or `App.Quit`. On `Quit`, the
 application stops and drops any remaining input for the session.
 
-`Value.const` sets a property at mount. `Value.from_model` reads a property at mount and after an
-input batch, unless the batch ends in `Quit`. A batch contains the messages that BUI provides before
-it returns control to OCaml. If the model value differs from the native value, the binding sets it
+`Value.const` sets a property at mount. `Value.from_model` reads a property at mount and after a
+batch that delivers messages and completes without `Quit`. A batch can include native input and
+messages from the inbox. If the model value differs from the native value, the binding sets it
 without sending another message. Model projections must not change state. Keep application state in
 the model that `update` returns.
 
@@ -48,9 +48,11 @@ events that a widget sends to OCaml. Each record attaches to a native node and s
 OCaml values. The binding clears these records before it frees a tree or removes a child.  BUI
 treats a non-null node reference as a mark of host ownership.
 
-`Offscreen.with_view` limits a raster session to a function call. Calls on the view fail after that
-function returns. Calls also fail during input dispatch, or after an input handler raises an
-exception. An exception exits `App.run` after it frees the window and tree.
+`Offscreen.with_view` limits a raster session to a function call. Calls on the view fail during
+input dispatch and after that function returns. If sending input or processing a batch raises an
+exception, the view becomes unusable. Invalid input arguments that fail before dispatch do not end
+the session. `Quit` stops input, but the function can still read the model and draw the view.  An
+exception exits `App.run` after it frees the window and tree.
 
 ## Background messages
 
@@ -69,7 +71,8 @@ closed. A successful post can still be dropped if the session ends before delive
 its workers. The binding does not wait for them to finish.
 
 In a headless test, get the inbox with `Offscreen.inbox`. Use `Offscreen.flush` to run one batch
-without input. Input calls also drain posted messages. Drawing does not drain the inbox.
+without input. Input calls also drain posted messages, even when they send no native event.  Drawing
+does not drain the inbox.
 
 ## Window size messages
 
@@ -175,15 +178,30 @@ and releases the OCaml runtime lock while BUI decodes the first frame. It frees 
 before it returns an `Image.t`. To avoid blocking the window, decode before `App.run` or on another
 domain. These rules describe costs, not measured speed.
 
-## Scope and next steps
+## Release scope
 
-Each session has one root. Keyed layouts can change their child lists. Other containers keep their
-declared structure. `App.run` uses BUI's native window host. `Offscreen` uses the same widgets with
-the CPU renderer. If you request a GPU, BUI can fall back to software rendering.  Linux X11 is the
-tested window host.
+Version 1.0 supports one active session per process. Use `App.run` for one window at a time on
+Linux/X11. Use `Offscreen.with_view` to draw without a display using the CPU renderer. A new session
+can start after the previous one ends. Do not run a window and an offscreen view at the same time.
 
-The scroll view keeps its position in BUI. It clips its child rather than removing offscreen
-widgets. The binding does not rebuild the child when the user scrolls.
+Use OCaml 5.5.2 or a newer OCaml 5 release. Use Dune and `dune-configurator` 3.25.0 or later.  The
+binding requires the BUI v0.6.0 C kit. Follow the [build guide](build.md) to build it.  `Bui.version
+()` reports the C kit version, not the binding release version.
 
-Arbitrary replacement of widgets, multiple windows, and accessibility extensions are outside the
-current scope. Keep new features separate from the raw C API.
+The public API is the OCaml interface in [`lib/bui.mli`](../lib/bui.mli). It does not expose the
+full C kit. The C stubs, native handles, and property names are not part of the public API.
+
+### Known limits
+
+- Native Wayland and non-Linux platforms are outside the 1.0 support scope. On a Wayland desktop
+  with XWayland, set `BUI_WINDOW_BACKEND=x11` to use the X11 backend.
+- BUI can fall back to software rendering if a window requests a GPU. `Offscreen` always draws on
+  the CPU.
+- Multiple windows, arbitrary widget replacement, and accessibility extensions are outside 1.0.
+  Each session has one root. Keyed layouts can add, remove, or move children. Other containers keep
+  their declared structure. A scroll view clips its child and keeps it mounted.
+- GIF decoding is disabled with BUI v0.6.0. The [image decoder](widgets.md#images) reports
+  `Image.Unsupported_format "GIF"` for that format.
+- [Tree expansion notifications](widgets.md#tree-views) are partial for recursive operations.  BUI
+  reports only the branch that the user acts on, and only if its state changes. It does not report
+  changes to descendants.

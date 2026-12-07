@@ -30,10 +30,14 @@ let test_batch_order () =
         Offscreen.click t ~x:10 ~y:10;
         assert (List.rev (Offscreen.model t) = [ Click; Work 1; Work 2 ]);
         Offscreen.flush t;
-        assert (List.rev (Offscreen.model t) = [ Click; Work 1; Work 2; Work 3 ]);
+        let seen = Offscreen.model t in
+        assert (List.rev seen = [ Click; Work 1; Work 2; Work 3 ]);
+        post (Work 4);
+        Offscreen.scroll t ~x:10 ~y:10 (Notches 0);
+        assert (Offscreen.model t = Work 4 :: seen);
         inbox)
   in
-  assert (not (Inbox.post inbox (Work 4)))
+  assert (not (Inbox.post inbox (Work 5)))
 
 let test_thread_posting () =
   let update messages message = App.Continue (message :: messages) in
@@ -69,7 +73,9 @@ let test_close () =
       assert (Inbox.post inbox (Work 1));
       Offscreen.flush t;
       assert (Offscreen.model t = []);
+      ignore (Offscreen.rgb t);
       assert (not (Inbox.post inbox (Work 2)));
+      expect_invalid (fun () -> Offscreen.inbox t);
       expect_invalid (fun () -> Offscreen.flush t));
   with_view ()
     (fun () _ -> raise Exit)

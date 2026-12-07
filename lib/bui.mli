@@ -1,8 +1,11 @@
-(** Typed widget trees for BUI v0.6.0. The thread that loads this module owns
-    BUI. Load it on the main thread and use [App] and [Offscreen] there. *)
+(** Typed widget trees for BUI v0.6.0. Load this module on the main thread.
+    Use [App.run], [Offscreen], and [Icon.of_name] on that thread. Only one
+    window or offscreen session can run at a time. Workers can send messages
+    with [App.Inbox.post]. *)
 
 val version : unit -> string
-(** The version of the loaded C kit. A version mismatch raises [Failure]. *)
+(** The loaded C kit version (["0.6.0"]), not the binding release version.
+    A different kit version raises [Failure]. *)
 
 module Value : sig
   type ('model, 'a) t
@@ -12,7 +15,8 @@ module Value : sig
 
   val from_model : ('model -> 'a) -> ('model, 'a) t
   (** Read a value from the model. The function must have no side effects.
-      The binding reads it at mount and after each batch of input messages. *)
+      The binding reads it at mount and after a batch of native or posted
+      messages that completes without [App.Quit]. *)
 end
 
 module Theme : sig
@@ -75,12 +79,15 @@ module Image : sig
   (** Decode the first frame of an encoded image that BUI reads. It fits
       within the given dimensions without enlarging it. Each limit defaults
       to 4096 and must be in 1 to 4096. Input is limited to 32 MiB and the
-      source to 32 Mi pixels. GIF decoding is disabled with BUI v0.6.0.
-      This call can run on another domain. *)
+      source to 32 Mi pixels. GIF decoding is disabled. A recognized GIF
+      returns [Error (Unsupported_format "GIF")]. The call raises [Failure]
+      if the loaded C kit is not v0.6.0. It can run on another domain. *)
 
   val load_file : ?max_width:int -> ?max_height:int -> string -> (t, decode_error) result
   (** Read a regular file and apply {!decode}'s limits. Paths to directories,
-      pipes, or other non-regular files return [Error (Read_error _)]. *)
+      pipes, or other non-regular files return [Error (Read_error _)]. A path
+      that contains a NUL byte raises [Invalid_argument]. This call can run on
+      another domain. *)
 
   val error_message : decode_error -> string
 end
@@ -378,7 +385,8 @@ module Widget : sig
       Selection and rename messages refer to the item, not its visible row.
       [on_expansion_change] receives the branch and its new open state when
       BUI reports a change. A recursive operation reports only the branch
-      acted on, and only if that branch's state changed. *)
+      acted on, and only if that branch's state changed. It does not send
+      notifications for descendants. *)
 
   val tabs :
     equal:('page -> 'page -> bool) ->
@@ -485,12 +493,14 @@ module App : sig
     ?on_focus_change:(bool -> 'msg) -> title:string -> width:int -> height:int -> init:'model ->
     update:('model -> 'msg -> 'model action) -> ('model, 'msg) element -> unit
   (** Run one native window on the main thread, until it closes or [update]
-      returns [Quit]. Width and height are in logical pixels (1 to 4096).
-      Omit [gpu] and [theme] for the BUI defaults. An explicit theme applies
-      only to this session. At most 64 distinct [shortcuts] send typed
-      messages after BUI gives editors, popups, and widgets priority.
-      Duplicate or excess shortcuts raise [Invalid_argument]. A missing
-      window host raises [Failure]. An exception from user code
+      returns [Quit]. Linux/X11 is the supported window host. Starting while
+      another window or offscreen session is active raises [Invalid_argument].
+      Width and height are in logical pixels (1 to 4096). Omit [gpu] and
+      [theme] for the BUI defaults. An explicit theme applies only to this
+      session. At most 64 distinct [shortcuts] send typed messages after BUI
+      gives editors, popups, and widgets priority. Duplicate or excess
+      shortcuts raise [Invalid_argument]. A missing window host raises
+      [Failure]. An exception from user code
       leaves the loop and frees the window. [on_ready] receives the session
       inbox on the UI thread after the window opens. Return promptly from
       this function so the loop can run. [on_resize] sends a message for
@@ -520,15 +530,22 @@ module Offscreen : sig
     ('model, 'msg) element ->
     (('model, 'msg) t -> 'a) -> 'a
   (** Mount a view without a display, at scale 1. Each dimension must be in
-      1 to 4096 pixels. The view is valid only during the given function.
-      The optional [theme] and [shortcuts] work as in {!App.run}. Do not nest
-      sessions or call back into the view from [update]. *)
+      1 to 4096 pixels. Use the view only during the given function, on the
+      thread that loaded [Bui]. Do not nest sessions or call back into the
+      view from [update]. The optional [theme] and [shortcuts] work as in
+      {!App.run}.
+
+      If sending input or processing a batch raises an exception, the view
+      becomes unusable. Rejected input arguments do not invalidate the view.
+      After [App.Quit], the input functions and [inbox] raise [Invalid_argument],
+      but the function can still read the model and draw the view. *)
 
   val model : ('model, 'msg) t -> 'model
 
   val inbox : ('model, 'msg) t -> 'msg App.Inbox.t
   (** Get the inbox on the UI thread. Only {!App.Inbox.post} can run on
-      another thread or domain. The inbox closes when the view ends. *)
+      another thread or domain. The inbox closes on [App.Quit], when input
+      invalidates the view, or when the function passed to {!with_view} ends. *)
 
   val flush : ('model, 'msg) t -> unit
   (** Dispatch a snapshot of posted messages without sending input. Input
@@ -549,10 +566,12 @@ module Offscreen : sig
       from top to bottom. Each pixel takes three bytes. *)
 
   val click : ('model, 'msg) t -> x:int -> y:int -> unit
+  (** Click inside the raster. Coordinates are pixels from the top left.
+      See {!with_view} for input and session rules. *)
+
   val drag : ('model, 'msg) t -> from:int * int -> to_:int * int -> unit
-  (** Send input in raster pixels, with the origin at the top left. Each
-      point must be inside the raster. After [Quit], no more input is allowed.
-      If input handling raises an exception, the view becomes unusable. *)
+  (** Press at [from], move to [to_], and release. Both points must be inside
+      the raster. Coordinates and session rules are the same as for [click]. *)
 
   val move_pointer : ('model, 'msg) t -> x:int -> y:int -> unit
   (** Move the pointer without pressing a button. Coordinates and session
@@ -567,13 +586,14 @@ module Offscreen : sig
       deltas scroll toward the bottom. Negative deltas scroll toward the top.
       [Notches] sends a wheel delta. [Pixels] sends a precise delta, and BUI
       can accumulate fractions of a pixel. Set [ctrl] to simulate holding Ctrl.
-      Deltas must be finite and in -4096 to 4096. Zero has no effect. The
-      same rules for [Quit] and exceptions apply. *)
+      Deltas must be finite and in -4096 to 4096. Zero sends no scroll event
+      but still delivers posted messages. The same rules for [App.Quit] and
+      exceptions apply. *)
 
   val keys : ('model, 'msg) t -> key list -> unit
   (** Send keyboard input in order. [Chord] sends a key with its modifiers
       but no typed text. [Text] takes UTF-8 with no NUL or line breaks.
       Use [click] to focus a text field or open a dropdown first. The view
       delivers the resulting messages as one batch. The same rules for
-      [Quit] and exceptions apply. *)
+      [App.Quit] and exceptions apply. *)
 end

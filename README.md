@@ -4,14 +4,14 @@ Build a user interface with BUI v0.6.0, the toolkit drawn from Blender. A first-
 module you can pass as a value. These bindings use first-class modules for widgets and OCaml types
 for their input and output.
 
-The bindings cover one window, layouts such as grids and scroll views, and common controls. These
-include tabs, collapsible panels, list views, color swatches, and text inputs. You can also draw to
-an image without a display. The build and tests run on Linux. This is not a binding for the full BUI
-API.
+The bindings cover layouts such as grids and scroll views, and controls such as tabs, list views,
+color swatches, and text inputs. Version 1.0 supports one window at a time on Linux/X11. Use
+`Offscreen` to draw without a display.
 
 Use OCaml 5.5.2 or a newer OCaml 5 release. Use Dune 3.25.0 or later.
 
 - [Build the C kit and the OCaml bindings](docs/build.md)
+- [Read the 1.0 support scope and known limits](docs/design.md#release-scope)
 - [Read the design and ownership rules](docs/design.md)
 - [Keep widget identity as lists change](docs/identity.md)
 - [Find widgets and their parameters](docs/widgets.md)
