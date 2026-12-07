@@ -8,7 +8,8 @@ The bindings cover layouts such as grids and scroll views, and controls such as 
 color swatches, and text inputs. Version 1.0 supports one window at a time on Linux/X11. Use
 `Offscreen` to draw without a display.
 
-Use OCaml 5.5.2 or a newer OCaml 5 release. Use Dune 3.25.0 or later.
+Use Dune 3.25.0 or later on `PATH`. Dune reads `dune.lock` to build OCaml 5.5.2 and the project
+dependencies. The binding supports newer OCaml 5 releases as well.
 
 - [Build the C kit and the OCaml bindings](docs/build.md)
 - [Read the 1.0 support scope and known limits](docs/design.md#release-scope)

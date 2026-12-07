@@ -4,14 +4,14 @@ Follow the [build guide](build.md) to build the pinned C kit. Run the benchmark 
 root:
 
 ```sh
-opam exec -- dune exec --profile release ./benchmarks/offscreen_bench.exe -- --iterations 2000
+dune exec --profile release ./benchmarks/offscreen_bench.exe -- --iterations 2000
 ```
 
 To use bytecode, build `@install` first so Dune can find the C stubs:
 
 ```sh
-opam exec -- dune build --profile release @install
-opam exec -- dune exec --profile release ./benchmarks/offscreen_bench.bc -- --iterations 2000
+dune build --profile release @install
+dune exec --profile release ./benchmarks/offscreen_bench.bc -- --iterations 2000
 ```
 
 The default is 2,000 iterations per workload. The benchmark uses BUI's CPU renderer without a

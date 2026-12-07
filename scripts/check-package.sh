@@ -21,18 +21,23 @@ trap 'rm -rf -- "$scratch"' EXIT
 mkdir "$scratch/source" "$scratch/install" "$scratch/consumer"
 git -C "$root" archive --format=tar --output="$scratch/source.tar" "$ref"
 tar -xf "$scratch/source.tar" -C "$scratch/source"
+if [ ! -f "$scratch/source/dune.lock/lock.dune" ]; then
+    printf '%s\n' 'Select a commit or tag that contains dune.lock.' >&2
+    exit 1
+fi
 
 export PKG_CONFIG_PATH="$kit/lib/pkgconfig"
 export LD_LIBRARY_PATH="$kit/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-export DUNE_CACHE=disabled
-unset DUNE_BUILD_DIR DUNE_SOURCEROOT DISPLAY WAYLAND_DISPLAY
+unset DUNE_BUILD_DIR DUNE_ROOT DUNE_SOURCEROOT DUNE_WORKSPACE DISPLAY WAYLAND_DISPLAY
 
 printf 'Build and test bui from Git commit %s\n' "$ref"
 (
     cd "$scratch/source"
-    dune build -p bui
-    dune runtest -p bui
-    dune install --prefix "$scratch/install"
+    dune pkg validate-lockdir
+    dune build --release --only-packages=bui @install
+    dune runtest --release --only-packages=bui --force
+    # Dune 3.25 needs package management disabled only for the install copy.
+    dune exec --release -- dune install --release --pkg=disabled --prefix "$scratch/install" bui
 )
 
 printf '%s\n' '(lang dune 3.25)' '(name bui_consumer_smoke)' > "$scratch/consumer/dune-project"
@@ -51,14 +56,17 @@ let () =
   print_endline "Installed BUI consumer passed"
 EOF
 
-export OCAMLPATH="$scratch/install/lib"
-export CAML_LD_LIBRARY_PATH="$scratch/install/lib/stublibs${CAML_LD_LIBRARY_PATH:+:$CAML_LD_LIBRARY_PATH}"
-unset PKG_CONFIG_PATH
-
 printf '%s\n' 'Build and run a separate program against the installed binding.'
 (
-    cd "$scratch/consumer"
-    dune build @all
-    dune exec ./smoke.exe
-    dune exec ./smoke.bc
+    cd "$scratch/source"
+    # Reuse the locked compiler. The consumer must find bui only in the install prefix.
+    dune exec --release -- sh -eu -c '
+        cd "$1"
+        export OCAMLPATH="$2/lib"
+        export CAML_LD_LIBRARY_PATH="$2/lib/stublibs"
+        unset PKG_CONFIG_PATH DUNE_SOURCEROOT
+        dune build --pkg=disabled @all
+        dune exec --pkg=disabled ./smoke.exe
+        dune exec --pkg=disabled ./smoke.bc
+    ' sh "$scratch/consumer" "$scratch/install"
 )

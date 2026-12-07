@@ -10,7 +10,7 @@ Run [`examples/hello.ml`](../examples/hello.ml). It mounts a column with a label
 button sends `Close` to the update function. `App.Quit` closes the window.
 
 ```sh
-opam exec -- dune exec ./examples/hello.exe
+dune exec ./examples/hello.exe
 ```
 
 ```ocaml
@@ -35,7 +35,7 @@ buttons in the row change the counter. Clear the checkbox to disable the slider.
 set the progress fraction.
 
 ```sh
-BUI_WINDOW_BACKEND=x11 opam exec -- dune exec ./examples/dashboard.exe
+BUI_WINDOW_BACKEND=x11 dune exec ./examples/dashboard.exe
 ```
 
 The dashboard defines `Controls` as an `Element`. `state` and `message` are the types of the
@@ -123,7 +123,7 @@ PNG, JPEG, or WebP. Press Enter in the text field or select Preview to see the f
 example does not write a file.
 
 ```sh
-BUI_WINDOW_BACKEND=x11 opam exec -- dune exec ./examples/form.exe
+BUI_WINDOW_BACKEND=x11 dune exec ./examples/form.exe
 ```
 
 `Fields` groups the two inputs. `Name` and `Submit` carry strings. `Format` carries an OCaml value
@@ -155,7 +155,7 @@ in a two-column grid. Click the text area to edit the notes. Press Enter to add 
 insert four spaces. Use Reset to restore the example text.
 
 ```sh
-BUI_WINDOW_BACKEND=x11 opam exec -- dune exec ./examples/notes.exe
+BUI_WINDOW_BACKEND=x11 dune exec ./examples/notes.exe
 ```
 
 The model stores the notes and whether the confirmation is visible. `Edit text` replaces the notes,
@@ -185,7 +185,7 @@ view. Use the wheel over the list or drag its scrollbar to reach later items. Cl
 its number above the list. The Close button stays below the list.
 
 ```sh
-BUI_WINDOW_BACKEND=x11 opam exec -- dune exec ./examples/scroll_list.exe
+BUI_WINDOW_BACKEND=x11 dune exec ./examples/scroll_list.exe
 ```
 
 The list uses a `column` as the one child of `Widget.scroll`. The scroll view requests a height of
@@ -207,7 +207,7 @@ Run [`examples/tasks.ml`](../examples/tasks.ml). Type a title in a task row. Use
 to change the list. Use Reverse to change the order without recreating the existing rows.
 
 ```sh
-BUI_WINDOW_BACKEND=x11 opam exec -- dune exec ./examples/tasks.exe
+BUI_WINDOW_BACKEND=x11 dune exec ./examples/tasks.exe
 ```
 
 The model stores the order separately from the titles. Each task gets a new string key when you add
@@ -259,7 +259,7 @@ columns below that. The draft stays with its card. Remove deletes that card with
 on the other cards.
 
 ```sh
-BUI_WINDOW_BACKEND=x11 opam exec -- dune exec ./examples/cards.exe
+BUI_WINDOW_BACKEND=x11 dune exec ./examples/cards.exe
 ```
 
 `App.run ~on_resize` sends `Window_resized width` to `update`. The update changes the column count
@@ -278,7 +278,7 @@ Run [`examples/preferences.ml`](../examples/preferences.ml). Enter a name on Pro
 Display and select Light under Theme. Go back to Profile to see the same name in the new theme.
 
 ```sh
-BUI_WINDOW_BACKEND=x11 opam exec -- dune exec ./examples/preferences.exe
+BUI_WINDOW_BACKEND=x11 dune exec ./examples/preferences.exe
 ```
 
 `Profile` and `Display` are OCaml values of type `page`. `profile` and `display` describe their
@@ -315,7 +315,7 @@ If you want a fixed light theme, use `~theme:(Value.const Theme.Light)` instead.
 Run Preferences with `--side` to put the tabs on the left:
 
 ```sh
-BUI_WINDOW_BACKEND=x11 opam exec -- dune exec ./examples/preferences.exe -- --side
+BUI_WINDOW_BACKEND=x11 dune exec ./examples/preferences.exe -- --side
 ```
 
 The side tabs use the same page values and contents. Click the user icon for Profile or the window
@@ -330,7 +330,7 @@ center of Grid spacing and type `2 * 12`. Try `1 / 3` in Opacity. Press Enter to
 edit. Clear Show grid to hide Grid spacing. Select it again to see the previous value.
 
 ```sh
-BUI_WINDOW_BACKEND=x11 opam exec -- dune exec ./examples/inspector.exe
+BUI_WINDOW_BACKEND=x11 dune exec ./examples/inspector.exe
 ```
 
 The `Toggle_notes` message flips the `notes_open` field. The panel reads that field to decide
@@ -354,7 +354,7 @@ the color wheel or move the alpha slider. The line below the swatch shows the fo
 the picker before clicking Reset or choosing a preset.
 
 ```sh
-BUI_WINDOW_BACKEND=x11 opam exec -- dune exec ./examples/palette.exe
+BUI_WINDOW_BACKEND=x11 dune exec ./examples/palette.exe
 ```
 
 The model stores the accent as a `Color.t`. `Set_color` carries the current color back to the update
@@ -388,7 +388,7 @@ row. Use Jump to last to set the selection from the model. Double-click a row or
 list to rename it. The status line shows that the asset keeps its ID.
 
 ```sh
-BUI_WINDOW_BACKEND=x11 opam exec -- dune exec ./examples/catalog.exe
+BUI_WINDOW_BACKEND=x11 dune exec ./examples/catalog.exe
 ```
 
 Each item pairs an asset ID with its initial label. BUI scrolls the rows without creating one button
@@ -412,7 +412,7 @@ it. The first status line shows the same item ID after the rename. Use Clear sel
 highlight.
 
 ```sh
-BUI_WINDOW_BACKEND=x11 opam exec -- dune exec ./examples/outliner.exe
+BUI_WINDOW_BACKEND=x11 dune exec ./examples/outliner.exe
 ```
 
 A tree describes a hierarchy of items. Each item can have its own icon. The example starts
@@ -444,7 +444,7 @@ display the same source image in two ways. Contain shows the whole image. Cover 
 fill the box.
 
 ```sh
-BUI_WINDOW_BACKEND=x11 opam exec -- dune exec ./examples/image_preview.exe
+BUI_WINDOW_BACKEND=x11 dune exec ./examples/image_preview.exe
 ```
 
 The example builds each image from a string of raw pixels. Each pixel stores red, green, blue, and
@@ -467,7 +467,7 @@ image that BUI reads. The example decodes the file before it opens a window. It 
 frame and limits the decoded size to 768 by 512 pixels. GIF decoding is disabled with BUI v0.6.0.
 
 ```sh
-opam exec -- dune exec ./examples/image_file.exe -- /path/to/image.png
+dune exec ./examples/image_file.exe -- /path/to/image.png
 ```
 
 The following commands make a two-by-two test image if you do not have a file to hand:
@@ -475,7 +475,7 @@ The following commands make a two-by-two test image if you do not have a file to
 ```sh
 sample=$(mktemp)
 printf 'P6\n2 2\n255\n\377\000\000\000\377\000\000\000\377\377\377\377' > "$sample"
-opam exec -- dune exec ./examples/image_file.exe -- "$sample"
+dune exec ./examples/image_file.exe -- "$sample"
 rm "$sample"
 ```
 
@@ -488,7 +488,7 @@ Run [`examples/background_image.ml`](../examples/background_image.ml) without a 
 image in BUI's file browser:
 
 ```sh
-opam exec -- dune exec ./examples/background_image.exe
+dune exec ./examples/background_image.exe
 ```
 
 The chooser starts with Common images selected. Choose All files to see files with other suffixes or
@@ -507,7 +507,7 @@ Widget.file_browser ~filters ~on_result:Fun.id ()
 If you already have a path, pass it to skip the chooser:
 
 ```sh
-opam exec -- dune exec ./examples/background_image.exe -- /path/to/image.png
+dune exec ./examples/background_image.exe -- /path/to/image.png
 ```
 
 The preview opens with a loading message. An OCaml domain decodes the file and posts the result.
@@ -534,7 +534,7 @@ while clicking to add or remove a file. With the pointer over the list, press A 
 files. Choose Open to print the selected paths, one quoted path per line. Cancel prints nothing.
 
 ```sh
-opam exec -- dune exec ./examples/select_files.exe -- /path/to/directory
+dune exec ./examples/select_files.exe -- /path/to/directory
 ```
 
 Omit the directory to start in the working directory. `Widget.file_browser_multiple` sends `Some
@@ -548,7 +548,7 @@ and hides files. Select a folder and choose Accept to print its path. If you cho
 selecting a row, the example prints the current folder instead.
 
 ```sh
-opam exec -- dune exec ./examples/select_files.exe -- --folder /path/to/directory
+dune exec ./examples/select_files.exe -- --folder /path/to/directory
 ```
 
 Omit the directory to start in the working directory. Double-click a folder to enter it.  Cancel
@@ -561,7 +561,7 @@ Run [`examples/select_files.ml`](../examples/select_files.ml) with `--save` to u
 Save to print the proposed path. The path need not exist.
 
 ```sh
-opam exec -- dune exec ./examples/select_files.exe -- --save /path/to/directory
+dune exec ./examples/select_files.exe -- --save /path/to/directory
 ```
 
 If you pick an existing file, BUI labels the button Overwrite. The example still only prints the
@@ -573,7 +573,7 @@ The dashboard also writes a PPM image, a file that holds raw color pixels. This 
 `Offscreen.with_view` in place of `App.run`. It uses the same tree and initial model.
 
 ```sh
-opam exec -- dune exec ./examples/dashboard.exe -- --ppm dashboard.ppm
+dune exec ./examples/dashboard.exe -- --ppm dashboard.ppm
 ```
 
 `Offscreen.rgb` returns red, green, and blue bytes for each pixel. The example writes a PPM header

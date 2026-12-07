@@ -1,8 +1,9 @@
 # Build on Linux
 
 Run these commands from the root of this repository. The build uses the [BUI v0.6.0
-release](https://github.com/ppmpreetham/BUI/releases/tag/v0.6.0). Use OCaml 5.5.2 or a newer OCaml 5
-release. Use Dune and `dune-configurator` 3.25.0 or later.
+release](https://github.com/ppmpreetham/BUI/releases/tag/v0.6.0). Use Dune 3.25.0 or later. The
+binding requires OCaml 5.5.2 or a newer OCaml 5 release. Dune builds the locked compiler and OCaml
+dependencies for this project.
 
 ## Build the C kit first
 
@@ -31,59 +32,74 @@ CMake writes `libbui_kit.so` in `.bui/build/bindings/csharp/`. The script copies
 into `.bui/prefix/`. It also writes `bui-kit.pc`, which gives `pkg-config` the header path, library
 path, and version. The script does not install files outside this checkout.
 
-## Build with opam and Dune
+## Build with Dune
 
-Select an opam switch with a supported OCaml version. After you build the C kit, Dune finds
-`.bui/prefix/` and records the kit's library path. You do not need to set any paths to run the
-examples from this checkout.
+Use the Dune executable already on `PATH`, such as the one from your global Opam switch. Make sure
+that `dune --version` reports 3.25.0 or later.
+
+Dune reads `dune.lock` for the exact compiler and project dependency versions. The global switch
+does not manage these dependencies. Install `make`, Git, `curl`, `patch`, `bzip2`, and `xz-utils` so
+Dune can fetch, unpack, and build the sources. The first build can take several minutes because Dune
+also builds OCaml 5.5.2.
+
+After you build the C kit, Dune finds `.bui/prefix/` and records the kit's library path. You do not
+need to set any library paths to run the examples from this checkout.
 
 ```sh
-opam install . --deps-only --with-test
-opam exec -- dune build @all
-opam exec -- dune runtest
-opam exec -- dune exec ./examples/hello.exe
+dune build @all @install
+dune runtest
+dune exec ./examples/hello.exe
 ```
 
 Dune builds both the OCaml library `bui` and the C stubs, which connect OCaml to BUI. Version checks
-reject other kit versions. If you move the checkout or replace the C kit, run `opam exec -- dune
-clean` before you rebuild. If you run a bytecode (`.bc`) example, build `@install` first so Dune can
-find its C stubs.
+reject other kit versions. If you move the checkout or replace the C kit, run `dune clean` before
+rebuilding. If you run a bytecode (`.bc`) example, build `@install` first so Dune can find its C
+stubs. For a release build, use `--release`. The `-p` flag disables Dune package management.
 
-## Install `bui` in a switch
+Edit `dune-project` to change dependencies. Run `dune pkg lock` to update `dune.lock`. Dune also
+generates `bui.opam` as release metadata. Use `dune build --auto-promote @opam` to update that
+file. This command does not run Opam.
 
-The opam build can use a separate copy of the sources without `.bui/prefix/`. If you install from
-this checkout, set these paths from its root. Keep the library path set when you run programs that
-use the installed bindings.
+## Install `bui` into a prefix
+
+A prefix is the base directory for installed files. To install the binding in your home directory,
+run:
 
 ```sh
-export PKG_CONFIG_PATH="$PWD/.bui/prefix/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
-export LD_LIBRARY_PATH="$PWD/.bui/prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-opam install .
+dune build @install
+dune exec -- dune install --pkg=disabled --prefix "$HOME/.local" bui
 ```
 
-If you use a separate BUI installation, set `PKG_CONFIG_PATH` to the directory with its
-`bui-kit.pc`. If Linux cannot find its shared library, add the library directory to
-`LD_LIBRARY_PATH`. Dune uses `pkg-config` when the checkout does not contain the local kit.
+Dune 3.25 requires `--pkg=disabled` for the install step. The step copies files that you built from
+the lock. `dune exec` supplies the locked compiler for the install command.
+
+Use the same OCaml version to build a program against the installed binding. Add the prefix's `lib`
+directory to `OCAMLPATH`. To run bytecode, add `lib/stublibs` to `CAML_LD_LIBRARY_PATH`.  [The
+package check](../scripts/check-package.sh) shows how to build a separate program with the locked
+compiler.
+
+If the source tree has no `.bui/prefix/`, set `PKG_CONFIG_PATH` to the directory with the external
+kit's `bui-kit.pc` before you build. If Linux cannot find `libbui_kit.so` at run time, add its
+directory to `LD_LIBRARY_PATH`.
 
 ## Test the installed package
 
-If the C kit and test dependencies are ready, run this command:
+If the C kit and Dune are ready, run:
 
 ```sh
-opam exec -- ./scripts/check-package.sh
+./scripts/check-package.sh
 ```
 
-The script exports the current Git commit into a temporary directory without `.bui/prefix/`.  It
-builds and tests the package with the external kit. It then installs to a temporary prefix and runs
-a separate program against that copy in native code and bytecode. It does not install into your opam
-switch or include uncommitted source changes.
+The script exports the current Git commit into a temporary directory without `.bui/prefix/`. Dune
+uses the lock directory from that commit. The script tests the package with the external kit, then
+installs it to a temporary prefix. It runs a separate program against that installation in native
+code and bytecode. It does not include uncommitted source changes.
 
-Pass a commit or tag to test a different revision. Set `BUI_KIT_PREFIX` if the kit is not in
-`.bui/prefix/`.
+Pass a commit or tag with `dune.lock` to test a different revision. Set `BUI_KIT_PREFIX` if the kit
+is not in `.bui/prefix/`.
 
-The Linux CI job runs this test and the X11 tests in a Debian 13 (trixie) container. It uses OCaml
-5.5.2 and Dune 3.25.0. The job disables opam's build sandbox because the job container blocks its
-network setup. This setting does not affect local opam builds.
+The Linux CI job runs this test and the X11 tests in a Debian 13 (trixie) container. It downloads
+prebuilt Dune 3.25.0 and uses `dune.lock` to build OCaml 5.5.2 and the package dependencies.
 
 ## Run the native checks
 
@@ -110,7 +126,7 @@ The OCaml window tests need the X11 development headers and a display without a 
 window manager can change a test's requested size. If you have Xvfb and `xauth`, run:
 
 ```sh
-xvfb-run -a opam exec -- dune build --force @runtest-x11
+xvfb-run -a dune build --force @runtest-x11
 ```
 
 Xvfb provides an X11 display without a physical screen. If you already have a display without a
@@ -135,12 +151,11 @@ QCheck2 generates input sequences and makes sure that their results match a smal
 property tests](../test/test_properties.ml) cover text and search edits, dropdowns, segmented
 choices, tabs, panel layout, scrolling, keyed layouts, themes, swatches, list, grid, and tree
 navigation, images, shortcuts, menus, numeric inputs, and posted messages. `qcheck-core` is only a
-test dependency. If you only want to build the library, omit `--with-test` and build `@install`
-instead of `@all`.
+test dependency. If you only want to build the library, build `@install` instead of `@all`.
 
 On failure, QCheck prints the seed and reduces the input to a smaller case. A seed is the number
 that starts the random generator. To replay a run, use the number from its output in place of `42`.
 
 ```sh
-opam exec -- dune exec ./test/test_properties.exe -- --seed 42
+dune exec ./test/test_properties.exe -- --seed 42
 ```
