@@ -7,22 +7,34 @@ permissions:
 
 jobs:
   linux:
-    name: OCaml 5.5.2 / Dune 3.25.0
+    name: Debian 13 / OCaml 5.5.2 / Dune 3.25.0
     runs-on: ubuntu-24.04
+    container: debian:trixie-slim
     timeout-minutes: 30
+    env:
+      OPAMROOTISOK: '1'
 
     steps:
-      - uses: actions/checkout@v4
-
       - name: Install system dependencies
+        env:
+          DEBIAN_FRONTEND: noninteractive
         run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential cmake ninja-build pkg-config \
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            ca-certificates curl git gnupg rsync unzip xz-utils \
+            build-essential cmake ninja-build pkg-config \
             libx11-dev libgl1 libegl1 libgl1-mesa-dri xauth xvfb
+
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: ocaml/setup-ocaml@v3
         with:
           ocaml-compiler: '5.5.2'
+          cache-prefix: debian-13
+          # Bubblewrap cannot set up its network namespace in this job container.
+          opam-disable-sandboxing: true
 
       - name: Install OCaml dependencies
         run: |

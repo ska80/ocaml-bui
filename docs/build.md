@@ -79,8 +79,11 @@ a separate program against that copy in native code and bytecode. It does not in
 switch or include uncommitted source changes.
 
 Pass a commit or tag to test a different revision. Set `BUI_KIT_PREFIX` if the kit is not in
-`.bui/prefix/`. The Linux CI workflow runs this test and the X11 tests with OCaml 5.5.2 and Dune
-3.25.0.
+`.bui/prefix/`.
+
+The Linux CI job runs this test and the X11 tests in a Debian 13 (trixie) container. It uses OCaml
+5.5.2 and Dune 3.25.0. The job disables opam's build sandbox because the job container blocks its
+network setup. This setting does not affect local opam builds.
 
 ## Run the native checks
 

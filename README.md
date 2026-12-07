@@ -17,5 +17,8 @@ Use OCaml 5.5.2 or a newer OCaml 5 release. Use Dune 3.25.0 or later.
 - [Find widgets and their parameters](docs/widgets.md)
 - [Run and adapt the examples](docs/examples.md)
 
-Upstream [BUI uses GPL-3.0-or-later](https://github.com/ppmpreetham/BUI/tree/v0.6.0#45-license-and-credits).
-Review its terms before you distribute a program that includes BUI.
+## License
+
+The OCaml bindings use the [GNU General Public License, version 3 or later](LICENSE).  [BUI v0.6.0
+uses the same license](https://github.com/ppmpreetham/BUI/tree/v0.6.0#45-license-and-credits).
+Review BUI's license and third-party notices before you distribute a program that includes BUI.
