@@ -1,6 +1,7 @@
-/* Send X11 close and focus events to a named test window. */
+/* Resize a named X11 test window or send it close and focus events. */
 #include <X11/Xlib.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static int ignore_x_error(Display *display, XErrorEvent *error)
@@ -65,9 +66,44 @@ static int send_focus_cycle(Display *display, Window window)
   return 1;
 }
 
+static int parse_dimension(const char *text, unsigned int *dimension)
+{
+  char *end;
+  const long pixels = strtol(text, &end, 10);
+  if (end == text || *end || pixels < 1 || pixels > 4096) {
+    return 0;
+  }
+  *dimension = (unsigned int)pixels;
+  return 1;
+}
+
+static int resize_window(Display *display, Window window, unsigned int width, unsigned int height)
+{
+  XResizeWindow(display, window, width, height);
+  XWindowAttributes attributes;
+  /* Query the server so the resize is complete before the test continues. */
+  if (XGetWindowAttributes(display, window, &attributes) &&
+      attributes.width == (int)width && attributes.height == (int)height) {
+    return 1;
+  }
+  fprintf(stderr, "Test window did not resize to %ux%u. Use X11 without a window manager.\n",
+          width, height);
+  return 0;
+}
+
 int main(int argc, char **argv)
 {
-  if (argc != 3 || (strcmp(argv[1], "close") && strcmp(argv[1], "focus-cycle"))) {
+  if (argc < 3) {
+    return 2;
+  }
+  const int close_request = strcmp(argv[1], "close") == 0;
+  const int resize = strcmp(argv[1], "resize") == 0;
+  unsigned int width = 0, height = 0;
+  if (resize) {
+    if (argc != 5 || !parse_dimension(argv[3], &width) || !parse_dimension(argv[4], &height)) {
+      return 2;
+    }
+  } else if (argc != 3 || (!close_request && strcmp(argv[1], "focus-cycle"))) {
     return 2;
   }
   Display *display = XOpenDisplay(NULL);
@@ -84,9 +120,12 @@ int main(int argc, char **argv)
     return 4;
   }
 
-  const int sent = strcmp(argv[1], "close") == 0
-                     ? send_close(display, window)
-                     : send_focus_cycle(display, window);
+  int sent;
+  if (resize) {
+    sent = resize_window(display, window, width, height);
+  } else {
+    sent = close_request ? send_close(display, window) : send_focus_cycle(display, window);
+  }
   XSync(display, False);
   XCloseDisplay(display);
   return sent ? 0 : 5;

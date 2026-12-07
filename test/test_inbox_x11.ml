@@ -52,25 +52,78 @@ let run_session ~fail_on_finish =
   assert !finished;
   assert (not (Inbox.post (Option.get !saved_inbox) (Work 3)))
 
-let test_window_size () =
+let send_window_event ?(args = []) helper event title =
+  let argv = Array.of_list (helper :: event :: title :: args) in
+  let pid =
+    Unix.create_process helper argv Unix.stdin Unix.stdout Unix.stderr
+  in
+  match Unix.waitpid [] pid with
+  | _, Unix.WEXITED 0 -> ()
+  | _ -> failwith ("Could not send the native window event: " ^ event)
+
+let test_window_size helper =
+  let title = Printf.sprintf "BUI window size test %d" (Unix.getpid ()) in
+  let initial = (320, 80) in
+  let wide = (480, 80) in
+  let tall = (480, 144) in
+  let compact = (360, 96) in
+  let last_size = (412, 108) in
+  (* The first turn changes the root layout without resizing the window. *)
+  let turns =
+    [
+      ([], None);
+      ([ wide ], Some wide);
+      ([ tall ], Some tall);
+      ([ tall ], None);
+      ([ initial; wide; compact ], Some compact);
+      ([ wide; compact ], None);
+      ([ initial ], Some initial);
+    ]
+  in
+  let resize (width, height) =
+    send_window_event
+      ~args:[ string_of_int width; string_of_int height ]
+      helper "resize" title
+  in
   let saved = ref None in
+  let awaiting_last_size = ref false in
   let finished = ref false in
   let on_ready inbox =
     saved := Some inbox;
-    assert (Inbox.post inbox `Check)
+    assert (Inbox.post inbox (`Check ([ initial ], turns)))
+  in
+  let show_sizes sizes =
+    sizes
+    |> List.rev_map (fun (width, height) -> Printf.sprintf "%dx%d" width height)
+    |> String.concat ", "
   in
   let update sizes = function
-    | `Size size -> App.Continue (size :: sizes)
-    | `Check ->
-        assert (sizes = [ (320, 80) ]);
-        assert (Inbox.post (Option.get !saved) `Finish);
-        App.Continue sizes
-    | `Finish ->
-        (* The root becomes taller after the first batch, but the window
-           itself is unchanged. Do not deliver another size. *)
-        assert (sizes = [ (320, 80) ]);
+    | `Size size when !awaiting_last_size ->
+        assert (size = last_size);
         finished := true;
         App.Quit
+    | `Size size -> App.Continue (size :: sizes)
+    | `Check (expected, remaining) -> (
+        if sizes <> expected then
+          failwith
+            (Printf.sprintf "Expected X11 size messages [%s], got [%s]"
+               (show_sizes expected) (show_sizes sizes));
+        match remaining with
+        | [] ->
+            (* The final resize must be delivered without a post to the inbox. *)
+            resize last_size;
+            awaiting_last_size := true;
+            App.Continue sizes
+        | (requests, reported) :: rest ->
+            (* The helpers finish before the next native turn starts. *)
+            List.iter resize requests;
+            let expected =
+              match reported with
+              | None -> expected
+              | Some size -> size :: expected
+            in
+            assert (Inbox.post (Option.get !saved) (`Check (expected, rest)));
+            App.Continue sizes)
   in
   let view =
     Widget.keyed_column
@@ -79,20 +132,11 @@ let test_window_size () =
       ~item:(fun key -> Widget.label (Value.const key))
       ()
   in
-  App.run ~gpu:false ~title:"BUI window size test" ~width:320 ~height:80
-    ~init:[] ~update ~on_ready
+  let width, height = initial in
+  App.run ~gpu:false ~title ~width ~height ~init:[] ~update ~on_ready
     ~on_resize:(fun ~width ~height -> `Size (width, height))
     view;
   assert !finished
-
-let send_window_event helper event title =
-  let pid =
-    Unix.create_process helper [| helper; event; title |] Unix.stdin Unix.stdout
-      Unix.stderr
-  in
-  match Unix.waitpid [] pid with
-  | _, Unix.WEXITED 0 -> ()
-  | _ -> failwith ("Could not send the native window event: " ^ event)
 
 let test_window_close helper =
   let title suffix =
@@ -225,7 +269,7 @@ let () =
     | [ _; helper ] -> helper
     | _ -> failwith "Run this test with the @runtest-x11 target"
   in
-  test_window_size ();
+  test_window_size helper;
   test_window_close helper;
   test_window_focus helper;
   run_session ~fail_on_finish:false;

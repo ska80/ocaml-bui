@@ -106,17 +106,24 @@ env -u DISPLAY -u WAYLAND_DISPLAY .bui/build/examples/bui_kit_hello
 bytecode. The image file and X11 window tests use `timeout` from GNU Coreutils to stop a hung
 test. See [the examples](examples.md) to open a window or save an image after the build.
 
-If you have an X11 display and the X11 development headers, run the window tests in native code and
-bytecode:
+The OCaml window tests need the X11 development headers and a display without a window manager.  A
+window manager can change a test's requested size. If you have Xvfb and `xauth`, run:
 
 ```sh
-opam exec -- dune build --force @runtest-x11
+xvfb-run -a opam exec -- dune build --force @runtest-x11
 ```
 
-The tests make sure that the initial window size arrives once, even if the layout changes. They
-compile a small C helper to send X11 close requests and focus events. They test default closing, a
-close handler that keeps the window open, and that repeated focus events do not send duplicate
-messages. They also test that background messages wake an idle window.
+Xvfb provides an X11 display without a physical screen. If you already have a display without a
+window manager, omit `xvfb-run -a`.
+
+The tests compile a C helper to resize a window and send close requests and focus events. They make
+sure that the initial size and later changes arrive before posted messages. Several changes in one
+turn report only the final size. A layout change or a repeated size does not send another message.
+They also make sure that a resize arrives when no message is waiting in the inbox.
+
+The tests also cover default closing, a close handler that keeps the window open, and repeated focus
+events that do not send duplicate messages. They make sure that background messages wake an idle
+window.
 
 A worker keeps posting while a window closes after `Quit`, an update exception, or a native close
 request. The tests make sure that pending messages do not reach `update`. They open another window
