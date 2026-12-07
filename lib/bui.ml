@@ -485,11 +485,22 @@ module Widget = struct
   let keyed_row ?padding ?spacing ~keys ~item () =
     keyed_stack "row" ?padding ?spacing ~keys ~item ()
 
+  let grid_layout columns children =
+    let check n =
+      if n < 1 || n > max_dimension then invalid "Grid columns must be in 1 to 4096."
+    in
+    (match columns with Value.Const n -> check n | Value.From_model _ -> ());
+    let install m node = property m columns (fun n ->
+      check n;
+      Native.set_number node "columns" (float_of_int n))
+    in
+    element (node_spec "grid" install children)
+
   let grid ~columns children =
-    if columns < 1 || columns > max_dimension then
-      invalid "Grid columns must be in 1 to 4096.";
-    let install _ node = Native.set_number node "columns" (float_of_int columns) in
-    element (node_spec "grid" install (Fixed (List.map spec children)))
+    grid_layout (Value.const columns) (Fixed (List.map spec children))
+
+  let keyed_grid ~columns ~keys ~item () =
+    grid_layout columns (Keyed (keys, fun key -> spec (item key)))
 
   let scroll ?(height_units = 5) child =
     if height_units < 1 || height_units > max_dimension then

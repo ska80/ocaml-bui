@@ -236,6 +236,24 @@ If you use a list index as a key, a move can make one widget look like a differe
 that belongs to the task instead. See [widget identity](identity.md) for the behavior of focused
 fields when rows move or disappear.
 
+## Reflow an editable card grid
+
+Run [`examples/cards.ml`](../examples/cards.ml) and type a draft in one of the cards. Use Reverse to
+change the order or Switch columns to alternate between two and three columns. The draft stays with
+its card. Remove deletes that card without touching drafts on the other cards.
+
+```sh
+BUI_WINDOW_BACKEND=x11 opam exec -- dune exec ./examples/cards.exe
+```
+
+The model stores the card keys and the column count. `Widget.keyed_grid` reads both after each
+batch. BUI rearranges the existing fields and keeps their drafts.
+
+```ocaml
+Widget.keyed_grid ~columns:(Value.from_model (fun m -> m.columns))
+  ~keys:(fun m -> m.order) ~item:card ()
+```
+
 ## Switch between preferences pages
 
 Run [`examples/preferences.ml`](../examples/preferences.ml). Enter a name on Profile. Switch to

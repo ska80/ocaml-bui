@@ -11,6 +11,7 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | `keyed_row` | A function that reads child keys and a function that describes each child | `row` |
 | `box` | Children in a column with a background and border | `box` |
 | `grid` | Children arranged in a fixed number of equal-width columns | `grid` |
+| `keyed_grid` | Keyed children and a column count that can follow the model | `grid` |
 | `scroll` | One child and an optional height in standard button heights | `scroll` |
 | `tabs` | A fixed list of pages, a selected value, an equality function, and a change handler | `tabs` |
 | `side_tabs` | Like `tabs`, with an icon for each page | `sidetabs` |
@@ -60,6 +61,10 @@ positive weight does not guarantee the child's requested width.
 A `grid` places its children in list order, from left to right across each row. Set `~columns` from
 1 to 4096. BUI uses the same width for every column and its own gaps between cells. A partial final
 row leaves the unused cells empty. To add padding, place the grid inside a `box` or a `column`.
+
+Use `Widget.keyed_grid` if the list of children can change. The keys give the order from left to
+right, then top to bottom. Pass `Value.const` for a fixed column count or `Value.from_model` to read
+it from the model. A change to the count moves the children without recreating them.
 
 Use UTF-8 for text. Do not put a NUL byte (`'\000'`) inside a string. An invalid parameter raises
 `Invalid_argument` at construction or when the binding reads it. A slider requires finite limits

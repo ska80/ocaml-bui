@@ -63,6 +63,38 @@ let test_focus layout =
             ("a", "z");
           ]))
 
+let test_grid_reflow () =
+  let item key =
+    W.text_input ~value:(V.const "")
+      ~on_change:(fun text -> `Edit (key, text))
+      ()
+  in
+  let view =
+    W.keyed_grid ~columns:(V.from_model fst)
+      ~keys:(fun _ -> [ "a"; "b"; "c" ])
+      ~item ()
+  in
+  let update (columns, edits) = function
+    | `Columns columns -> App.Continue (columns, edits)
+    | `Edit (key, text) -> App.Continue (columns, (key, text) :: edits)
+  in
+  with_view (2, []) update view (fun t ->
+      Offscreen.click t ~x:110 ~y:10;
+      Offscreen.keys t [ Text "a" ];
+      let inbox = Offscreen.inbox t in
+      assert (App.Inbox.post inbox (`Columns 1));
+      Offscreen.flush t;
+      ignore (Offscreen.render t);
+      Offscreen.keys t [ Text "b" ];
+      assert (Offscreen.model t = (1, [ ("b", "ab"); ("b", "a") ]));
+      (* The same field is now in the second row instead of the second column. *)
+      Offscreen.click t ~x:10 ~y:32;
+      Offscreen.keys t [ End; Text "c" ];
+      assert (Offscreen.model t = (1, [ ("b", "abc"); ("b", "ab"); ("b", "a") ]));
+      assert (App.Inbox.post inbox (`Columns 0));
+      expect_invalid (fun () -> Offscreen.flush t);
+      expect_invalid (fun () -> Offscreen.model t))
+
 let test_final_model_only () =
   let item key =
     assert (key = "a");
@@ -151,6 +183,9 @@ let test_invalid_and_failed_updates () =
 let () =
   test_focus (fun ~keys ~item -> W.keyed_column ~spacing:0 ~keys ~item ());
   test_focus (fun ~keys ~item -> W.keyed_row ~spacing:0 ~keys ~item ());
+  test_focus (fun ~keys ~item ->
+      W.keyed_grid ~columns:(V.const 2) ~keys ~item ());
+  test_grid_reflow ();
   test_final_model_only ();
   test_nested_cleanup ();
   test_invalid_and_failed_updates ();

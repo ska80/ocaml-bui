@@ -26,9 +26,9 @@ it returns control to OCaml. If the model value differs from the native value, t
 without sending another message. Model projections must not change state. Keep application state in
 the model that `update` returns.
 
-Keyed rows and columns read their child keys from the final model of a batch. They can add, remove,
-or reorder those children without rebuilding the root. See [widget identity](identity.md) for the
-rules on reuse, focus, and removal.
+Keyed rows, columns, and grids read their child keys from the final model of a batch. They can add,
+remove, or reorder those children without rebuilding the root. See [widget identity](identity.md)
+for the rules on reuse, focus, and removal.
 
 ## Native ownership and thread rules
 
@@ -150,10 +150,10 @@ domain. These rules describe costs, not measured speed.
 
 ## Scope and next steps
 
-Each session has one root. Keyed rows and columns can change their child lists. Other containers
-keep their declared structure. `App.run` uses BUI's native window host. `Offscreen` uses the same
-widgets with the CPU renderer. If you request a GPU, BUI can fall back to software rendering.  Linux
-X11 is the tested window host.
+Each session has one root. Keyed layouts can change their child lists. Other containers keep their
+declared structure. `App.run` uses BUI's native window host. `Offscreen` uses the same widgets with
+the CPU renderer. If you request a GPU, BUI can fall back to software rendering.  Linux X11 is the
+tested window host.
 
 The scroll view keeps its position in BUI. It clips its child rather than removing offscreen
 widgets. The binding does not rebuild the child when the user scrolls.

@@ -331,8 +331,14 @@ let keyed_order =
   in
   let input = Gen.list_size (Gen.int_range 1 15) order in
   let show = Print.list Print.string in
-  let check horizontal orders =
-    let axis = if horizontal then "Row" else "Column" in
+  let grid_columns count = if count >= 3 then 3 else 2 in
+  let check layout orders =
+    let name =
+      match layout with
+      | `Row -> "Row"
+      | `Column -> "Column"
+      | `Grid -> "Grid"
+    in
     let created = ref [] in
     let item key =
       created := key :: !created;
@@ -340,8 +346,14 @@ let keyed_order =
     in
     let keys m = m.order in
     let children =
-      if horizontal then Widget.keyed_row ~spacing:0 ~keys ~item ()
-      else Widget.keyed_column ~spacing:0 ~keys ~item ()
+      match layout with
+      | `Row -> Widget.keyed_row ~spacing:0 ~keys ~item ()
+      | `Column -> Widget.keyed_column ~spacing:0 ~keys ~item ()
+      | `Grid ->
+          Widget.keyed_grid
+            ~columns:
+              (Value.from_model (fun m -> grid_columns (List.length m.order)))
+            ~keys ~item ()
     in
     let view =
       Widget.column ~spacing:0
@@ -360,34 +372,42 @@ let keyed_order =
           created := [];
           click t;
           check_equal
-            (axis ^ " child factories")
+            (name ^ " child factories")
             show
             (List.filter (fun key -> not (List.mem key old)) next)
             (List.rev !created);
-          if horizontal then
-            let count = List.length next in
-            if count = 0 then Offscreen.click t ~x:12 ~y:30
-            else
-              for i = 0 to count - 1 do
-                Offscreen.click t ~x:(((i * 160) + 80) / count) ~y:30
+          (match layout with
+          | `Column ->
+              for i = 0 to 5 do
+                Offscreen.click t ~x:12 ~y:(30 + (i * 20))
               done
-          else
-            for i = 0 to 5 do
-              Offscreen.click t ~x:12 ~y:(30 + (i * 20))
-            done;
+          | `Row | `Grid ->
+              let count = List.length next in
+              let columns =
+                if layout = `Grid then grid_columns count else count
+              in
+              if count = 0 then Offscreen.click t ~x:12 ~y:30
+              else
+                for i = 0 to count - 1 do
+                  let col = i mod columns and row = i / columns in
+                  let x = ((col * 160) + 80) / columns in
+                  (* At scale 1, a 20-pixel grid row leaves a 2-pixel gap. *)
+                  let y = 30 + (row * 22) in
+                  Offscreen.click t ~x ~y
+                done);
           check_equal
-            (axis ^ " visible child order")
+            (name ^ " visible child order")
             show next
             (List.rev (Offscreen.model t).picks);
           next
         in
         ignore (List.fold_left step [] orders))
   in
-  Test.make
-    ~name:"Keyed rows and columns keep order and reuse surviving children"
+  Test.make ~name:"Keyed layouts keep order and reuse surviving children"
     ~count:100 ~print:(Print.list show) input (fun orders ->
-      check false orders;
-      check true orders;
+      check `Column orders;
+      check `Row orders;
+      check `Grid orders;
       true)
 
 type tab_message = Select_tab of bool | Visit_page of bool

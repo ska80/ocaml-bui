@@ -197,6 +197,14 @@ module Widget : sig
   (** Lay out children left to right, then top to bottom, in equal-width
       columns. [columns] must be in 1 to 4096. BUI sets the gaps. *)
 
+  val keyed_grid :
+    columns:('model, int) Value.t -> keys:('model -> string list) ->
+    item:(string -> ('model, 'msg) element) -> unit -> ('model, 'msg) element
+  (** Lay out keyed children as in [grid]. [keys] gives their order from left
+      to right, then top to bottom. [columns] must be in 1 to 4096. A change
+      to [columns] or to a surviving key's position keeps its native widget
+      and focus. Duplicate keys raise [Invalid_argument]. *)
+
   val scroll : ?height_units:int -> ('model, 'msg) element -> ('model, 'msg) element
   (** A vertical viewport for one child. The viewport clips the part of the
       child outside its bounds. [height_units] requests a height in standard
