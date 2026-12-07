@@ -239,15 +239,18 @@ fields when rows move or disappear.
 ## Reflow an editable card grid
 
 Run [`examples/cards.ml`](../examples/cards.ml) and type a draft in one of the cards. Use Reverse to
-change the order or Switch columns to alternate between two and three columns. The draft stays with
-its card. Remove deletes that card without touching drafts on the other cards.
+change the order. Resize the window to switch to three columns at 650 pixels or wider, and to two
+columns below that. The draft stays with its card. Remove deletes that card without touching drafts
+on the other cards.
 
 ```sh
 BUI_WINDOW_BACKEND=x11 opam exec -- dune exec ./examples/cards.exe
 ```
 
-The model stores the card keys and the column count. `Widget.keyed_grid` reads both after each
-batch. BUI rearranges the existing fields and keeps their drafts.
+`App.run ~on_resize` sends `Window_resized width` to `update`. The update changes the column count
+in the model. You can also use Switch columns to change it until the next
+resize. `Widget.keyed_grid` reads the keys and column count after each batch. BUI rearranges the
+fields and keeps their drafts.
 
 ```ocaml
 Widget.keyed_grid ~columns:(Value.from_model (fun m -> m.columns))

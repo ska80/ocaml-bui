@@ -52,7 +52,41 @@ let run_session ~fail_on_finish =
   assert !finished;
   assert (not (Inbox.post (Option.get !saved_inbox) (Work 3)))
 
+let test_window_size () =
+  let saved = ref None in
+  let finished = ref false in
+  let on_ready inbox =
+    saved := Some inbox;
+    assert (Inbox.post inbox `Check)
+  in
+  let update sizes = function
+    | `Size size -> App.Continue (size :: sizes)
+    | `Check ->
+        assert (sizes = [ (320, 80) ]);
+        assert (Inbox.post (Option.get !saved) `Finish);
+        App.Continue sizes
+    | `Finish ->
+        (* The root becomes taller after the first batch, but the window
+           itself is unchanged. Do not deliver another size. *)
+        assert (sizes = [ (320, 80) ]);
+        finished := true;
+        App.Quit
+  in
+  let view =
+    Widget.keyed_column
+      ~keys:(fun sizes ->
+        List.init (if sizes = [] then 1 else 12) string_of_int)
+      ~item:(fun key -> Widget.label (Value.const key))
+      ()
+  in
+  App.run ~gpu:false ~title:"BUI window size test" ~width:320 ~height:80
+    ~init:[] ~update ~on_ready
+    ~on_resize:(fun ~width ~height -> `Size (width, height))
+    view;
+  assert !finished
+
 let () =
+  test_window_size ();
   run_session ~fail_on_finish:false;
   run_session ~fail_on_finish:true;
-  print_endline "BUI X11 inbox wake tests passed"
+  print_endline "BUI X11 window size and inbox tests passed"

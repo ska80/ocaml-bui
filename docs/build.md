@@ -83,17 +83,18 @@ env -u DISPLAY -u WAYLAND_DISPLAY .bui/build/examples/bui_kit_hello
 ```
 
 `dune runtest` does not need a display. It runs the headless OCaml tests in both native code and
-bytecode. The image file and window inbox tests use `timeout` from GNU Coreutils to stop a hung
+bytecode. The image file and X11 window tests use `timeout` from GNU Coreutils to stop a hung
 test. See [the examples](examples.md) to open a window or save an image after the build.
 
-If you have an X11 display, run the window inbox test in native code and bytecode:
+If you have an X11 display, run the window tests in native code and bytecode:
 
 ```sh
 opam exec -- dune build --force @runtest-x11
 ```
 
-The test makes sure that a message from a background domain wakes an idle window without user
-input. It also makes sure that the inbox rejects new messages after `Quit` or an exception.
+The tests make sure that the initial window size arrives once, even if the layout changes.  They
+also make sure that a message from a background domain wakes an idle window without user input and
+that the inbox closes after `Quit` or an exception.
 
 ## Replay a property test
 

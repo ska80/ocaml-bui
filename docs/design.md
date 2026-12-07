@@ -71,6 +71,17 @@ its workers. The binding does not wait for them to finish.
 In a headless test, get the inbox with `Offscreen.inbox`. Use `Offscreen.flush` to run one batch
 without input. Input calls also drain posted messages. Drawing does not drain the inbox.
 
+## Window size messages
+
+Pass `~on_resize` to `App.run` to turn a window size into a message. The binding reports the initial
+size and later changes. On X11 it reports client pixels. These can differ from the logical width and
+height passed to `App.run` on a scaled display.
+
+The C loop samples the native size at the end of a turn and skips repeats. Several changes in one
+turn can give one message. A change to the root widget's layout alone does not count as a window
+resize. The binding calls `on_resize` only after native input returns, before it delivers the posted
+messages for that batch.
+
 ## Keyboard shortcuts
 
 A shortcut pairs a key combination with a message. `Shortcut.make` takes a key and optional Ctrl,

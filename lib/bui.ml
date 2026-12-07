@@ -23,6 +23,7 @@ module Native = struct
     | Tree_expansion : (int * bool) event_kind
     | File_result : string option event_kind
     | File_results : string list option event_kind
+    | Window_resize : (int * int) event_kind
 
   (* Only the C stubs construct these events. *)
   type event =
@@ -31,6 +32,7 @@ module Native = struct
     | Rename of int * int * string
     | Index of int * int
     | Expanded of int * int * bool
+    | Resized of int * int * int
   [@@warning "-37"]
 
   external version : unit -> string = "ocaml_bui_version"
@@ -68,6 +70,7 @@ module Native = struct
   external open_window : session -> string -> int -> int -> bool option -> unit
     = "ocaml_bui_open_window"
 
+  external watch_window_size : session -> int -> unit = "ocaml_bui_watch_window_size"
   external window_open : session -> bool = "ocaml_bui_window_open"
   external wait : session -> unit = "ocaml_bui_wait"
   external inbox_enable : unit -> unit = "ocaml_bui_inbox_enable"
@@ -1075,7 +1078,7 @@ let check_shortcuts shortcuts =
       invalid (Printf.sprintf "Duplicate shortcut %S." combo);
     Hashtbl.add seen combo ()) shortcuts
 
-let mount session ?theme ~shortcuts initial update view =
+let mount session ?theme ?on_resize ~shortcuts initial update view =
   check_shortcuts shortcuts;
   let runtime = { native = session; listeners = Hashtbl.create 16; next_id = 0 } in
   let root = mount_scope ?theme runtime initial None (spec view) in
@@ -1085,6 +1088,10 @@ let mount session ?theme ~shortcuts initial update view =
       let id = register runtime (Listen (Native.Click, fun () -> msg)) in
       (key.Shortcut.combo, id)) shortcuts in
     Native.bind_shortcuts session (Array.of_list bindings));
+  Option.iter (fun resize ->
+    let id = register runtime (Listen (Native.Window_resize, fun (width, height) ->
+      resize ~width ~height)) in
+    Native.watch_window_size session id) on_resize;
   { session; update; refresh = root.refreshes;
     listeners = runtime.listeners; model = initial; stopped = false }
 
@@ -1105,6 +1112,7 @@ let to_message : type msg. msg listener -> Native.event -> msg =
     | Native.File_result, Native.Clicked _ -> f None
     | Native.File_results, Native.Text (_, paths) -> f (Some (String.split_on_char '\000' paths))
     | Native.File_results, Native.Clicked _ -> f None
+    | Native.Window_resize, Native.Resized (_, width, height) -> f (width, height)
     | _ -> failwith "Bui: The C kit returned an unexpected event payload."
 
 module Inbox = struct
@@ -1176,7 +1184,7 @@ let dispatch ?inbox state =
     | Native.Empty -> (match posted with None -> finish changed | Some batch -> drain_posted batch changed)
     | (Native.Clicked id | Native.Number (id, _) | Native.Text (id, _)
       | Native.Color (id, _) | Native.Rename (id, _, _) | Native.Index (id, _)
-      | Native.Expanded (id, _, _)) as event ->
+      | Native.Expanded (id, _, _) | Native.Resized (id, _, _)) as event ->
         match Hashtbl.find state.listeners id with
         | exception Not_found -> drain_native changed
         | listener ->
@@ -1199,11 +1207,11 @@ module App = struct
   module Inbox = Inbox
   type nonrec 'model action = 'model action = Continue of 'model | Quit
 
-  let run ?gpu ?theme ?(shortcuts = []) ?on_ready ~title ~width ~height ~init ~update view =
+  let run ?gpu ?theme ?(shortcuts = []) ?on_ready ?on_resize ~title ~width ~height ~init ~update view =
     dimensions width height;
     no_nul title;
     with_session (fun session ->
-      let state = mount session ?theme ~shortcuts init update view in
+      let state = mount session ?theme ?on_resize ~shortcuts init update view in
       Native.open_window session title width height gpu;
       let rec loop inbox =
         Native.wait session;

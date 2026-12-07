@@ -37,7 +37,8 @@ enum subscription {
   SUBSCRIPTION_COUNT
 };
 enum event_tag {
-  EVENT_CLICKED, EVENT_NUMBER, EVENT_TEXT, EVENT_COLOR, EVENT_RENAME, EVENT_INDEX, EVENT_EXPANDED
+  EVENT_CLICKED, EVENT_NUMBER, EVENT_TEXT, EVENT_COLOR, EVENT_RENAME, EVENT_INDEX, EVENT_EXPANDED,
+  EVENT_RESIZED
 };
 
 struct tree_entry {
@@ -70,6 +71,7 @@ struct event {
   union {
     double number;
     bool expanded;
+    struct { int width, height; } size;
     struct { size_t offset, length; } text;
     float rgba[4];
   } payload;
@@ -79,6 +81,8 @@ struct session {
   BKNode *root;
   BKContext *context;
   BKWindow *window;
+  intnat resize_id;
+  int last_width, last_height;
   BuiRaster *raster;
   float previous_scale;
   char *previous_theme;
@@ -127,6 +131,7 @@ CAMLprim value ocaml_bui_create(value unit)
   if (!Session_val(handle)) {
     caml_raise_out_of_memory();
   }
+  Session_val(handle)->resize_id = -1;
   atomic_init(&Session_val(handle)->posted, false);
   return handle;
 }
@@ -1138,6 +1143,11 @@ CAMLprim value ocaml_bui_next_event(value handle)
     Field(block, 1) = Val_int(event.row);
     Field(block, 2) = Val_bool(event.payload.expanded);
   }
+  else if (event.tag == EVENT_RESIZED) {
+    block = caml_alloc_small(3, EVENT_RESIZED);
+    Field(block, 1) = Val_int(event.payload.size.width);
+    Field(block, 2) = Val_int(event.payload.size.height);
+  }
   else {
     if (event.tag == EVENT_TEXT || event.tag == EVENT_RENAME) {
       const size_t length = event.payload.text.length;
@@ -1210,6 +1220,31 @@ CAMLprim value ocaml_bui_bind_shortcuts(value handle, value bindings)
   return Val_unit;
 }
 
+CAMLprim value ocaml_bui_watch_window_size(value handle, value id)
+{
+  Session_val(handle)->resize_id = Long_val(id);
+  return Val_unit;
+}
+
+/* Sample the host's window size, not the root widget's layout height. */
+static void report_window_size(struct session *s)
+{
+  if (s->resize_id < 0 || s->event_oom) {
+    return;
+  }
+  int w, h;
+  BK_window_get_size(s->window, &w, &h);
+  if (w <= 0 || h <= 0 || (w == s->last_width && h == s->last_height)) {
+    return;
+  }
+  s->last_width = w;
+  s->last_height = h;
+  struct event event = {.id = s->resize_id, .tag = EVENT_RESIZED};
+  event.payload.size.width = w;
+  event.payload.size.height = h;
+  push_event(s, event, NULL);
+}
+
 CAMLprim value ocaml_bui_open_window(value handle, value title, value width, value height, value gpu)
 {
   struct session *s = Session_val(handle);
@@ -1224,6 +1259,7 @@ CAMLprim value ocaml_bui_open_window(value handle, value title, value width, val
     BK_window_set_gpu(s->window, Bool_val(Field(gpu, 0)));
   }
   BK_window_show(s->window);
+  report_window_size(s);
   return Val_unit;
 }
 
@@ -1262,6 +1298,7 @@ static struct session *waiting;
 
 static int pending(void)
 {
+  report_window_size(waiting);
   return waiting->count != 0 || waiting->event_oom ||
          atomic_load_explicit(&waiting->posted, memory_order_acquire);
 }
@@ -1273,6 +1310,7 @@ CAMLprim value ocaml_bui_wait(value handle)
     /* Take a native turn even if a producer always keeps the inbox full. */
     caml_enter_blocking_section();
     BK_window_pump();
+    report_window_size(s);
     caml_leave_blocking_section();
   }
   else if (!s->count && !s->event_oom) {

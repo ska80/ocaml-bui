@@ -7,6 +7,7 @@ type state = { order : string list; columns : int; status : string }
 type message =
   | Reverse
   | Switch_columns
+  | Window_resized of int
   | Remove of string
   | Edit of string * string
   | Close
@@ -18,6 +19,8 @@ let update model = function
   | Reverse -> App.Continue { model with order = List.rev model.order }
   | Switch_columns ->
       App.Continue { model with columns = (if model.columns = 2 then 3 else 2) }
+  | Window_resized width ->
+      App.Continue { model with columns = (if width >= 650 then 3 else 2) }
   | Remove key ->
       App.Continue
         { model with order = List.filter (fun k -> k <> key) model.order }
@@ -51,4 +54,6 @@ let view : (state, message) element =
     ]
 
 let () =
-  App.run ~title:"BUI cards" ~width:540 ~height:290 ~init:initial ~update view
+  App.run ~title:"BUI cards" ~width:540 ~height:290 ~init:initial ~update
+    ~on_resize:(fun ~width ~height:_ -> Window_resized width)
+    view

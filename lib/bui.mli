@@ -464,7 +464,9 @@ module App : sig
 
   val run :
     ?gpu:bool -> ?theme:('model, Theme.t) Value.t -> ?shortcuts:(Shortcut.t * 'msg) list ->
-    ?on_ready:('msg Inbox.t -> unit) -> title:string -> width:int -> height:int -> init:'model ->
+    ?on_ready:('msg Inbox.t -> unit) ->
+    ?on_resize:(width:int -> height:int -> 'msg) ->
+    title:string -> width:int -> height:int -> init:'model ->
     update:('model -> 'msg -> 'model action) -> ('model, 'msg) element -> unit
   (** Run one native window on the main thread, until it closes or [update]
       returns [Quit]. Width and height are in logical pixels (1 to 4096).
@@ -475,7 +477,10 @@ module App : sig
       window host raises [Failure]. An exception from user code
       leaves the loop and frees the window. [on_ready] receives the session
       inbox on the UI thread after the window opens. Return promptly from
-      this function so the loop can run. *)
+      this function so the loop can run. [on_resize] sends a message for
+      the initial window size and for later changes. It receives the size
+      reported by the native host, in pixels on X11. Intermediate sizes
+      within one native turn can be skipped. *)
 end
 
 module Offscreen : sig
