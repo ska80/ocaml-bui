@@ -85,6 +85,34 @@ The update branch for `Set_amount` returns `App.Continue { model with amount }`.
 the slider value and the progress fraction. `~gpu:true` requests a GPU for the window. If BUI cannot
 use one, it still draws on the CPU.
 
+## Derive values for an order total
+
+Run [`examples/order_total.ml`](../examples/order_total.ml) to combine two model-dependent values.
+Change Quantity or Unit price to update the total. The model stores whole US cents to avoid
+fractional-cent arithmetic.  This example does not place an order.
+
+```sh
+dune exec ./examples/order_total.exe
+```
+
+The inputs share typed value descriptions with the total. `Value.map2` multiplies the quantity and
+price.  `Value.map` turns the result into label text.
+
+```ocaml
+let quantity = Value.from_model (fun m -> m.quantity)
+let unit_price = Value.from_model (fun m -> m.unit_price)
+let total = Value.map2 ( * ) quantity unit_price
+let total_text =
+  Value.map
+    (fun cents -> Printf.sprintf "Total: $%d.%02d" (cents / 100) (cents mod 100))
+    total
+```
+
+Mapping constants produces a constant value immediately. If either input reads the model, the
+derived value also reads the model.  Mapping functions must be pure. Reusing a description does not
+share its computed results between widgets.  See [the value
+rules](design.md#elements-state-and-messages) for refresh timing.
+
 ## Bind keyboard shortcuts
 
 The dashboard accepts Ctrl+I to add one, Ctrl+R or Home to reset, and Escape to close the window.
@@ -499,8 +527,9 @@ Widget.meter ~min:0. ~max:100. ~low:60. ~high:85. ~optimum:0.
 The label selects one of three prebuilt `Color.t` values from the model:
 
 ```ocaml
-Widget.label ~color:(Value.from_model reading_color)
-  (Value.from_model (fun percent -> Printf.sprintf "Capacity in use: %.0f%%" percent))
+let usage = Value.from_model Fun.id in
+Widget.label ~color:(Value.map reading_color usage)
+  (Value.map (fun percent -> Printf.sprintf "Capacity in use: %.0f%%" percent) usage)
 ```
 
 An explicit text color does not change the theme or other widgets. See [Labels](widgets.md#labels)

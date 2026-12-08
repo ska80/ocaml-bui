@@ -28,10 +28,12 @@ let view =
   W.column ~padding:12 ~spacing:8
     [
       W.label
-        ~color:(V.from_model reading_color)
-        (V.from_model (fun percent ->
+        ~color:(V.map reading_color usage)
+        (V.map
+           (fun percent ->
              Printf.sprintf "Capacity in use: %.0f%% (%s)" percent
-               (reading_state percent)));
+               (reading_state percent))
+           usage);
       W.meter ~min:0. ~max:100. ~low:60. ~high:85. ~optimum:0. usage;
       W.slider ~label:"Usage" ~min:0. ~max:100. ~value:usage
         ~on_change:(fun usage -> Set_usage usage)

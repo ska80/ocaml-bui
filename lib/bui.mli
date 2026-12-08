@@ -17,6 +17,18 @@ module Value : sig
   (** Read a value from the model. The function must have no side effects. The
       binding reads it at mount and after a batch of native or posted messages
       that completes without [App.Quit]. *)
+
+  val map : ('a -> 'b) -> ('model, 'a) t -> ('model, 'b) t
+  (** Transform a value with a pure function. A constant input produces a
+      constant output and evaluates the function immediately. A model input
+      applies the function whenever the binding reads that property. *)
+
+  val map2 :
+    ('a -> 'b -> 'c) -> ('model, 'a) t -> ('model, 'b) t -> ('model, 'c) t
+  (** Combine two values for the same model with a pure function. Two constants
+      produce a constant output immediately. Otherwise the result reads the
+      model. Reusing a mapped description does not memoize its projections
+      across widgets. *)
 end
 
 module Theme : sig

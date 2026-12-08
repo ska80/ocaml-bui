@@ -26,6 +26,11 @@ messages from the inbox. If the model value differs from the native value, the b
 without sending another message. Model projections must not change state. Keep application state in
 the model that `update` returns.
 
+`Value.map` derives one value from another. `Value.map2` combines two values for the same model.
+Mapping constants computes a constant result immediately. If any input reads the model, the result
+also reads the model when its property refreshes. Mapping functions must be pure.  Sharing a mapped
+description does not memoize projections across widgets.
+
 Keyed rows, columns, and grids read their child keys from the final model of a batch. They can add,
 remove, or reorder those children without rebuilding the root. See [widget identity](identity.md)
 for the rules on reuse, focus, and removal.

@@ -246,6 +246,16 @@ errors.  The commands still fail on definite leaks and memory errors. They leave
 visible for review.  Do not add a font lookup to application startup solely to hide this report. It
 waits for font indexing.
 
+For OCaml bytecode, run the locked interpreter under Memcheck explicitly. A `.bc` launcher can
+execute another process without retaining instrumentation. For example:
+
+```sh
+dune build test/test_value.bc
+CAML_LD_LIBRARY_PATH="$PWD/_build/default/lib" dune exec -- \
+  valgrind --leak-check=full --errors-for-leak-kinds=definite --error-exitcode=99 \
+  ocamlrun _build/default/test/test_value.bc
+```
+
 ## Replay a property test
 
 QCheck2 generates input sequences and makes sure that their results match a small model.  [The

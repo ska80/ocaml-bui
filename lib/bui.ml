@@ -196,6 +196,24 @@ module Value = struct
   let const x = Const x
 
   let from_model f = From_model f
+
+  let map f = function
+    | Const value -> Const (f value)
+    | From_model project -> From_model (fun model -> f (project model))
+
+  let map2 f left right =
+    match (left, right) with
+    | Const left, Const right -> Const (f left right)
+    | Const left, From_model right ->
+        From_model (fun model -> f left (right model))
+    | From_model left, Const right ->
+        From_model (fun model -> f (left model) right)
+    | From_model left, From_model right ->
+        From_model
+          (fun model ->
+            let left = left model in
+            let right = right model in
+            f left right)
 end
 
 module Theme = struct
