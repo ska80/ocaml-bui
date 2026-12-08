@@ -167,8 +167,9 @@ row index and copies the new label before BUI can change it again.
 A color ramp event stores the active index and copies all stop positions and colors into the
 reusable event buffer. A later drag cannot change an earlier snapshot.
 
-A curve event copies all points for its single channel into the same reusable buffer.  An insertion
-and drag in one native batch each keep their own snapshot.
+A curve event records the originating channel and copies its points into the same reusable buffer.
+An insertion and drag in one native batch each keep their own snapshot. Changing the model's
+selected color-curve channel cannot change the channel in an event that is already queued.
 
 A grid selection or activation records the tile index at the time of input. If several keys change
 or activate the selection in one native batch, each message keeps its own tile value.

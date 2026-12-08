@@ -754,6 +754,24 @@ module Widget : sig
       can use a different height from the visible curve. Drag the new point to
       place it, or Ctrl+click away from the curve to use the pointer height. *)
 
+  type curve_channel = Combined | Red | Green | Blue
+
+  val color_curves :
+    ?enabled:('model, bool) Value.t ->
+    combined:('model, Curve.t) Value.t ->
+    red:('model, Curve.t) Value.t ->
+    green:('model, Curve.t) Value.t ->
+    blue:('model, Curve.t) Value.t ->
+    channel:('model, curve_channel) Value.t ->
+    on_change:(curve_channel -> Curve.t -> 'msg) ->
+    unit ->
+    ('model, 'msg) element
+  (** Four native curves with one editable channel. Each change reports its
+      channel and an independent point snapshot. Select [channel] from the
+      model, for example with radio buttons. Selection and model writes send no
+      messages. A channel change or a model write to any curve clears the
+      selected point. Native editing and insertion limits match [curve]. *)
+
   val direction :
     ?enabled:('model, bool) Value.t ->
     value:('model, Direction.t) Value.t ->

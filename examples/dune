@@ -1,4 +1,4 @@
 (executables
- (names hello text_alignment order_total dashboard capacity form notes scroll_list tasks cards preferences quick_settings radio_theme inspector keyframes palette gradient curve_mapping lighting tonal_distribution catalog card_strip outliner image_preview image_file background_image select_files)
+ (names hello text_alignment order_total dashboard capacity form notes scroll_list tasks cards preferences quick_settings radio_theme inspector keyframes palette gradient curve_mapping color_curves lighting tonal_distribution catalog card_strip outliner image_preview image_file background_image select_files)
  (libraries bui)
  (modes exe byte))

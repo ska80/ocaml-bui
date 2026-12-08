@@ -33,7 +33,7 @@ module Native = struct
     | Scroll_request : (int * float) event_kind
     | Radio_pick : unit event_kind
     | Ramp_change : (int * Float.Array.t) event_kind
-    | Curve_change : Float.Array.t event_kind
+    | Curve_change : (int * Float.Array.t) event_kind
     | Window_resize : (int * int) event_kind
     | Window_focus : bool event_kind
 
@@ -51,7 +51,7 @@ module Native = struct
     | Focused of int * bool
     | Scroll_requested of int * int * float
     | Ramp_changed of int * int * Float.Array.t
-    | Curve_changed of int * Float.Array.t
+    | Curve_changed of int * int * Float.Array.t
   [@@warning "-37"]
 
   external version : unit -> string = "ocaml_bui_version"
@@ -98,7 +98,8 @@ module Native = struct
   external set_ramp : node -> Float.Array.t -> int -> unit
     = "ocaml_bui_set_ramp"
 
-  external set_curve : node -> Float.Array.t -> unit = "ocaml_bui_set_curve"
+  external set_curve : node -> int -> Float.Array.t -> unit
+    = "ocaml_bui_set_curve_channel"
 
   external set_histogram : node -> Float.Array.t -> int -> unit
     = "ocaml_bui_set_histogram"
@@ -1498,11 +1499,46 @@ module Widget = struct
   let curve ?(enabled = Value.const true) ~value ~on_change () =
     leaf "curve" (fun m n ->
         property m enabled (set_bool n "enabled");
-        let edited = bind ~equal:Curve.equal m value (Native.set_curve n) in
-        listen m n Native.Curve_change (fun data ->
+        let edited = bind ~equal:Curve.equal m value (Native.set_curve n 0) in
+        listen m n Native.Curve_change (fun (_, data) ->
             let curve = Curve.of_native data in
             edited curve;
             on_change curve))
+
+  type curve_channel = Combined | Red | Green | Blue
+
+  let curve_channel_index = function
+    | Combined -> 0
+    | Red -> 1
+    | Green -> 2
+    | Blue -> 3
+
+  let curve_channel_of_index = function
+    | 0 -> Combined
+    | 1 -> Red
+    | 2 -> Green
+    | 3 -> Blue
+    | _ -> failwith "Bui: The C kit returned an invalid curve channel."
+
+  let color_curves ?(enabled = Value.const true) ~combined ~red ~green ~blue
+      ~channel ~on_change () =
+    leaf "curve" (fun m n ->
+        Native.set_number n "channels" 4.;
+        property m enabled (set_bool n "enabled");
+        let edited =
+          Array.mapi
+            (fun index value ->
+              bind ~equal:Curve.equal m value (Native.set_curve n index))
+            [| combined; red; green; blue |]
+        in
+        property m channel (fun channel ->
+            Native.set_number n "channel"
+              (float_of_int (curve_channel_index channel)));
+        listen m n Native.Curve_change (fun (index, data) ->
+            let channel = curve_channel_of_index index in
+            let curve = Curve.of_native data in
+            edited.(index) curve;
+            on_change channel curve))
 
   let histogram value =
     leaf "histogram" (fun m n ->
@@ -1860,7 +1896,8 @@ let to_message : type msg. msg listener -> Native.event -> msg =
   | Native.Scroll_request, Native.Scroll_requested (_, kind, amount) ->
       f (kind, amount)
   | Native.Ramp_change, Native.Ramp_changed (_, active, data) -> f (active, data)
-  | Native.Curve_change, Native.Curve_changed (_, data) -> f data
+  | Native.Curve_change, Native.Curve_changed (_, channel, data) ->
+      f (channel, data)
   | Native.Window_resize, Native.Resized (_, width, height) -> f (width, height)
   | Native.Window_focus, Native.Focused (_, focused) -> f focused
   | _ -> failwith "Bui: The C kit returned an unexpected event payload."
@@ -1947,7 +1984,7 @@ let dispatch ?inbox state =
       | Native.Focused (id, _)
       | Native.Scroll_requested (id, _, _)
       | Native.Ramp_changed (id, _, _)
-      | Native.Curve_changed (id, _) ) as event -> (
+      | Native.Curve_changed (id, _, _) ) as event -> (
         match Hashtbl.find state.listeners id with
         | exception Not_found -> drain_native changed
         | listener ->

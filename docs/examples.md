@@ -611,6 +611,32 @@ Widget.curve ~value:(Value.from_model Fun.id)
 
 See [Curves](widgets.md#curves) for coordinate limits and the native insertion quirk.
 
+## Edit color curves
+
+Run [`examples/color_curves.ml`](../examples/color_curves.ml) to edit combined, red, green, and blue
+curves in one view.  Select a channel with the radio buttons, then drag its points. Reset all
+restores the four starting curves.
+
+```sh
+dune exec ./examples/color_curves.exe
+```
+
+The model stores one `Curve.t` per channel and a selected channel.  Each `Edit (channel, curve)`
+message replaces only the curve that native input changed.
+
+```ocaml
+Widget.color_curves
+  ~combined:(Value.from_model (fun m -> m.combined))
+  ~red:(Value.from_model (fun m -> m.red))
+  ~green:(Value.from_model (fun m -> m.green))
+  ~blue:(Value.from_model (fun m -> m.blue))
+  ~channel:(Value.from_model (fun m -> m.channel))
+  ~on_change:(fun channel curve -> Edit (channel, curve)) ()
+```
+
+This example edits curve data but does not transform an image.  See [Color
+curves](widgets.md#color-curves) for channel and selection rules.
+
 ## Choose a light direction
 
 Run [`examples/lighting.ml`](../examples/lighting.ml) to choose a direction with a shaded sphere.

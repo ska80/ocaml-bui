@@ -32,6 +32,7 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | `swatch` | Label, `Color.t` value, color change handler, and optional enabled state | `swatch` |
 | `color_ramp` | `Ramp.t` value, change handler, and optional enabled state | `ramp` |
 | `curve` | Single-channel `Curve.t` value, change handler, and optional enabled state | `curve` |
+| `color_curves` | Combined, red, green, and blue `Curve.t` values, a selected channel, and a change handler | `curve` |
 | `direction` | A `Direction.t` value, change handler, and optional enabled state | `normal` |
 | `histogram` | A single-channel or RGB `Histogram.t` value | `histogram` |
 | `image` | An `Image.t` value, optional fit mode, and optional size request | `image` |
@@ -304,6 +305,26 @@ the pointer height.
 Selection alone sends no message. Use `Value.from_model` to accept or reject edits.  A model write
 sends no message and clears the native point selection. Accepting the native value keeps that
 selection.  Use `Curve.points` to read the points and `Curve.equal` to compare two values.
+
+## Color curves
+
+`Widget.color_curves` shows four native curves: combined, red, green, and blue.  Pass a `Curve.t`
+value for each channel. Each curve uses the point limits and editing rules described in
+[Curves](#curves).  BUI draws all four channels and highlights the selected one.
+
+Use `~channel` with `Widget.Combined`, `Widget.Red`, `Widget.Green`, or `Widget.Blue` to choose the
+editable curve.  The widget does not add channel buttons. Use a radio group or another control to
+change the channel in the model.
+
+`on_change channel curve` receives the originating channel and an immutable snapshot of its points.
+Each event keeps that channel even if an earlier message in the same batch changes the model's
+selected channel.  Use `update` to replace only the reported channel's value. Accepting the native
+value keeps the selected point.
+
+Channel changes and model writes send no messages. A model write to any of the four curves clears
+the native point selection.  A change to the selected channel also clears it. Pass `~enabled` to
+control input for the whole widget.  The widget displays and edits curve data. It does not process
+an image or apply the combined curve to the other channels.
 
 ## Directions
 

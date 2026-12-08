@@ -546,10 +546,11 @@ CAMLprim value ocaml_bui_set_ramp(value node, value data, value active) {
     return Val_unit;
 }
 
-CAMLprim value ocaml_bui_set_curve(value node, value data) {
+CAMLprim value ocaml_bui_set_curve_channel(value node, value channel, value data) {
+    const intnat   index  = Long_val(channel);
     const mlsize_t fields = Wosize_val(data) / Double_wosize;
     const mlsize_t count  = fields / 2;
-    if (fields % 2 != 0 || count < 2 || count > MAX_CURVE_POINTS) {
+    if (index < 0 || index > 3 || fields % 2 != 0 || count < 2 || count > MAX_CURVE_POINTS) {
         caml_invalid_argument("Bui: Invalid curve points.");
     }
     float points[MAX_CURVE_POINTS][2];
@@ -557,7 +558,7 @@ CAMLprim value ocaml_bui_set_curve(value node, value data) {
         points[i][0] = (float)Double_flat_field(data, 2 * i);
         points[i][1] = (float)Double_flat_field(data, 2 * i + 1);
     }
-    BK_curve_set(Node_val(node), 0, (const float(*)[2])points, (int)count);
+    BK_curve_set(Node_val(node), (int)index, (const float(*)[2])points, (int)count);
     return Val_unit;
 }
 
@@ -1137,7 +1138,11 @@ static void push_ramp_snapshot(struct session* s, BKNode* node, intnat id) {
 }
 
 static void push_curve_snapshot(struct session* s, BKNode* node, intnat id) {
-    const int count = BK_curve_count(node, 0);
+    const int channel = (int)BK_get_num(node, "channel");
+    if (channel < 0 || channel > 3) {
+        return;
+    }
+    const int count = BK_curve_count(node, channel);
     if (count < 2 || count > MAX_CURVE_POINTS) {
         return;
     }
@@ -1146,12 +1151,12 @@ static void push_curve_snapshot(struct session* s, BKNode* node, intnat id) {
         s->event_oom = true;
         return;
     }
-    struct event event        = {.id = id, .tag = EVENT_CURVE_CHANGED};
+    struct event event        = {.id = id, .tag = EVENT_CURVE_CHANGED, .row = channel};
     event.payload.text.offset = s->text_used;
     event.payload.text.length = length;
     for (int i = 0; i < count; ++i) {
         float point[2];
-        BK_curve_get(node, 0, i, point);
+        BK_curve_get(node, channel, i, point);
         memcpy(s->event_text + s->text_used, point, sizeof(point));
         s->text_used += sizeof(point);
     }
@@ -1405,7 +1410,7 @@ CAMLprim value ocaml_bui_next_event(value handle) {
         }
 
         if (event.tag == EVENT_RENAME || event.tag == EVENT_SCROLL_REQUESTED ||
-            event.tag == EVENT_RAMP_CHANGED) {
+            event.tag == EVENT_RAMP_CHANGED || event.tag == EVENT_CURVE_CHANGED) {
             block           = caml_alloc_small(3, event.tag);
             Field(block, 1) = Val_int(event.row);
             Field(block, 2) = payload;
