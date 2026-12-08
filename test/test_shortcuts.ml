@@ -72,6 +72,98 @@ let test_priority () =
       Offscreen.keys t [ Chord copy ];
       assert (Offscreen.model t = [ `Copy; `Escape; `Reset; `Edit "x" ]))
 
+let navigation_keys =
+  [
+    (S.Enter, "Enter");
+    (S.Tab, "Tab");
+    (S.Backspace, "Backspace");
+    (S.Delete, "Delete");
+    (S.Insert, "Insert");
+    (S.Space, "Space");
+    (S.Left, "Left");
+    (S.Right, "Right");
+    (S.Up, "Up");
+    (S.Down, "Down");
+    (S.Home, "Home");
+    (S.End, "End");
+    (S.Page_up, "Page Up");
+    (S.Page_down, "Page Down");
+  ]
+
+let test_navigation_keys () =
+  for modifiers = 0 to 7 do
+    let ctrl = modifiers land 1 <> 0
+    and shift = modifiers land 2 <> 0
+    and alt = modifiers land 4 <> 0 in
+    let prefix =
+      (if ctrl then "Ctrl+" else "")
+      ^ (if shift then "Shift+" else "")
+      ^ if alt then "Alt+" else ""
+    in
+    let shortcuts =
+      List.mapi
+        (fun index (key, label) ->
+          let chord = S.make ~ctrl ~shift ~alt key in
+          assert (S.label chord = prefix ^ label);
+          (chord, index))
+        navigation_keys
+    in
+    with_view ~shortcuts []
+      (fun events index -> App.Continue (index :: events))
+      (W.column [])
+      (fun t ->
+        Offscreen.keys t
+          (List.map (fun (chord, _) -> Offscreen.Chord chord) shortcuts);
+        assert (
+          List.rev (Offscreen.model t)
+          = List.init (List.length navigation_keys) Fun.id))
+  done;
+  (* Unmodified offscreen keys use an independent native key mapping. *)
+  let pairs =
+    [
+      (S.Enter, Offscreen.Enter);
+      (S.Tab, Offscreen.Tab);
+      (S.Backspace, Offscreen.Backspace);
+      (S.Delete, Offscreen.Delete);
+      (S.Left, Offscreen.Left);
+      (S.Right, Offscreen.Right);
+      (S.Up, Offscreen.Up);
+      (S.Down, Offscreen.Down);
+      (S.Home, Offscreen.Home);
+      (S.End, Offscreen.End);
+    ]
+  in
+  let shortcuts = List.mapi (fun i (key, _) -> (S.make key, i)) pairs in
+  with_view ~shortcuts []
+    (fun events index -> App.Continue (index :: events))
+    (W.column [])
+    (fun t ->
+      Offscreen.keys t (List.map snd pairs);
+      assert (
+        List.rev (Offscreen.model t) = List.init (List.length pairs) Fun.id))
+
+let test_navigation_editor_priority () =
+  let enter = S.make S.Enter and left = S.make S.Left in
+  let shortcuts = [ (enter, `Shortcut_enter); (left, `Shortcut_left) ] in
+  let editor =
+    W.text_input ~value:(V.const "ab")
+      ~on_change:(fun text -> `Edit text)
+      ~on_submit:(fun text -> `Submit text)
+      ()
+  in
+  with_view ~shortcuts []
+    (fun events msg -> App.Continue (msg :: events))
+    (W.column [ editor ])
+    (fun t ->
+      Offscreen.click t ~x:12 ~y:10;
+      Offscreen.keys t [ End; Chord left; Text "x"; Chord enter ];
+      assert (List.rev (Offscreen.model t) = [ `Edit "axb"; `Submit "axb" ]);
+      Offscreen.move_pointer t ~x:12 ~y:100;
+      Offscreen.keys t [ Chord enter; Chord left ];
+      assert (
+        List.rev (Offscreen.model t)
+        = [ `Edit "axb"; `Submit "axb"; `Shortcut_enter; `Shortcut_left ]))
+
 let test_validation_and_capacity () =
   expect_invalid (fun () -> S.make (S.Letter '7'));
   expect_invalid (fun () -> S.make (S.Digit 10));
@@ -125,6 +217,8 @@ let test_session_scope () =
 let () =
   test_dispatch ();
   test_priority ();
+  test_navigation_keys ();
+  test_navigation_editor_priority ();
   test_validation_and_capacity ();
   test_session_scope ();
   print_endline "BUI shortcut tests passed"

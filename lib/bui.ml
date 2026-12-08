@@ -237,7 +237,25 @@ module Icon = struct
 end
 
 module Shortcut = struct
-  type key = Letter of char | Digit of int | Function of int | Escape
+  type key =
+    | Letter of char
+    | Digit of int
+    | Function of int
+    | Escape
+    | Enter
+    | Tab
+    | Backspace
+    | Delete
+    | Insert
+    | Space
+    | Left
+    | Right
+    | Up
+    | Down
+    | Home
+    | End
+    | Page_up
+    | Page_down
 
   type t = { keysym : string; modifiers : int; combo : string }
 
@@ -258,6 +276,20 @@ module Shortcut = struct
             invalid "Shortcut function keys must be in F1 to F12.";
           "F" ^ string_of_int n
       | Escape -> "Escape"
+      | Enter -> "Return"
+      | Tab -> if shift then "ISO_Left_Tab" else "Tab"
+      | Backspace -> "BackSpace"
+      | Delete -> "Delete"
+      | Insert -> "Insert"
+      | Space -> "space"
+      | Left -> "Left"
+      | Right -> "Right"
+      | Up -> "Up"
+      | Down -> "Down"
+      | Home -> "Home"
+      | End -> "End"
+      | Page_up -> "Prior"
+      | Page_down -> "Next"
     in
     let modifiers =
       (if ctrl then 1 else 0)
@@ -275,8 +307,15 @@ module Shortcut = struct
   let label t =
     let prefix bit text = if t.modifiers land bit <> 0 then text else "" in
     let key =
-      if String.length t.keysym = 1 then String.uppercase_ascii t.keysym
-      else t.keysym
+      match t.keysym with
+      | "Return" -> "Enter"
+      | "BackSpace" -> "Backspace"
+      | "ISO_Left_Tab" -> "Tab"
+      | "space" -> "Space"
+      | "Prior" -> "Page Up"
+      | "Next" -> "Page Down"
+      | key when String.length key = 1 -> String.uppercase_ascii key
+      | key -> key
     in
     prefix 1 "Ctrl+" ^ prefix 2 "Shift+" ^ prefix 4 "Alt+" ^ key
 end

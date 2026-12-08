@@ -215,7 +215,25 @@ val spec : ('model, 'msg) element -> ('model, 'msg) spec
 (** Use the description of a built-in element to define your own [Element]. *)
 
 module Shortcut : sig
-  type key = Letter of char | Digit of int | Function of int | Escape
+  type key =
+    | Letter of char
+    | Digit of int
+    | Function of int
+    | Escape
+    | Enter
+    | Tab
+    | Backspace
+    | Delete
+    | Insert
+    | Space
+    | Left
+    | Right
+    | Up
+    | Down
+    | Home
+    | End
+    | Page_up
+    | Page_down
 
   type t
 

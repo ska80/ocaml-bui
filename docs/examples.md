@@ -67,19 +67,25 @@ use one, it still draws on the CPU.
 
 ## Bind keyboard shortcuts
 
-The dashboard accepts Ctrl+I to add one, Ctrl+R to reset, and Escape to close the window. The
-shortcuts send the same messages as the buttons.
+The dashboard accepts Ctrl+I to add one, Ctrl+R or Home to reset, and Escape to close the window.
+The shortcuts send the same messages as the buttons. A widget under the pointer can handle Home
+before the application receives it.
 
 ```ocaml
 let shortcuts =
   [ (Shortcut.make ~ctrl:true (Shortcut.Letter 'i'), Increment);
     (Shortcut.make ~ctrl:true (Shortcut.Letter 'r'), Reset);
+    (Shortcut.make Shortcut.Home, Reset);
     (Shortcut.make Shortcut.Escape, Close) ]
 
 let () =
   App.run ~shortcuts ~title:"BUI dashboard" ~width:360 ~height:240
     ~init ~update view
 ```
+
+Use `Shortcut.Enter`, `Shortcut.Space`, or an arrow key such as `Shortcut.Left` for other
+application actions.  `Shortcut.label` gives readable menu hints such as `Ctrl+Enter` and `Page
+Down`.
 
 Pass the same pairs to `Offscreen.with_view` for a test. Use `Offscreen.keys` with a `Chord` to send
 a key with modifiers. Native editors and popups still get priority. See [Keyboard

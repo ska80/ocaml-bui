@@ -104,8 +104,10 @@ native window focus messages.
 ## Keyboard shortcuts
 
 A shortcut pairs a key combination with a message. `Shortcut.make` takes a key and optional Ctrl,
-Shift, or Alt modifiers. A modifier is a key held with another key. Pass the pairs as `~shortcuts`
-to `App.run` or `Offscreen.with_view`. A session accepts up to 64 different combinations.
+Shift, or Alt modifiers. A modifier is a key held with another key.  Keys include letters, digits,
+F1 through F12, Escape, Enter, Tab, Space, Backspace, Delete, Insert, and navigation keys. Use
+`Page_up` and `Page_down` for the page keys.  Pass the pairs as `~shortcuts` to `App.run` or
+`Offscreen.with_view`. A session accepts up to 64 different combinations.
 
 BUI gives focused editors and open popups priority. A widget under the pointer can also handle a key
 first. For example, Ctrl+C over a value widget copies its value. Escape closes an open popup before

@@ -43,7 +43,12 @@ let reset_key = Shortcut.make ~ctrl:true (Shortcut.Letter 'r')
 let close_key = Shortcut.make Shortcut.Escape
 
 let shortcuts =
-  [ (increment_key, Increment); (reset_key, Reset); (close_key, Close) ]
+  [
+    (increment_key, Increment);
+    (reset_key, Reset);
+    (Shortcut.make Shortcut.Home, Reset);
+    (close_key, Close);
+  ]
 
 let actions =
   [
