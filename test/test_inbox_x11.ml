@@ -291,6 +291,126 @@ let test_curve_add helper =
     ~on_ready view;
   assert !finished
 
+let test_shortcut_keys helper =
+  let title = Printf.sprintf "BUI shortcut keys test %d" (Unix.getpid ()) in
+  let cases =
+    [
+      ("Return", 0, Shortcut.Enter);
+      ("space", 0, Shortcut.Space);
+      ("BackSpace", 0, Shortcut.Backspace);
+      ("Delete", 0, Shortcut.Delete);
+      ("Insert", 0, Shortcut.Insert);
+      ("Tab", 0, Shortcut.Tab);
+      ("Tab", 2, Shortcut.Tab);
+      ("Tab", 3, Shortcut.Tab);
+      ("Left", 0, Shortcut.Left);
+      ("Right", 0, Shortcut.Right);
+      ("Up", 0, Shortcut.Up);
+      ("Down", 0, Shortcut.Down);
+      ("Home", 0, Shortcut.Home);
+      ("End", 0, Shortcut.End);
+      ("Prior", 0, Shortcut.Page_up);
+      ("Next", 0, Shortcut.Page_down);
+    ]
+    |> Array.of_list
+  in
+  let shortcuts =
+    Array.to_list
+      (Array.mapi
+         (fun i (_, mods, key) ->
+           ( Shortcut.make ~ctrl:(mods land 1 <> 0) ~shift:(mods land 2 <> 0) key,
+             `Hit i ))
+         cases)
+  in
+  let saved = ref None and finished = ref false in
+  let post message = assert (Inbox.post (Option.get !saved) message) in
+  let on_ready inbox =
+    saved := Some inbox;
+    post (`Send 0)
+  in
+  let update seen = function
+    | `Hit i ->
+        assert (seen = List.init i (fun n -> i - 1 - n));
+        App.Continue (i :: seen)
+    | `Send i ->
+        let symbol, mods, _ = cases.(i) in
+        send_window_event
+          ~args:[ symbol; string_of_int mods ]
+          helper "key" title;
+        post (`Poll (i, 0));
+        App.Continue seen
+    | `Poll (i, tries) ->
+        if seen = List.init (i + 1) (fun n -> i - n) then
+          if i + 1 = Array.length cases then (
+            finished := true;
+            App.Quit)
+          else (
+            post (`Send (i + 1));
+            App.Continue seen)
+        else if tries = 100 then
+          failwith (Printf.sprintf "X11 did not deliver shortcut %d" i)
+        else (
+          Unix.sleepf 0.005;
+          post (`Poll (i, tries + 1));
+          App.Continue seen)
+  in
+  App.run ~gpu:false ~shortcuts ~title ~width:320 ~height:100 ~init:[] ~update
+    ~on_ready (Widget.column []);
+  assert !finished
+
+let test_popover_input helper =
+  let title = Printf.sprintf "BUI popover input test %d" (Unix.getpid ()) in
+  let saved = ref None and finished = ref false in
+  let post step = assert (Inbox.post (Option.get !saved) (`Step step)) in
+  let on_ready inbox =
+    saved := Some inbox;
+    post 0
+  in
+  let click x y =
+    send_window_event
+      ~args:[ string_of_int x; string_of_int y ]
+      helper "click" title
+  in
+  let key symbol = send_window_event ~args:[ symbol; "0" ] helper "key" title in
+  let update seen = function
+    | `Edit text -> App.Continue (text :: seen)
+    | `Step step ->
+        (match step with
+        | 0 -> click 12 10
+        | 1 ->
+            click 20 38;
+            key "x"
+        | 2 ->
+            assert (seen = [ "x" ]);
+            key "Return";
+            key "Escape"
+        | 3 -> click 12 10
+        | 4 ->
+            click 20 38;
+            key "End";
+            key "y"
+        | 5 -> assert (seen = [ "xy"; "x" ])
+        | _ -> assert false);
+        if step = 5 then (
+          finished := true;
+          App.Quit)
+        else (
+          post (step + 1);
+          App.Continue seen)
+  in
+  let view =
+    Widget.column
+      [
+        Widget.popover ~text:"Edit"
+          (Widget.text_input ~value:(Value.const "")
+             ~on_change:(fun text -> `Edit text)
+             ());
+      ]
+  in
+  App.run ~gpu:false ~title ~width:320 ~height:200 ~init:[] ~update ~on_ready
+    view;
+  assert !finished
+
 let test_window_close helper =
   let title suffix =
     Printf.sprintf "BUI %s close test %d" suffix (Unix.getpid ())
@@ -424,19 +544,29 @@ let () =
     | [ _; helper ] -> helper
     | _ -> failwith "Run this test with the @runtest-x11 target"
   in
-  test_window_size helper;
-  test_radio_batch helper;
-  test_tooltip helper;
-  test_ramp_add helper;
-  test_curve_add helper;
-  test_window_close helper;
-  test_window_focus helper;
-  run_session ~fail_on_finish:false;
-  run_session ~fail_on_finish:true;
-  let previous = ref None in
-  for _ = 1 to 4 do
-    previous :=
-      List.fold_left (run_shutdown_case helper) !previous
-        [ Quit; Update_error; Native_close ]
-  done;
-  print_endline "BUI X11 window, widget, and inbox tests passed"
+  let input_checks () =
+    test_radio_batch helper;
+    test_ramp_add helper;
+    test_curve_add helper;
+    test_shortcut_keys helper;
+    test_popover_input helper
+  in
+  if Sys.getenv_opt "BUI_X11_INPUT_ONLY" = Some "1" then (
+    test_shortcut_keys helper;
+    test_popover_input helper;
+    print_endline "BUI X11 widget input tests passed")
+  else (
+    test_window_size helper;
+    input_checks ();
+    test_tooltip helper;
+    test_window_close helper;
+    test_window_focus helper;
+    run_session ~fail_on_finish:false;
+    run_session ~fail_on_finish:true;
+    let previous = ref None in
+    for _ = 1 to 4 do
+      previous :=
+        List.fold_left (run_shutdown_case helper) !previous
+          [ Quit; Update_error; Native_close ]
+    done;
+    print_endline "BUI X11 window, widget, and inbox tests passed")

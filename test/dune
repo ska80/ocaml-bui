@@ -63,7 +63,7 @@
 
 (rule
  (alias runtest-x11)
- (deps ../lib/dllbui_stubs.so (env_var DISPLAY) (env_var XAUTHORITY) (env_var LD_LIBRARY_PATH))
+ (deps ../lib/dllbui_stubs.so (env_var DISPLAY) (env_var XAUTHORITY) (env_var LD_LIBRARY_PATH) (env_var BUI_X11_INPUT_ONLY))
  (action
   (setenv CAML_LD_LIBRARY_PATH ../lib
    (setenv BUI_WINDOW_BACKEND x11

@@ -151,11 +151,26 @@ xvfb-run -a dune build --force @runtest-x11
 Xvfb provides an X11 display without a physical screen. If you already have a display without a
 window manager, omit `xvfb-run -a`.
 
-The tests compile a C helper to resize a window and send pointer, close, and focus events. They make
-sure that clicks on different radio buttons keep their order in one native turn. They also check
-that a tooltip appears on hover and clears when the pointer moves away. The ramp test checks that
-Ctrl+click adds and selects a new stop. The curve test checks that Ctrl+click away from the curve
-adds a point at the pointer height.
+To run only the shortcut-key and popover input checks on an existing display, use:
+
+```sh
+BUI_X11_INPUT_ONLY=1 dune build --force @runtest-x11
+```
+
+This mode also works with a window manager. It does not test window sizes, tooltips, radio groups,
+ramps, curves, focus reports, or inbox shutdown. Leave `BUI_X11_INPUT_ONLY` unset, or set it to `0`,
+to run the full X11 suite. Both modes run native code and bytecode.
+
+The tests compile a C helper to resize a window and send keyboard, pointer, close, and focus
+events. They make sure that clicks on different radio buttons keep their order in one native
+turn. They also check that a tooltip appears on hover and clears when the pointer moves away. The
+ramp test checks that Ctrl+click adds and selects a new stop. The curve test checks that Ctrl+click
+away from the curve adds a point at the pointer height.
+
+The keyboard checks send synthetic X11 key events using the server keymap. They cover navigation and
+editing shortcuts, including Shift+Tab and Ctrl+Shift+Tab. The popover check edits a field, closes
+the popup, and reopens it to make sure that the text remains.  The helper selects the client window
+rather than its window-manager frame and waits until the client is viewable.
 
 The initial size and later changes arrive before posted messages. Several changes in one turn report
 only the final size. A layout change or a repeated size does not send another message. The tests

@@ -13,13 +13,11 @@ static int ignore_x_error(Display* display, XErrorEvent* error) {
 }
 
 static Window find_window(Display* display, Window window, const char* title) {
-    char* name = NULL;
+    char* name  = NULL;
+    int   match = 0;
     if (XFetchName(display, window, &name) && name) {
-        const int match = strcmp(name, title) == 0;
+        match = strcmp(name, title) == 0;
         XFree(name);
-        if (match) {
-            return window;
-        }
     }
     Window       root, parent, *children = NULL;
     unsigned int count;
@@ -33,7 +31,9 @@ static Window find_window(Display* display, Window window, const char* title) {
     if (children) {
         XFree(children);
     }
-    return found;
+    /* A window manager can copy the title onto its frame. Prefer the
+       client inside that frame so synthetic input reaches BUI. */
+    return found != None ? found : (match ? window : None);
 }
 
 static int send_close(Display* display, Window window) {
@@ -82,6 +82,41 @@ static int send_click(Display* display, Window window, unsigned int x, unsigned 
     event.xbutton.type  = ButtonRelease;
     event.xbutton.state = modifiers | Button1Mask;
     return XSendEvent(display, window, False, ButtonReleaseMask, &event);
+}
+
+static int wait_until_viewable(Display* display, Window window) {
+    for (int attempt = 0; attempt < 100; ++attempt) {
+        XWindowAttributes attributes;
+        if (XGetWindowAttributes(display, window, &attributes) &&
+            attributes.map_state == IsViewable) {
+            return 1;
+        }
+        poll(NULL, 0, 20);
+    }
+    fprintf(stderr, "The X11 test window did not become viewable.\n");
+    return 0;
+}
+
+static int send_key(Display* display, Window window, KeySym symbol, unsigned int modifiers) {
+    const KeyCode keycode = XKeysymToKeycode(display, symbol);
+    if (!keycode) {
+        fprintf(stderr, "The X11 keymap has no keycode for the requested key.\n");
+        return 0;
+    }
+    XEvent event       = {0};
+    event.xkey.type    = KeyPress;
+    event.xkey.display = display;
+    event.xkey.window  = window;
+    event.xkey.root    = DefaultRootWindow(display);
+    event.xkey.keycode = keycode;
+    event.xkey.state   = ((modifiers & 1) ? ControlMask : 0) | ((modifiers & 2) ? ShiftMask : 0) |
+                       ((modifiers & 4) ? Mod1Mask : 0);
+    event.xkey.same_screen = True;
+    if (!XSendEvent(display, window, False, KeyPressMask, &event)) {
+        return 0;
+    }
+    event.xkey.type = KeyRelease;
+    return XSendEvent(display, window, False, KeyReleaseMask, &event);
 }
 
 static int send_move(Display* display, Window window, int x, int y) {
@@ -164,8 +199,15 @@ int main(int argc, char** argv) {
     const int    ctrl_click    = strcmp(argv[1], "ctrl-click") == 0;
     const int    click         = ctrl_click || strcmp(argv[1], "click") == 0;
     const int    tooltip       = strcmp(argv[1], "tooltip-cycle") == 0;
+    const int    key           = strcmp(argv[1], "key") == 0;
+    KeySym       symbol        = NoSymbol;
     unsigned int first = 0, second = 0;
-    if (resize || click) {
+    if (key) {
+        if (argc != 5 || (symbol = XStringToKeysym(argv[3])) == NoSymbol ||
+            !parse_number(argv[4], 0, &first) || first > 7) {
+            return 2;
+        }
+    } else if (resize || click) {
         const int minimum = resize ? 1 : 0;
         if (argc != 5 || !parse_number(argv[3], minimum, &first) ||
             !parse_number(argv[4], minimum, &second)) {
@@ -188,11 +230,18 @@ int main(int argc, char** argv) {
         return 4;
     }
 
+    if ((key || click) && !wait_until_viewable(display, window)) {
+        XCloseDisplay(display);
+        return 5;
+    }
+
     int sent;
     if (resize) {
         sent = resize_window(display, window, first, second);
     } else if (click) {
         sent = send_click(display, window, first, second, ctrl_click ? ControlMask : 0);
+    } else if (key) {
+        sent = send_key(display, window, symbol, first);
     } else if (tooltip) {
         sent = check_tooltip(display, window);
     } else {
