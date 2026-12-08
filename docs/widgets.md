@@ -88,10 +88,13 @@ Use `Widget.keyed_grid` if the list of children can change. The keys give the or
 right, then top to bottom. Pass `Value.const` for a fixed column count or `Value.from_model` to read
 it from the model. A change to the count moves the children without recreating them.
 
-Use UTF-8 for text. Do not put a NUL byte (`'\000'`) inside a string. An invalid parameter raises
-`Invalid_argument` at construction or when the binding reads it. A slider requires finite limits
-with `min < max` and a finite difference. An initial or model value outside those limits raises
-`Invalid_argument`.
+Use valid UTF-8 for display text, without NUL bytes (`'\000'`). Fixed button, checkbox, and slider
+labels are checked at construction. Label and menu-status values are checked before the binding
+writes them to BUI, at mount or after a model update. Malformed text raises `Invalid_argument`.  A
+failed model refresh makes an offscreen view unusable, like other exceptions during a batch.
+
+A slider requires finite limits with `min < max` and a finite difference.  An initial or model value
+outside those limits raises `Invalid_argument`.
 
 The optional `~enabled` parameter takes a `bool` value description. The default is `Value.const
 true`. Pass `Value.from_model` to change it when the model changes. BUI sends `BK_EV_CLICK` for

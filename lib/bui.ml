@@ -727,7 +727,7 @@ let set_bool node key value =
   Native.set_number node key (if value then 1. else 0.)
 
 let set_text node key text =
-  no_nul text;
+  utf8_text text;
   Native.set_text node key text
 
 type 'msg listener =
@@ -954,7 +954,7 @@ module Widget = struct
   let separator () = leaf "separator" (fun _ _ -> ())
 
   let button ?(enabled = Value.const true) ?icon ~text ~on_click () =
-    no_nul text;
+    utf8_text text;
     leaf "button" (fun m n ->
         Icon.install n icon;
         Native.set_text n "text" text;
@@ -1033,7 +1033,7 @@ module Widget = struct
         on_change state)
 
   let checkbox ?(enabled = Value.const true) ~label ~value ~on_change () =
-    no_nul label;
+    utf8_text label;
     leaf "checkbox" (fun m n ->
         Native.set_text n "label" label;
         bind_bool m n ~enabled ~value ~on_change)
@@ -1054,7 +1054,7 @@ module Widget = struct
 
   let slider ?(enabled = Value.const true) ~label ~min ~max ~value ~on_change ()
       =
-    no_nul label;
+    utf8_text label;
     let bad_range =
       "Slider limits must be finite and have a finite positive range."
     in
@@ -2024,7 +2024,7 @@ module App = struct
   let run ?gpu ?theme ?(shortcuts = []) ?on_ready ?on_resize ?on_close_request
       ?on_focus_change ~title ~width ~height ~init ~update view =
     dimensions width height;
-    no_nul title;
+    utf8_text title;
     with_session (fun session ->
         let state =
           mount session ?theme ?on_resize ?on_close_request ?on_focus_change

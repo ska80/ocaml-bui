@@ -289,6 +289,10 @@ module Menu : sig
   val separator : 'msg t
 end
 
+(** Declarative native widgets. Display text arguments require valid UTF-8
+    without NUL bytes. Fixed text is checked at construction. Text properties
+    are checked before writes to BUI. Some controls also require a single line.
+*)
 module Widget : sig
   val column :
     ?padding:int ->
@@ -917,21 +921,23 @@ module App : sig
   (** Run one native window on the main thread, until it closes or [update]
       returns [Quit]. Linux/X11 is the supported window host. Starting while
       another window or offscreen session is active raises [Invalid_argument].
-      Width and height are in logical pixels (1 to 4096). Omit [gpu] and [theme]
-      for the BUI defaults. An explicit theme applies only to this session. At
-      most 64 distinct [shortcuts] send typed messages after BUI gives editors,
-      popups, and widgets priority. Duplicate or excess shortcuts raise
-      [Invalid_argument]. A missing window host raises [Failure]. An exception
-      from user code leaves the loop and frees the window. [on_ready] receives
-      the session inbox on the UI thread after the window opens. Return promptly
-      from this function so the loop can run. [on_resize] sends a message for
-      the initial window size and for later changes. It receives the size
-      reported by the native host, in pixels on X11. Intermediate sizes within
-      one native turn can be skipped. If you set [on_close_request], a native
-      close request sends that message instead of closing the window. Return
-      [Quit] from [update] to close it. [on_focus_change] receives [true] when
-      the native window gains keyboard focus and [false] when it loses focus. It
-      reports only native notifications and skips repeats. *)
+      Width and height are in logical pixels (1 to 4096). The title must be
+      valid UTF-8 without NUL bytes. Invalid titles raise [Invalid_argument]
+      before a window opens. Omit [gpu] and [theme] for the BUI defaults. An
+      explicit theme applies only to this session. At most 64 distinct
+      [shortcuts] send typed messages after BUI gives editors, popups, and
+      widgets priority. Duplicate or excess shortcuts raise [Invalid_argument].
+      A missing window host raises [Failure]. An exception from user code leaves
+      the loop and frees the window. [on_ready] receives the session inbox on
+      the UI thread after the window opens. Return promptly from this function
+      so the loop can run. [on_resize] sends a message for the initial window
+      size and for later changes. It receives the size reported by the native
+      host, in pixels on X11. Intermediate sizes within one native turn can be
+      skipped. If you set [on_close_request], a native close request sends that
+      message instead of closing the window. Return [Quit] from [update] to
+      close it. [on_focus_change] receives [true] when the native window gains
+      keyboard focus and [false] when it loses focus. It reports only native
+      notifications and skips repeats. *)
 end
 
 module Offscreen : sig
