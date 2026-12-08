@@ -202,6 +202,22 @@ module File_filter : sig
 end
 
 module Tree : sig
+  module Toggle : sig
+    type ('model, 'item, 'msg) t
+    (** A model-controlled boolean column rendered with two native icons. *)
+
+    val make :
+      off_icon:Icon.t ->
+      on_icon:Icon.t ->
+      value:('model -> 'item -> bool) ->
+      on_change:('item -> bool -> 'msg) ->
+      unit ->
+      ('model, 'item, 'msg) t
+    (** [value] is pure. [on_change] receives the fixed item value and the new
+        boolean after native input returns. Accept or reject the edit through
+        the model. Changing the model sends no message. *)
+  end
+
   module Column : sig
     type ('model, 'item) t
     (** A read-only text column with a typed model and item projection. *)
@@ -710,6 +726,7 @@ module Widget : sig
     ?enabled:('model, bool) Value.t ->
     ?rows:int ->
     ?columns:('model, 'item) Tree.Column.t list ->
+    ?toggles:('model, 'item, 'msg) Tree.Toggle.t list ->
     ?label_header:string ->
     ?label_of:('model -> 'item -> string) ->
     ?on_rename:('item -> string -> 'msg) ->
@@ -735,8 +752,12 @@ module Widget : sig
       [on_rename]. Accept a rename by updating that projection, or return the
       old model to reject it. Programmatic label replacement cancels that item's
       rename. Updating other labels or column values preserves the active
-      editor. Item structure and icons remain fixed. Expansion remains
-      native-controlled. *)
+      editor. [toggles] adds up to four icon columns at the right edge. Clicking
+      or dragging changes booleans without changing selection. Each change
+      retains its item, column, and boolean across later input. BUI v0.6.0 does
+      not reserve toggle width when drawing text-column headers, so combined
+      views can have misaligned headings. Item structure and row icons remain
+      fixed. Expansion remains native-controlled. *)
 
   val tabs :
     equal:('page -> 'page -> bool) ->

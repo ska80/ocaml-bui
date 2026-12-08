@@ -34,6 +34,7 @@ module Native = struct
     | Radio_pick : unit event_kind
     | Ramp_change : (int * Float.Array.t) event_kind
     | Curve_change : (int * Float.Array.t) event_kind
+    | Tree_toggle : (int * int * bool) event_kind
     | Window_resize : (int * int) event_kind
     | Window_focus : bool event_kind
 
@@ -52,6 +53,7 @@ module Native = struct
     | Scroll_requested of int * int * float
     | Ramp_changed of int * int * Float.Array.t
     | Curve_changed of int * int * Float.Array.t
+    | Tree_toggled of int * int * int * bool
   [@@warning "-37"]
 
   external version : unit -> string = "ocaml_bui_version"
@@ -132,6 +134,9 @@ module Native = struct
 
   external set_tree_values : node -> int -> string array -> unit
     = "ocaml_bui_set_tree_values"
+
+  external set_tree_toggle : node -> int -> int -> bool -> unit
+    = "ocaml_bui_set_tree_toggle"
 
   external listen : node -> 'a event_kind -> int -> unit = "ocaml_bui_listen"
 
@@ -624,6 +629,18 @@ module File_filter = struct
 end
 
 module Tree = struct
+  module Toggle = struct
+    type ('model, 'item, 'msg) t = {
+      off_icon : Icon.t;
+      on_icon : Icon.t;
+      value : 'model -> 'item -> bool;
+      on_change : 'item -> bool -> 'msg;
+    }
+
+    let make ~off_icon ~on_icon ~value ~on_change () =
+      { off_icon; on_icon; value; on_change }
+  end
+
   module Column = struct
     type ('model, 'item) t = {
       title : string;
@@ -1402,12 +1419,15 @@ module Widget = struct
           on_activate)
 
   let tree_view ?(enabled = Value.const true) ?(rows = 8) ?(columns = [])
-      ?label_header ?label_of ?on_rename ?on_expansion_change ~key ~roots
-      ~selected ~on_change () =
+      ?(toggles = []) ?label_header ?label_of ?on_rename ?on_expansion_change
+      ~key ~roots ~selected ~on_change () =
     if rows < 1 || rows > max_dimension then
       invalid "Tree rows must be in 1 to 4096.";
     if List.length columns > 15 then
       invalid "A tree supports at most 15 extra text columns.";
+    if List.length toggles > 4 then
+      invalid "A tree supports at most four toggle columns.";
+    let toggles = Array.of_list toggles in
     if Option.is_some label_of && Option.is_none on_rename then
       invalid "Model-controlled tree labels require an on_rename handler.";
     let headers =
@@ -1456,6 +1476,15 @@ module Widget = struct
     leaf "tree" (fun m n ->
         Native.tree_items n descriptors;
         if Array.length headers > 0 then Native.tree_headers n headers;
+        if Array.length toggles > 0 then
+          Native.set_icons n
+            (Array.init
+               (Array.length toggles * 2)
+               (fun i ->
+                 let toggle = toggles.(i / 2) in
+                 Icon.name
+                   (if i mod 2 = 0 then toggle.Tree.Toggle.off_icon
+                    else toggle.on_icon)));
         Native.set_number n "rows" (float_of_int rows);
         property m enabled (set_bool n "enabled");
         let edited_labels =
@@ -1487,6 +1516,27 @@ module Widget = struct
                        columns))
                 (Native.set_tree_values n i))
             items;
+        let edited_toggles =
+          if Array.length toggles = 0 then [||]
+          else
+            Array.mapi
+              (fun i item ->
+                Array.mapi
+                  (fun column toggle ->
+                    bind m
+                      (Value.from_model (fun model ->
+                           toggle.Tree.Toggle.value model item))
+                      (Native.set_tree_toggle n i column))
+                  toggles)
+              items
+        in
+        if Array.length toggles > 0 then
+          listen m n Native.Tree_toggle (fun (i, column, state) ->
+              if column < 0 || column >= Array.length toggles then
+                failwith
+                  "Bui: The C kit returned an invalid tree toggle column.";
+              edited_toggles.(i).(column) state;
+              toggles.(column).Tree.Toggle.on_change items.(i) state);
         let edited =
           bind ~equal m selected (fun item ->
               Native.select_tree_item n (index item))
@@ -1976,6 +2026,8 @@ let to_message : type msg. msg listener -> Native.event -> msg =
   | Native.Grid_activate, Native.Number (_, index) -> f index
   | Native.Tree_expansion, Native.Expanded (_, index, expanded) ->
       f (index, expanded)
+  | Native.Tree_toggle, Native.Tree_toggled (_, item, column, state) ->
+      f (item, column, state)
   | Native.File_result, Native.Text (_, path) -> f (Some path)
   | Native.File_result, Native.Clicked _ -> f None
   | Native.File_results, Native.Text (_, paths) ->
@@ -2072,7 +2124,8 @@ let dispatch ?inbox state =
       | Native.Focused (id, _)
       | Native.Scroll_requested (id, _, _)
       | Native.Ramp_changed (id, _, _)
-      | Native.Curve_changed (id, _, _) ) as event -> (
+      | Native.Curve_changed (id, _, _)
+      | Native.Tree_toggled (id, _, _, _) ) as event -> (
         match Hashtbl.find state.listeners id with
         | exception Not_found -> drain_native changed
         | listener ->

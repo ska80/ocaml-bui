@@ -755,6 +755,30 @@ edited item's label cancels that draft.
 views](widgets.md#tree-views) for column limits, controlled labels, and partial recursive
 notifications.
 
+## Change tree flags
+
+Run [`examples/tree_flags.ml`](../examples/tree_flags.ml) to change hidden and locked flags with
+icon columns.  The eye and padlock icons sit at the right of each row. Clicking them changes the
+flag without changing the selected item.  Drag along a column to apply the same state to another
+row. Reset flags restores both columns from the model.
+
+```sh
+dune exec ./examples/tree_flags.exe
+```
+
+Each column has its own typed handler. For example, the hidden flag uses:
+
+```ocaml
+Tree.Toggle.make ~off_icon:(icon "HIDE_OFF") ~on_icon:(icon "HIDE_ON")
+  ~value:(fun m item -> List.mem item m.hidden)
+  ~on_change:(fun item state -> Hide (item, state)) ()
+```
+
+Here `icon` looks up a built-in icon and requires a successful result.  The example stores flags
+only. It does not hide rows, prevent renaming, or render a scene.  See [Toggle
+columns](widgets.md#toggle-columns) for model updates, drag behavior, and native header-layout
+limits.
+
 ## Preview image fits
 
 Run [`examples/image_preview.ml`](../examples/image_preview.ml). Choose Landscape or Portrait to

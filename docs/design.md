@@ -185,6 +185,11 @@ writes only changed text and does not rebuild the tree. A native rename records 
 the model refresh, so the model can accept or reject it. Replacing the label of an item being
 renamed cancels that draft. Other label and cell updates leave the editor intact.
 
+A tree toggle event records the fixed item index, column index, and boolean at input time.  The
+stubs distinguish these events from branch expansion. The binding routes the event to the column's
+typed handler after native input returns. Accepting the model value skips a native write.  Rejecting
+it restores the old flag without another message.
+
 If native input changes tabs, the C stubs clear focus in the old page before they queue the
 selection. A key that arrives in the same native batch cannot edit the hidden page.
 

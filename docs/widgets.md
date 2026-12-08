@@ -48,7 +48,7 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | `radio_group` | Fixed choices, equality function, selected value, change handler, and optional orientation and enabled state | `radio` in a `column` or `row` |
 | `list_view` | Fixed rows with optional icons, a selected value, handlers for selection and rename, and an optional row count | `list` |
 | `grid_view` | Fixed tiles, optional color or icon previews, a selected value, and handlers for selection and activation | `gridview` |
-| `tree_view` | Fixed tree items, typed text columns, optional model-controlled labels, selection, and handlers for rename and expansion | `tree` |
+| `tree_view` | Fixed tree items, typed text and toggle columns, model-controlled labels, selection, and handlers for rename and expansion | `tree` |
 | `progress` | A fraction between `0.` and `1.` | `progress` |
 | `meter` | Reading, limits, optional thresholds, and optional optimum | `meter` |
 
@@ -615,4 +615,24 @@ active.
 
 If you omit `~label_of`, labels keep native renames as before, even when extra cells update.  These
 options do not change tree structure, icons, or expansion control. Adding and removing native tree
-items and toggle columns remain separate work.
+items remains separate work.
+
+### Toggle columns
+
+Pass `~toggles` with up to four `Tree.Toggle.make` descriptions. Each has an off icon, an on icon, a
+pure `value model item` projection, and an `on_change item state` message function.  The native tree
+draws these columns at its right edge in list order.
+
+Click an icon to toggle its boolean. Dragging applies the originating column's state to rows reached
+by pointer motion.  Toggle input does not select the row or emit an expansion message. Each message
+keeps its item identity, column, and new boolean even if later input changes the native flag.
+Accept an edit by storing its value in the model, or reject it by keeping the old model value.
+Model writes send no messages. Collapsed items still read their model values.
+
+Flags do not automatically hide rows, lock editors, or change descendants. The application owns
+those effects.  The [tree-flags example](examples.md#change-tree-flags) stores hidden and locked
+flags without a scene renderer.
+
+In BUI v0.6.0, text-column headers do not reserve space for toggle icons, although row cells do.
+Combining text headers and toggles can therefore misalign headings. Headerless toggle trees avoid
+this native layout limit.

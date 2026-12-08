@@ -38,6 +38,7 @@ enum subscription {
     ON_RADIO_PICK,
     ON_RAMP_CHANGE,
     ON_CURVE_CHANGE,
+    ON_TREE_TOGGLE,
     SUBSCRIPTION_COUNT
 };
 
@@ -53,7 +54,8 @@ enum event_tag {
     EVENT_FOCUSED,
     EVENT_SCROLL_REQUESTED,
     EVENT_RAMP_CHANGED,
-    EVENT_CURVE_CHANGED
+    EVENT_CURVE_CHANGED,
+    EVENT_TREE_TOGGLED
 };
 
 enum { MAX_RAMP_STOPS = 32, RAMP_FIELDS = 5, MAX_CURVE_POINTS = 64 };
@@ -89,6 +91,10 @@ struct event {
         double number;
         bool   expanded;
         bool   focused;
+        struct {
+            int  column;
+            bool state;
+        } toggle;
         struct {
             int width, height;
         } size;
@@ -1042,6 +1048,19 @@ CAMLprim value ocaml_bui_set_tree_values(value node, value selection, value valu
     return Val_unit;
 }
 
+CAMLprim value ocaml_bui_set_tree_toggle(value node, value selection, value column, value state) {
+    BKNode*            n      = Node_val(node);
+    BKTreeItem*        item   = registered_tree_item(n, selection);
+    const intnat       index  = Long_val(column);
+    static const char* keys[] = {"toggle0", "toggle1", "toggle2", "toggle3"};
+    if (index < 0 || index > 3) {
+        caml_invalid_argument("Bui: Invalid tree toggle column.");
+    }
+    BK_tree_item_set(item, keys[index], Bool_val(state));
+    BK_node_invalidate(n);
+    return Val_unit;
+}
+
 CAMLprim value ocaml_bui_listen(value node, value event_kind, value id) {
     BKNode*   n    = Node_val(node);
     const int slot = Int_val(event_kind);
@@ -1310,16 +1329,24 @@ static void emit(void* data, BKNode* node, int kind, void* ref, double a, double
                 BK_get_str(node, "edit"); /* Return emits before BUI closes the editing buffer. */
         }
     } else if (kind == BK_EV_TOGGLE) {
-        /* v0.6.0 uses column -1 for a branch toggle. Its ref is the tree item
-           reference that we registered, not the item's current visible row. */
-        if (a != -1 || l->ids[ON_TREE_EXPANSION] < 0 || !l->tree || !ref) {
+        /* Both kinds retain the registered item identity, not a visible row. */
+        if (!l->tree || !ref) {
             return;
         }
         const struct tree_entry* entry = ref;
-        event.tag                      = EVENT_EXPANDED;
-        event.id                       = l->ids[ON_TREE_EXPANSION];
         event.row                      = entry->index;
-        event.payload.expanded         = b != 0;
+        if (a == -1 && l->ids[ON_TREE_EXPANSION] >= 0) {
+            event.tag              = EVENT_EXPANDED;
+            event.id               = l->ids[ON_TREE_EXPANSION];
+            event.payload.expanded = b != 0;
+        } else if (a >= 0 && a < 4 && a == (int)a && l->ids[ON_TREE_TOGGLE] >= 0) {
+            event.tag                   = EVENT_TREE_TOGGLED;
+            event.id                    = l->ids[ON_TREE_TOGGLE];
+            event.payload.toggle.column = (int)a;
+            event.payload.toggle.state  = b != 0;
+        } else {
+            return;
+        }
     } else if (kind == BK_EV_RENAME) {
         const int count = l->tree ? l->tree->count : BK_strs_count(node, "items");
         if (l->ids[ON_ROW_RENAME] < 0 || !(a >= 0 && a < count)) {
@@ -1427,6 +1454,11 @@ CAMLprim value ocaml_bui_next_event(value handle) {
     } else if (event.tag == EVENT_INDEX) {
         block           = caml_alloc_small(2, EVENT_INDEX);
         Field(block, 1) = Val_int(event.row);
+    } else if (event.tag == EVENT_TREE_TOGGLED) {
+        block           = caml_alloc_small(4, EVENT_TREE_TOGGLED);
+        Field(block, 1) = Val_int(event.row);
+        Field(block, 2) = Val_int(event.payload.toggle.column);
+        Field(block, 3) = Val_bool(event.payload.toggle.state);
     } else if (event.tag == EVENT_EXPANDED) {
         block           = caml_alloc_small(3, EVENT_EXPANDED);
         Field(block, 1) = Val_int(event.row);

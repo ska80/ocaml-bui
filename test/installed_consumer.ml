@@ -83,9 +83,40 @@ let test_color_curves () =
             = [ (W.Blue, identity); (W.Blue, moved); (W.Blue, inserted) ])
       | _ -> failwith "Installed color curves lost channel or snapshot data")
 
+let test_tree_toggle () =
+  let off_icon = Option.get (Icon.of_name "HIDE_OFF") in
+  let on_icon = Option.get (Icon.of_name "HIDE_ON") in
+  let toggles =
+    [
+      Tree.Toggle.make ~off_icon ~on_icon
+        ~value:(fun state _ -> state)
+        ~on_change:(fun _ state -> state)
+        ();
+    ]
+  in
+  let view =
+    W.column
+      [
+        W.tree_view ~rows:3 ~key:string_of_int
+          ~roots:[ Tree.item ~label:"Item" 0 [] ]
+          ~toggles ~selected:(V.const None)
+          ~on_change:(fun _ -> failwith "Toggle input selected a row")
+          ();
+      ]
+  in
+  Offscreen.with_view ~width:200 ~height:80 ~init:false
+    ~update:(fun _ state -> App.Continue state)
+    view
+    (fun t ->
+      Offscreen.click t ~x:187 ~y:10;
+      assert (Offscreen.model t);
+      Offscreen.click t ~x:187 ~y:10;
+      assert (not (Offscreen.model t)))
+
 let () =
   assert (version () = "0.6.0");
   test_values_and_native_properties ();
   test_popover ();
   test_color_curves ();
+  test_tree_toggle ();
   print_endline "Installed BUI consumer passed"

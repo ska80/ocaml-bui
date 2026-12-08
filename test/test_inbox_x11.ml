@@ -505,6 +505,58 @@ let test_tree_columns_input helper =
     ~on_ready view;
   assert !finished
 
+let test_tree_toggle_input helper =
+  let title = Printf.sprintf "BUI tree toggle test %d" (Unix.getpid ()) in
+  let off_icon = Option.get (Icon.of_name "HIDE_OFF") in
+  let on_icon = Option.get (Icon.of_name "HIDE_ON") in
+  let saved = ref None and finished = ref false in
+  let post message = assert (Inbox.post (Option.get !saved) message) in
+  let on_ready inbox =
+    saved := Some inbox;
+    post `Send
+  in
+  let update ((hidden, seen) as model) = function
+    | `Send ->
+        List.iter
+          (fun y ->
+            send_window_event
+              ~args:[ "307"; string_of_int y ]
+              helper "click" title)
+          [ 10; 30; 10 ];
+        post `Check;
+        App.Continue model
+    | `Flag (item, state) ->
+        let hidden = List.filter (( <> ) item) hidden in
+        App.Continue
+          ((if state then item :: hidden else hidden), (item, state) :: seen)
+    | `Check ->
+        assert (hidden = [ 1 ]);
+        assert (seen = [ (0, false); (1, true); (0, true) ]);
+        finished := true;
+        App.Quit
+  in
+  let toggles =
+    [
+      Tree.Toggle.make ~off_icon ~on_icon
+        ~value:(fun (hidden, _) item -> List.mem item hidden)
+        ~on_change:(fun item state -> `Flag (item, state))
+        ();
+    ]
+  in
+  let view =
+    Widget.column
+      [
+        Widget.tree_view ~rows:4 ~key:string_of_int
+          ~roots:[ Tree.item ~label:"Cube" 0 []; Tree.item ~label:"Light" 1 [] ]
+          ~toggles ~selected:(Value.const None)
+          ~on_change:(fun _ -> failwith "Toggle input changed selection")
+          ();
+      ]
+  in
+  App.run ~gpu:false ~title ~width:320 ~height:140 ~init:([], []) ~update
+    ~on_ready view;
+  assert !finished
+
 let test_shortcut_keys helper =
   let title = Printf.sprintf "BUI shortcut keys test %d" (Unix.getpid ()) in
   let cases =
@@ -764,6 +816,7 @@ let () =
     test_curve_add helper;
     test_color_curve_input helper;
     test_tree_columns_input helper;
+    test_tree_toggle_input helper;
     test_shortcut_keys helper;
     test_popover_input helper
   in
