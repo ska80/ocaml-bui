@@ -151,7 +151,9 @@ let test_radio_batch helper =
         (* The first turn lays out the radios. Queue the clicks for the next turn. *)
         List.iter
           (fun y ->
-            send_window_event ~args:[ "12"; string_of_int y ] helper "click" title)
+            send_window_event
+              ~args:[ "12"; string_of_int y ]
+              helper "click" title)
           [ 32; 10; 32 ];
         assert (Inbox.post (Option.get !saved) `Check);
         App.Continue model
@@ -279,11 +281,14 @@ let test_curve_add helper =
   in
   let view =
     Widget.column
-      [ Widget.curve ~value:(Value.from_model fst)
-          ~on_change:(fun curve -> `Change curve) () ]
+      [
+        Widget.curve ~value:(Value.from_model fst)
+          ~on_change:(fun curve -> `Change curve)
+          ();
+      ]
   in
-  App.run ~gpu:false ~title ~width:320 ~height:200 ~init:(initial, 0)
-    ~update ~on_ready view;
+  App.run ~gpu:false ~title ~width:320 ~height:200 ~init:(initial, 0) ~update
+    ~on_ready view;
   assert !finished
 
 let test_window_close helper =
@@ -362,8 +367,9 @@ let run_shutdown_case helper previous shutdown =
   let produce inbox () =
     Gate.acquire start_posting;
     let accepted =
-      Fun.protect ~finally:(fun () -> Gate.release first_post) (fun () ->
-          Inbox.post inbox `Pending)
+      Fun.protect
+        ~finally:(fun () -> Gate.release first_post)
+        (fun () -> Inbox.post inbox `Pending)
     in
     let rec post_more count =
       if Inbox.post inbox `Pending then (
@@ -381,12 +387,12 @@ let run_shutdown_case helper previous shutdown =
   in
   let update () = function
     | `Pending -> failwith "Delivered a pending message during shutdown"
-    | `Shutdown ->
+    | `Shutdown -> (
         (* The first pending message arrives after this batch's inbox snapshot. *)
         Gate.release start_posting;
         Gate.acquire first_post;
         handled_shutdown := true;
-        (match shutdown with
+        match shutdown with
         | Quit -> App.Quit
         | Update_error -> raise Update_failed
         | Native_close ->
@@ -400,7 +406,8 @@ let run_shutdown_case helper previous shutdown =
       joined := Option.map Domain.join !worker)
     (fun () ->
       match
-        App.run ~gpu:false ~title ~width:320 ~height:80 ~init:() ~update ~on_ready
+        App.run ~gpu:false ~title ~width:320 ~height:80 ~init:() ~update
+          ~on_ready
           (Widget.label (Value.const "Inbox shutdown test"))
       with
       | () when shutdown <> Update_error -> ()

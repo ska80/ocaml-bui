@@ -3,27 +3,39 @@ module W = Widget
 module V = Value
 
 let initial = Curve.make [ (0., 0.); (1., 1.) ]
+
 let points = [ (0., 0.); (1., 1.); (0.5, 0.5) ]
+
 let three = Curve.make points
 
 let with_view ?(enabled = V.const true) value init update use =
-  let view = W.curve ~enabled ~value ~on_change:(fun curve -> `Change curve) () in
+  let view =
+    W.curve ~enabled ~value ~on_change:(fun curve -> `Change curve) ()
+  in
   Offscreen.with_view ~width:160 ~height:160 ~init ~update view use
 
 let test_values () =
   let points = [ (1., 0.); (0., 1.); (0., 0.5) ] in
   assert (Curve.points (Curve.make points) = points);
   let rounded = Int32.float_of_bits (Int32.bits_of_float 0.1) in
-  assert (Curve.points (Curve.make [ (0.1, 0.1); (1., 1.) ]) =
-          [ (rounded, rounded); (1., 1.) ]);
+  assert (
+    Curve.points (Curve.make [ (0.1, 0.1); (1., 1.) ])
+    = [ (rounded, rounded); (1., 1.) ]);
   let reject points =
     match Curve.make points with
     | exception Invalid_argument _ -> ()
     | _ -> failwith "Expected an invalid curve to be rejected"
   in
-  List.iter reject [ []; [ (0., 0.) ]; List.init 65 (fun _ -> (0., 0.));
-                     [ (nan, 0.); (1., 1.) ]; [ (0., infinity); (1., 1.) ];
-                     [ (-0.1, 0.); (1., 1.) ]; [ (0., 0.); (1., 1.1) ] ];
+  List.iter reject
+    [
+      [];
+      [ (0., 0.) ];
+      List.init 65 (fun _ -> (0., 0.));
+      [ (nan, 0.); (1., 1.) ];
+      [ (0., infinity); (1., 1.) ];
+      [ (-0.1, 0.); (1., 1.) ];
+      [ (0., 0.); (1., 1.1) ];
+    ];
   ignore (Curve.make (List.init 64 (fun i -> (float i /. 64., 0.5))))
 
 let test_edits () =
@@ -40,10 +52,10 @@ let test_edits () =
       let curve, seen = Offscreen.model t in
       assert (Curve.equal curve moved);
       (match seen with
-       | [ drag; insertion ] ->
-           assert (Curve.equal drag moved);
-           assert (Curve.equal insertion inserted)
-       | _ -> failwith "Expected insertion and drag snapshots");
+      | [ drag; insertion ] ->
+          assert (Curve.equal drag moved);
+          assert (Curve.equal insertion inserted)
+      | _ -> failwith "Expected insertion and drag snapshots");
       Offscreen.keys t [ Delete; Delete ];
       let curve, seen = Offscreen.model t in
       assert (Curve.equal curve initial);
@@ -59,8 +71,10 @@ let test_batch_snapshots () =
       Offscreen.drag t ~from:(80, 80) ~to_:(40, 40);
       match Offscreen.model t with
       | [ moved; inserted ] ->
-          assert (Curve.equal moved (Curve.make [ (0., 0.); (1., 1.); (0.25, 0.75) ]));
-          assert (Curve.equal inserted (Curve.make [ (0., 0.); (1., 1.); (0.5, 0.) ]))
+          assert (
+            Curve.equal moved (Curve.make [ (0., 0.); (1., 1.); (0.25, 0.75) ]));
+          assert (
+            Curve.equal inserted (Curve.make [ (0., 0.); (1., 1.); (0.5, 0.) ]))
       | _ -> failwith "Expected separate press and drag snapshots in one batch")
 
 let test_model_update () =
@@ -100,11 +114,16 @@ let test_rejected_and_disabled () =
       assert (Offscreen.model t = []))
 
 let test_mixed_snapshots () =
-  let curve = W.curve ~value:(V.const three) ~on_change:(fun c -> `Curve c) () in
-  let text = W.text_input ~value:(V.const "") ~on_change:(fun s -> `Text s) () in
+  let curve =
+    W.curve ~value:(V.const three) ~on_change:(fun c -> `Curve c) ()
+  in
+  let text =
+    W.text_input ~value:(V.const "") ~on_change:(fun s -> `Text s) ()
+  in
   Offscreen.with_view ~width:160 ~height:200 ~init:[]
     ~update:(fun seen message -> App.Continue (message :: seen))
-    (W.column ~spacing:0 [ curve; text ]) (fun t ->
+    (W.column ~spacing:0 [ curve; text ])
+    (fun t ->
       Offscreen.click t ~x:80 ~y:80;
       Offscreen.click t ~x:12 ~y:170;
       Offscreen.move_pointer t ~x:80 ~y:80;

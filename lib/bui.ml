@@ -1,8 +1,15 @@
 module Native = struct
   type session
+
   type node
+
   type image_fit = Contain | Cover | Fill | Center | Scale_down
-  type image_decode = Invalid_data | Image_limit | Disabled_gif | Decoded of int * int * string
+
+  type image_decode =
+    | Invalid_data
+    | Image_limit
+    | Disabled_gif
+    | Decoded of int * int * string
   [@@warning "-37"]
 
   type menu_entry =
@@ -32,7 +39,10 @@ module Native = struct
 
   (* Only the C stubs construct these events. *)
   type event =
-    | Empty | Clicked of int | Number of int * float | Text of int * string
+    | Empty
+    | Clicked of int
+    | Number of int * float
+    | Text of int * string
     | Color of int * Float.Array.t
     | Rename of int * int * string
     | Index of int * int
@@ -45,63 +55,130 @@ module Native = struct
   [@@warning "-37"]
 
   external version : unit -> string = "ocaml_bui_version"
+
   external icon_id : string -> int = "ocaml_bui_icon_id"
+
   external create : unit -> session = "ocaml_bui_create"
+
   external destroy : session -> unit = "ocaml_bui_destroy"
+
   external set_theme : session -> bool -> unit = "ocaml_bui_set_theme"
+
   external node : session -> node option -> string -> node = "ocaml_bui_node"
+
   external remove : node -> unit = "ocaml_bui_remove"
+
   external move : node -> node -> int -> unit = "ocaml_bui_move"
+
   external set_number : node -> string -> float -> unit = "ocaml_bui_set_number"
+
   external set_text : node -> string -> string -> unit = "ocaml_bui_set_text"
 
   external set_text_value : session -> node -> string -> unit
     = "ocaml_bui_set_text_value"
 
   external set_items : node -> string array -> unit = "ocaml_bui_set_items"
+
   external set_icons : node -> string array -> unit = "ocaml_bui_set_icons"
-  external file_filters : node -> string array -> unit = "ocaml_bui_file_filters"
-  external grid_colors : node -> Float.Array.t option array -> unit = "ocaml_bui_grid_colors"
+
+  external file_filters : node -> string array -> unit
+    = "ocaml_bui_file_filters"
+
+  external grid_colors : node -> Float.Array.t option array -> unit
+    = "ocaml_bui_grid_colors"
+
   external set_swatch : node -> Float.Array.t -> unit = "ocaml_bui_set_swatch"
-  external set_ramp : node -> Float.Array.t -> int -> unit = "ocaml_bui_set_ramp"
+
+  external set_ramp : node -> Float.Array.t -> int -> unit
+    = "ocaml_bui_set_ramp"
+
   external set_curve : node -> Float.Array.t -> unit = "ocaml_bui_set_curve"
-  external set_histogram : node -> Float.Array.t -> int -> unit = "ocaml_bui_set_histogram"
+
+  external set_histogram : node -> Float.Array.t -> int -> unit
+    = "ocaml_bui_set_histogram"
+
   external request_size : node -> int -> int -> unit = "ocaml_bui_request_size"
-  external image_layout : node -> image_fit -> int -> int -> unit = "ocaml_bui_image_layout"
-  external set_image : node -> int -> int -> string -> unit = "ocaml_bui_set_image"
-  external decode_image : string -> int -> int -> image_decode = "ocaml_bui_decode_image"
+
+  external image_layout : node -> image_fit -> int -> int -> unit
+    = "ocaml_bui_image_layout"
+
+  external set_image : node -> int -> int -> string -> unit
+    = "ocaml_bui_set_image"
+
+  external decode_image : string -> int -> int -> image_decode
+    = "ocaml_bui_decode_image"
+
   external select_tab : node -> int -> unit = "ocaml_bui_select_tab"
+
   external select_list_row : node -> int -> unit = "ocaml_bui_select_list_row"
-  external tree_items : node -> (string * bool * int * int) array -> unit = "ocaml_bui_tree_items"
+
+  external tree_items : node -> (string * bool * int * int) array -> unit
+    = "ocaml_bui_tree_items"
+
   external select_tree_item : node -> int -> unit = "ocaml_bui_select_tree_item"
+
   external listen : node -> 'a event_kind -> int -> unit = "ocaml_bui_listen"
+
   external next_event : session -> event = "ocaml_bui_next_event"
+
   external context : session -> unit = "ocaml_bui_context"
-  external bind_shortcuts : session -> (string * int) array -> unit = "ocaml_bui_bind_shortcuts"
-  external menu_items : node -> menu_entry array -> int -> unit = "ocaml_bui_menu_items"
+
+  external bind_shortcuts : session -> (string * int) array -> unit
+    = "ocaml_bui_bind_shortcuts"
+
+  external menu_items : node -> menu_entry array -> int -> unit
+    = "ocaml_bui_menu_items"
 
   external open_window : session -> string -> int -> int -> bool option -> unit
     = "ocaml_bui_open_window"
 
-  external watch_window_size : session -> int -> unit = "ocaml_bui_watch_window_size"
-  external watch_window_close : session -> int -> unit = "ocaml_bui_watch_window_close"
-  external watch_window_focus : session -> int -> unit = "ocaml_bui_watch_window_focus"
+  external watch_window_size : session -> int -> unit
+    = "ocaml_bui_watch_window_size"
+
+  external watch_window_close : session -> int -> unit
+    = "ocaml_bui_watch_window_close"
+
+  external watch_window_focus : session -> int -> unit
+    = "ocaml_bui_watch_window_focus"
+
   external window_open : session -> bool = "ocaml_bui_window_open"
+
   external wait : session -> unit = "ocaml_bui_wait"
+
   external inbox_enable : unit -> unit = "ocaml_bui_inbox_enable"
+
   external inbox_wake : session -> unit = "ocaml_bui_inbox_wake"
+
   external inbox_clear : session -> unit = "ocaml_bui_inbox_clear"
+
   external open_raster : session -> int -> int -> unit = "ocaml_bui_open_raster"
-  external resize_raster : session -> int -> int -> unit = "ocaml_bui_resize_raster"
-  external raster_contains : session -> int -> int -> bool = "ocaml_bui_raster_contains"
+
+  external resize_raster : session -> int -> int -> unit
+    = "ocaml_bui_resize_raster"
+
+  external raster_contains : session -> int -> int -> bool
+    = "ocaml_bui_raster_contains"
   [@@noalloc]
+
   external render : session -> int = "ocaml_bui_render"
+
   external rgb : session -> bytes = "ocaml_bui_rgb"
-  external gesture : session -> int -> int -> int -> int -> unit = "ocaml_bui_gesture"
-  external move_pointer : session -> int -> int -> unit = "ocaml_bui_move_pointer"
-  external context_menu : session -> int -> int -> unit = "ocaml_bui_context_menu"
-  external wheel : session -> int -> int -> int -> bool -> unit = "ocaml_bui_wheel"
-  external scroll_px : session -> int -> int -> float -> bool -> unit = "ocaml_bui_scroll_px"
+
+  external gesture : session -> int -> int -> int -> int -> unit
+    = "ocaml_bui_gesture"
+
+  external move_pointer : session -> int -> int -> unit
+    = "ocaml_bui_move_pointer"
+
+  external context_menu : session -> int -> int -> unit
+    = "ocaml_bui_context_menu"
+
+  external wheel : session -> int -> int -> int -> bool -> unit
+    = "ocaml_bui_wheel"
+
+  external scroll_px : session -> int -> int -> float -> bool -> unit
+    = "ocaml_bui_scroll_px"
+
   external key : session -> string -> string -> int -> unit = "ocaml_bui_key"
 end
 
@@ -111,6 +188,7 @@ module Value = struct
   type ('model, 'a) t = Const of 'a | From_model of ('model -> 'a)
 
   let const x = Const x
+
   let from_model f = From_model f
 end
 
@@ -122,6 +200,7 @@ let invalid what = invalid_arg ("Bui: " ^ what)
 
 (* Keep process-wide BUI state on the thread that loaded this module. *)
 let ui_domain = Domain.self ()
+
 let ui_thread = Thread.id (Thread.self ())
 
 let check_thread () =
@@ -140,8 +219,14 @@ module Icon = struct
       | id -> Some { id; name }
 
   let name icon = icon.name
-  let optional_name = function None -> "" | Some icon -> icon.name
-  let optional_id = function None -> 0 | Some icon -> icon.id
+
+  let optional_name = function
+    | None -> ""
+    | Some icon -> icon.name
+
+  let optional_id = function
+    | None -> 0
+    | Some icon -> icon.id
 
   let install node = function
     | None -> ()
@@ -150,31 +235,46 @@ end
 
 module Shortcut = struct
   type key = Letter of char | Digit of int | Function of int | Escape
+
   type t = { keysym : string; modifiers : int; combo : string }
 
   let make ?(ctrl = false) ?(shift = false) ?(alt = false) key =
-    let keysym = match key with
+    let keysym =
+      match key with
       | Letter c ->
           let c = Char.lowercase_ascii c in
-          if c < 'a' || c > 'z' then invalid "Shortcut letters must be ASCII A to Z.";
+          if c < 'a' || c > 'z' then
+            invalid "Shortcut letters must be ASCII A to Z.";
           String.make 1 c
       | Digit n ->
           if n < 0 || n > 9 then invalid "Shortcut digits must be in 0 to 9.";
           if shift then invalid "Shortcut digits do not support Shift.";
           string_of_int n
       | Function n ->
-          if n < 1 || n > 12 then invalid "Shortcut function keys must be in F1 to F12.";
+          if n < 1 || n > 12 then
+            invalid "Shortcut function keys must be in F1 to F12.";
           "F" ^ string_of_int n
       | Escape -> "Escape"
     in
-    let modifiers = (if ctrl then 1 else 0) lor (if shift then 2 else 0) lor (if alt then 4 else 0) in
-    let combo = (if ctrl then "ctrl+" else "") ^ (if shift then "shift+" else "")
-      ^ (if alt then "alt+" else "") ^ keysym in
+    let modifiers =
+      (if ctrl then 1 else 0)
+      lor (if shift then 2 else 0)
+      lor if alt then 4 else 0
+    in
+    let combo =
+      (if ctrl then "ctrl+" else "")
+      ^ (if shift then "shift+" else "")
+      ^ (if alt then "alt+" else "")
+      ^ keysym
+    in
     { keysym; modifiers; combo }
 
   let label t =
     let prefix bit text = if t.modifiers land bit <> 0 then text else "" in
-    let key = if String.length t.keysym = 1 then String.uppercase_ascii t.keysym else t.keysym in
+    let key =
+      if String.length t.keysym = 1 then String.uppercase_ascii t.keysym
+      else t.keysym
+    in
     prefix 1 "Ctrl+" ^ prefix 2 "Shift+" ^ prefix 4 "Alt+" ^ key
 end
 
@@ -189,7 +289,9 @@ module Color = struct
     if not (valid x) then invalid "Color channels must be finite and in 0 to 1.";
     Int32.float_of_bits (Int32.bits_of_float x)
 
-  let rgba ~r ~g ~b ~a = Float.Array.of_list [channel r; channel g; channel b; channel a]
+  let rgba ~r ~g ~b ~a =
+    Float.Array.of_list [ channel r; channel g; channel b; channel a ]
+
   let rgb ~r ~g ~b = rgba ~r ~g ~b ~a:1.
 
   let channels color =
@@ -209,35 +311,47 @@ module Ramp = struct
   type t = { active : int; data : Float.Array.t }
 
   let fields = 5
+
   let max_stops = 32 (* BUI v0.6.0's ramp limit. *)
 
   let make ?(active = 0) stops =
     let count = List.length stops in
-    if count < 1 || count > max_stops then invalid "A color ramp needs 1 to 32 stops.";
-    if active < 0 || active >= count then invalid "The active ramp stop is out of range.";
+    if count < 1 || count > max_stops then
+      invalid "A color ramp needs 1 to 32 stops.";
+    if active < 0 || active >= count then
+      invalid "The active ramp stop is out of range.";
     let data = Float.Array.make (count * fields) 0. in
-    List.iteri (fun i (position, color) ->
-      if not (Color.valid position) then invalid "Ramp stop positions must be in 0 to 1.";
-      let offset = i * fields in
-      Float.Array.set data offset (Int32.float_of_bits (Int32.bits_of_float position));
-      Float.Array.blit color 0 data (offset + 1) 4) stops;
+    List.iteri
+      (fun i (position, color) ->
+        if not (Color.valid position) then
+          invalid "Ramp stop positions must be in 0 to 1.";
+        let offset = i * fields in
+        Float.Array.set data offset
+          (Int32.float_of_bits (Int32.bits_of_float position));
+        Float.Array.blit color 0 data (offset + 1) 4)
+      stops;
     { active; data }
 
   let active ramp = ramp.active
 
   let stops ramp =
-    List.init (Float.Array.length ramp.data / fields) (fun i ->
-      let offset = i * fields in
-      (Float.Array.get ramp.data offset, Float.Array.sub ramp.data (offset + 1) 4))
+    List.init
+      (Float.Array.length ramp.data / fields)
+      (fun i ->
+        let offset = i * fields in
+        ( Float.Array.get ramp.data offset,
+          Float.Array.sub ramp.data (offset + 1) 4 ))
 
   let equal (left : t) (right : t) = left = right
 
   let of_native active data =
     let length = Float.Array.length data in
     let count = length / fields in
-    if length mod fields <> 0 || count < 1 || count > max_stops || active < 0 ||
-       active >= count || not (Float.Array.for_all Color.valid data) then
-      failwith "Bui: The C kit returned an invalid color ramp.";
+    if
+      length mod fields <> 0
+      || count < 1 || count > max_stops || active < 0 || active >= count
+      || not (Float.Array.for_all Color.valid data)
+    then failwith "Bui: The C kit returned an invalid color ramp.";
     { active; data }
 end
 
@@ -248,25 +362,31 @@ module Curve = struct
     let count = List.length points in
     if count < 2 || count > 64 then invalid "A curve needs 2 to 64 points.";
     let data = Float.Array.make (2 * count) 0. in
-    List.iteri (fun i (x, y) ->
-      if not (Color.valid x && Color.valid y) then
-        invalid "Curve coordinates must be in 0 to 1.";
-      let single x = Int32.float_of_bits (Int32.bits_of_float x) in
-      Float.Array.set data (2 * i) (single x);
-      Float.Array.set data (2 * i + 1) (single y)) points;
+    List.iteri
+      (fun i (x, y) ->
+        if not (Color.valid x && Color.valid y) then
+          invalid "Curve coordinates must be in 0 to 1.";
+        let single x = Int32.float_of_bits (Int32.bits_of_float x) in
+        Float.Array.set data (2 * i) (single x);
+        Float.Array.set data ((2 * i) + 1) (single y))
+      points;
     data
 
   let points data =
-    List.init (Float.Array.length data / 2) (fun i ->
-      (Float.Array.get data (2 * i), Float.Array.get data (2 * i + 1)))
+    List.init
+      (Float.Array.length data / 2)
+      (fun i ->
+        (Float.Array.get data (2 * i), Float.Array.get data ((2 * i) + 1)))
 
   let equal (left : t) (right : t) = left = right
 
   let of_native data =
     let length = Float.Array.length data in
-    if length mod 2 <> 0 || length < 4 || length > 128 ||
-       not (Float.Array.for_all Color.valid data) then
-      failwith "Bui: The C kit returned an invalid curve.";
+    if
+      length mod 2 <> 0
+      || length < 4 || length > 128
+      || not (Float.Array.for_all Color.valid data)
+    then failwith "Bui: The C kit returned an invalid curve.";
     data
 end
 
@@ -274,12 +394,15 @@ module Histogram = struct
   type t = { channels : int; data : Float.Array.t }
 
   let allocate channels count =
-    if count < 2 || count > 4096 then invalid "A histogram needs 2 to 4096 bins.";
+    if count < 2 || count > 4096 then
+      invalid "A histogram needs 2 to 4096 bins.";
     Float.Array.make (channels * count) 0.
 
   let put data index height =
-    if not (Color.valid height) then invalid "Histogram heights must be in 0 to 1.";
-    Float.Array.set data index (Int32.float_of_bits (Int32.bits_of_float height))
+    if not (Color.valid height) then
+      invalid "Histogram heights must be in 0 to 1.";
+    Float.Array.set data index
+      (Int32.float_of_bits (Int32.bits_of_float height))
 
   let single bins =
     let data = allocate 1 (List.length bins) in
@@ -288,13 +411,17 @@ module Histogram = struct
 
   let rgb bins =
     let data = allocate 3 (List.length bins) in
-    List.iteri (fun i (r, g, b) ->
-      put data (3 * i) r;
-      put data (3 * i + 1) g;
-      put data (3 * i + 2) b) bins;
+    List.iteri
+      (fun i (r, g, b) ->
+        put data (3 * i) r;
+        put data ((3 * i) + 1) g;
+        put data ((3 * i) + 2) b)
+      bins;
     { channels = 3; data }
 
-  let bin_count histogram = Float.Array.length histogram.data / histogram.channels
+  let bin_count histogram =
+    Float.Array.length histogram.data / histogram.channels
+
   let equal (left : t) (right : t) = left = right
 end
 
@@ -329,7 +456,8 @@ module Menu = struct
 
   let check_label label =
     text_line label;
-    if label = "" || label = "-" then invalid "A menu label must not be empty or a single hyphen."
+    if label = "" || label = "-" then
+      invalid "A menu label must not be empty or a single hyphen."
 
   let action ?(enabled = true) ?icon ?shortcut ~label message =
     check_label label;
@@ -349,11 +477,14 @@ module File_filter = struct
   let make label patterns =
     text_line label;
     if label = "" || label = "-" || String.contains label '\t' then
-      invalid "A file filter label must not be empty, a single hyphen, or contain a tab.";
+      invalid
+        "A file filter label must not be empty, a single hyphen, or contain a \
+         tab.";
     { label; spec = label ^ "\t" ^ String.concat " " patterns }
 
   let extensions ~label suffixes =
-    if suffixes = [] then invalid "An extension filter must contain at least one suffix.";
+    if suffixes = [] then
+      invalid "An extension filter must contain at least one suffix.";
     let valid_char = function
       | 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_' | '-' -> true
       | _ -> false
@@ -366,19 +497,25 @@ module File_filter = struct
       in
       let valid part = part <> "" && String.for_all valid_char part in
       if not (List.for_all valid (String.split_on_char '.' suffix)) then
-        invalid "Use literal file extensions with letters, digits, hyphens, underscores, or dots.";
+        invalid
+          "Use literal file extensions with letters, digits, hyphens, \
+           underscores, or dots.";
       "." ^ suffix
     in
     make label (List.map pattern suffixes)
 
-  let all ?(label = "All files") () = make label ["*"]
+  let all ?(label = "All files") () = make label [ "*" ]
 
   let encode filters =
     let labels = Hashtbl.create (List.length filters) in
-    Array.of_list (List.map (fun filter ->
-      if Hashtbl.mem labels filter.label then invalid "File filter labels must be distinct.";
-      Hashtbl.add labels filter.label ();
-      filter.spec) filters)
+    Array.of_list
+      (List.map
+         (fun filter ->
+           if Hashtbl.mem labels filter.label then
+             invalid "File filter labels must be distinct.";
+           Hashtbl.add labels filter.label ();
+           filter.spec)
+         filters)
 end
 
 module Tree = struct
@@ -404,8 +541,14 @@ let dimensions width height =
 
 module Image = struct
   type fit = Native.image_fit = Contain | Cover | Fill | Center | Scale_down
+
   type t = { width : int; height : int; pixels : string }
-  type decode_error = Invalid_image | Too_large | Unsupported_format of string | Read_error of string
+
+  type decode_error =
+    | Invalid_image
+    | Too_large
+    | Unsupported_format of string
+    | Read_error of string
 
   let check width height length =
     dimensions width height;
@@ -436,28 +579,39 @@ module Image = struct
   (* Match the native decoder's encoded byte limit. *)
   let max_file_bytes = Int64.of_int (32 * 1024 * 1024)
 
-  let load_file ?(max_width = max_dimension) ?(max_height = max_dimension) path =
+  let load_file ?(max_width = max_dimension) ?(max_height = max_dimension) path
+      =
     dimensions max_width max_height;
-    if String.contains path '\000' then invalid "An image path must not contain NUL bytes.";
+    if String.contains path '\000' then
+      invalid "An image path must not contain NUL bytes.";
     let encoded =
       (* Do not wait for a writer on a FIFO. Check the open file, not the path. *)
       try
-        In_channel.with_open_gen [Open_rdonly; Open_binary; Open_nonblock] 0 path
-          (fun channel ->
-            let stat = Unix.LargeFile.fstat (Unix.descr_of_in_channel channel) in
+        In_channel.with_open_gen [ Open_rdonly; Open_binary; Open_nonblock ]
+          0 path (fun channel ->
+            let stat =
+              Unix.LargeFile.fstat (Unix.descr_of_in_channel channel)
+            in
             let length = stat.st_size in
             if stat.st_kind <> Unix.S_REG then
               Error (Read_error "The image path does not name a regular file.")
-            else if length < 0L then Error (Read_error "Could not read the image file size.")
+            else if length < 0L then
+              Error (Read_error "Could not read the image file size.")
             else if length > max_file_bytes then Error Too_large
             else
-              match In_channel.really_input_string channel (Int64.to_int length) with
+              match
+                In_channel.really_input_string channel (Int64.to_int length)
+              with
               | Some data when In_channel.input_char channel = None -> Ok data
-              | _ -> Error (Read_error "The image file size changed while reading it."))
+              | _ ->
+                  Error
+                    (Read_error "The image file size changed while reading it."))
       with
       | Sys_error message -> Error (Read_error message)
       | Unix.Unix_error (error, _, _) ->
-          Error (Read_error (Printf.sprintf "%s: %s" path (Unix.error_message error)))
+          Error
+            (Read_error
+               (Printf.sprintf "%s: %s" path (Unix.error_message error)))
     in
     match encoded with
     | Ok data -> decode_within max_width max_height data
@@ -466,18 +620,22 @@ module Image = struct
   let error_message = function
     | Invalid_image -> "BUI could not decode this image."
     | Too_large -> "The image exceeds the encoded size or pixel limit."
-    | Unsupported_format format -> Printf.sprintf "%s decoding is disabled with BUI v0.6.0." format
+    | Unsupported_format format ->
+        Printf.sprintf "%s decoding is disabled with BUI v0.6.0." format
     | Read_error message -> message
 end
 
 let finite what v = if not (Float.is_finite v) then invalid what
-let set_bool node key value = Native.set_number node key (if value then 1. else 0.)
+
+let set_bool node key value =
+  Native.set_number node key (if value then 1. else 0.)
 
 let set_text node key text =
   no_nul text;
   Native.set_text node key text
 
-type 'msg listener = Listen : 'a Native.event_kind * ('a -> 'msg) -> 'msg listener
+type 'msg listener =
+  | Listen : 'a Native.event_kind * ('a -> 'msg) -> 'msg listener
 
 type 'msg runtime = {
   native : Native.session;
@@ -498,15 +656,18 @@ type ('model, 'msg) spec = {
   install : ('model, 'msg) mounting -> Native.node -> unit;
   children : ('model, 'msg) children;
   row_weight : ('model, int) Value.t option;
-  requested_size : (('model, int) Value.t option * ('model, int) Value.t option) option;
+  requested_size :
+    (('model, int) Value.t option * ('model, int) Value.t option) option;
   visibility : ('model, bool) Value.t option;
 }
+
 and ('model, 'msg) children =
   | Fixed of ('model, 'msg) spec list
   | Keyed of ('model -> string list) * (string -> ('model, 'msg) spec)
 
 module type Element = sig
   type model
+
   type msg
 
   val spec : (model, msg) spec
@@ -515,12 +676,14 @@ end
 type ('model, 'msg) element =
   (module Element with type model = 'model and type msg = 'msg)
 
-let spec (type model msg) (module E : Element with type model = model and type msg = msg) =
+let spec (type model msg)
+    (module E : Element with type model = model and type msg = msg) =
   E.spec
 
 let element (type model msg) (s : (model, msg) spec) : (model, msg) element =
   (module struct
     type nonrec model = model
+
     type nonrec msg = msg
 
     let spec = s
@@ -551,7 +714,8 @@ let property ?equal mounting expr write =
 
 let register runtime listener =
   let id = runtime.next_id in
-  if id = max_int then failwith "Bui: Too many event subscriptions in this session.";
+  if id = max_int then
+    failwith "Bui: Too many event subscriptions in this session.";
   runtime.next_id <- id + 1;
   Hashtbl.add runtime.listeners id listener;
   id
@@ -566,11 +730,19 @@ let listen mounting node kind to_message =
 
 module Widget = struct
   let node_spec kind install children =
-    { kind; install; children; row_weight = None; requested_size = None; visibility = None }
+    {
+      kind;
+      install;
+      children;
+      row_weight = None;
+      requested_size = None;
+      visibility = None;
+    }
 
   let layout kind ?padding ?spacing children =
     let valid n =
-      if n < 0 || n > max_dimension then invalid "Padding and spacing must be in 0 to 4096."
+      if n < 0 || n > max_dimension then
+        invalid "Padding and spacing must be in 0 to 4096."
     in
     Option.iter valid padding;
     Option.iter valid spacing;
@@ -584,15 +756,17 @@ module Widget = struct
   let stack kind ?padding ?spacing children =
     layout kind ?padding ?spacing (Fixed (List.map spec children))
 
-  let column ?padding ?spacing children = stack "column" ?padding ?spacing children
+  let column ?padding ?spacing children =
+    stack "column" ?padding ?spacing children
+
   let row ?padding ?spacing children = stack "row" ?padding ?spacing children
+
   let box ?padding ?spacing children = stack "box" ?padding ?spacing children
 
   let row_weight weight child =
     element { (spec child) with row_weight = Some weight }
 
-  let visible show child =
-    element { (spec child) with visibility = Some show }
+  let visible show child = element { (spec child) with visibility = Some show }
 
   let tooltip text child =
     utf8_text text;
@@ -604,13 +778,24 @@ module Widget = struct
     element { s with install }
 
   let size_request ?width ?height child =
-    match width, height with
+    match (width, height) with
     | None, None -> child
     | _ ->
         let s = spec child in
-        let old_width, old_height = Option.value s.requested_size ~default:(None, None) in
-        let merge request previous = match request with None -> previous | Some _ -> request in
-        element { s with requested_size = Some (merge width old_width, merge height old_height) }
+        let old_width, old_height =
+          Option.value s.requested_size ~default:(None, None)
+        in
+        let merge request previous =
+          match request with
+          | None -> previous
+          | Some _ -> request
+        in
+        element
+          {
+            s with
+            requested_size =
+              Some (merge width old_width, merge height old_height);
+          }
 
   let keyed_stack kind ?padding ?spacing ~keys ~item () =
     layout kind ?padding ?spacing (Keyed (keys, fun key -> spec (item key)))
@@ -623,12 +808,16 @@ module Widget = struct
 
   let grid_layout columns children =
     let check n =
-      if n < 1 || n > max_dimension then invalid "Grid columns must be in 1 to 4096."
+      if n < 1 || n > max_dimension then
+        invalid "Grid columns must be in 1 to 4096."
     in
-    (match columns with Value.Const n -> check n | Value.From_model _ -> ());
-    let install m node = property m columns (fun n ->
-      check n;
-      Native.set_number node "columns" (float_of_int n))
+    (match columns with
+    | Value.Const n -> check n
+    | Value.From_model _ -> ());
+    let install m node =
+      property m columns (fun n ->
+          check n;
+          Native.set_number node "columns" (float_of_int n))
     in
     element (node_spec "grid" install children)
 
@@ -641,61 +830,79 @@ module Widget = struct
   let scroll ?(height_units = 5) child =
     if height_units < 1 || height_units > max_dimension then
       invalid "Scroll height must be in 1 to 4096 widget units.";
-    let install _ node = Native.set_number node "height" (float_of_int height_units) in
+    let install _ node =
+      Native.set_number node "height" (float_of_int height_units)
+    in
     element (node_spec "scroll" install (Fixed [ spec child ]))
 
   let leaf kind install = element (node_spec kind install (Fixed []))
 
   let label ?icon text =
     leaf "label" (fun m n ->
-      Icon.install n icon;
-      property m text (set_text n "text"))
+        Icon.install n icon;
+        property m text (set_text n "text"))
 
   let separator () = leaf "separator" (fun _ _ -> ())
 
   let button ?(enabled = Value.const true) ?icon ~text ~on_click () =
     no_nul text;
     leaf "button" (fun m n ->
-      Icon.install n icon;
-      Native.set_text n "text" text;
-      property m enabled (set_bool n "enabled");
-      listen m n Native.Click (fun () -> on_click))
+        Icon.install n icon;
+        Native.set_text n "text" text;
+        property m enabled (set_bool n "enabled");
+        listen m n Native.Click (fun () -> on_click))
 
   let menu_button ?icon ~text ~items () =
     text_line text;
     if items = [] then invalid "A menu button must contain an entry.";
     leaf "menubutton" (fun m n ->
-      Icon.install n icon;
-      Native.set_text n "text" text;
-      let action_count = ref 0 in
-      let rec pack enabled entries = Array.of_list (List.map (entry enabled) entries)
-      and entry parent_enabled = function
-        | Menu.Separator -> Native.Menu_separator
-        | Menu.Action { label; enabled; icon; shortcut; message } ->
-            incr action_count;
-            let id = register_mounted m Native.Click (fun () -> message) in
-            let hint = match shortcut with None -> "" | Some key -> Shortcut.label key in
-            Native.Menu_action (label, parent_enabled && enabled, Icon.optional_id icon, hint, id)
-        | Menu.Submenu { label; enabled; icon; children } ->
-            (* Native menu search flattens submenus into individual actions. *)
-            let enabled = parent_enabled && enabled in
-            Native.Menu_submenu (label, enabled, Icon.optional_id icon, pack enabled children)
-      in
-      let native_items = pack true items in
-      Native.menu_items n native_items !action_count)
+        Icon.install n icon;
+        Native.set_text n "text" text;
+        let action_count = ref 0 in
+        let rec pack enabled entries =
+          Array.of_list (List.map (entry enabled) entries)
+        and entry parent_enabled = function
+          | Menu.Separator -> Native.Menu_separator
+          | Menu.Action { label; enabled; icon; shortcut; message } ->
+              incr action_count;
+              let id = register_mounted m Native.Click (fun () -> message) in
+              let hint =
+                match shortcut with
+                | None -> ""
+                | Some key -> Shortcut.label key
+              in
+              Native.Menu_action
+                ( label,
+                  parent_enabled && enabled,
+                  Icon.optional_id icon,
+                  hint,
+                  id )
+          | Menu.Submenu { label; enabled; icon; children } ->
+              (* Native menu search flattens submenus into individual actions. *)
+              let enabled = parent_enabled && enabled in
+              Native.Menu_submenu
+                (label, enabled, Icon.optional_id icon, pack enabled children)
+        in
+        let native_items = pack true items in
+        Native.menu_items n native_items !action_count)
 
   let menu_bar ?status ~menus () =
     if menus = [] then invalid "A menu bar must contain a menu.";
     let titles = Hashtbl.create (List.length menus) in
-    let buttons = List.map (fun (title, items) ->
-      if title = "" then invalid "Menu titles must not be empty.";
-      if Hashtbl.mem titles title then invalid "Menu titles must be distinct.";
-      Hashtbl.add titles title ();
-      spec (menu_button ~text:title ~items ())) menus
+    let buttons =
+      List.map
+        (fun (title, items) ->
+          if title = "" then invalid "Menu titles must not be empty.";
+          if Hashtbl.mem titles title then
+            invalid "Menu titles must be distinct.";
+          Hashtbl.add titles title ();
+          spec (menu_button ~text:title ~items ()))
+        menus
     in
-    let children = match status with
+    let children =
+      match status with
       | None -> buttons
-      | Some text -> buttons @ [spec (label text)]
+      | Some text -> buttons @ [ spec (label text) ]
     in
     element (node_spec "menubar" (fun _ _ -> ()) (Fixed children))
 
@@ -703,64 +910,70 @@ module Widget = struct
     property m enabled (set_bool n "enabled");
     let edited = bind m value (set_bool n "value") in
     listen m n Native.Number_change (fun number ->
-      let state = number <> 0. in
-      edited state;
-      on_change state)
+        let state = number <> 0. in
+        edited state;
+        on_change state)
 
   let checkbox ?(enabled = Value.const true) ~label ~value ~on_change () =
     no_nul label;
     leaf "checkbox" (fun m n ->
-      Native.set_text n "label" label;
-      bind_bool m n ~enabled ~value ~on_change)
+        Native.set_text n "label" label;
+        bind_bool m n ~enabled ~value ~on_change)
 
   let toggle ?(enabled = Value.const true) ?icon ?pressed_icon ~label ~value
       ~on_change () =
     text_line label;
     leaf "toggle" (fun m n ->
-      Native.set_text n "label" label;
-      Icon.install n icon;
-      Option.iter
-        (fun icon -> Native.set_text n "icon_on" (Icon.name icon))
-        pressed_icon;
-      bind_bool m n ~enabled ~value ~on_change)
+        Native.set_text n "label" label;
+        Icon.install n icon;
+        Option.iter
+          (fun icon -> Native.set_text n "icon_on" (Icon.name icon))
+          pressed_icon;
+        bind_bool m n ~enabled ~value ~on_change)
 
-  let slider ?(enabled = Value.const true) ~label ~min ~max ~value ~on_change () =
+  let slider ?(enabled = Value.const true) ~label ~min ~max ~value ~on_change ()
+      =
     no_nul label;
-    let bad_range = "Slider limits must be finite and have a finite positive range." in
+    let bad_range =
+      "Slider limits must be finite and have a finite positive range."
+    in
     finite bad_range min;
     finite bad_range max;
     finite bad_range (max -. min);
     if min >= max then invalid bad_range;
     leaf "slider" (fun m n ->
-      Native.set_text n "label" label;
-      Native.set_number n "min" min;
-      Native.set_number n "max" max;
-      property m enabled (set_bool n "enabled");
-      let edited =
-        bind m value (fun x ->
-          if not (Float.is_finite x && min <= x && x <= max) then
-            invalid "A slider value must be finite and within its limits.";
-          Native.set_number n "value" x)
-      in
-      listen m n Native.Number_change (fun number ->
-        edited number;
-        on_change number))
+        Native.set_text n "label" label;
+        Native.set_number n "min" min;
+        Native.set_number n "max" max;
+        property m enabled (set_bool n "enabled");
+        let edited =
+          bind m value (fun x ->
+              if not (Float.is_finite x && min <= x && x <= max) then
+                invalid "A slider value must be finite and within its limits.";
+              Native.set_number n "value" x)
+        in
+        listen m n Native.Number_change (fun number ->
+            edited number;
+            on_change number))
 
-  let number_input ~enabled ~label ~min ~max ~step ~precision ~integer ~encode ~decode ~value ~on_change =
+  let number_input ~enabled ~label ~min ~max ~step ~precision ~integer ~encode
+      ~decode ~value ~on_change =
     text_line label;
     leaf "number" (fun m n ->
-      Native.set_text n "label" label;
-      Native.set_number n "min" min;
-      Native.set_number n "max" max;
-      Native.set_number n "step" step;
-      Native.set_number n "precision" (float_of_int precision);
-      set_bool n "integer" integer;
-      property m enabled (set_bool n "enabled");
-      let edited = bind m value (fun x -> Native.set_number n "value" (encode x)) in
-      listen m n Native.Number_change (fun number ->
-        let value = decode number in
-        edited value;
-        on_change value))
+        Native.set_text n "label" label;
+        Native.set_number n "min" min;
+        Native.set_number n "max" max;
+        Native.set_number n "step" step;
+        Native.set_number n "precision" (float_of_int precision);
+        set_bool n "integer" integer;
+        property m enabled (set_bool n "enabled");
+        let edited =
+          bind m value (fun x -> Native.set_number n "value" (encode x))
+        in
+        listen m n Native.Number_change (fun number ->
+            let value = decode number in
+            edited value;
+            on_change value))
 
   let float_input ?(enabled = Value.const true) ?(step = 0.1) ?(precision = 3)
       ~label ~min ~max ~value ~on_change () =
@@ -772,28 +985,34 @@ module Widget = struct
       invalid "Float input precision must be in 0 to 16.";
     let within x = min <= x && x <= max in
     let encode x =
-      if not (within x) then invalid "A float input value must be finite and within its limits.";
+      if not (within x) then
+        invalid "A float input value must be finite and within its limits.";
       x
     in
     let decode x =
-      if not (within x) then failwith "Bui: The C kit returned an invalid float input value.";
+      if not (within x) then
+        failwith "Bui: The C kit returned an invalid float input value.";
       x
     in
     number_input ~enabled ~label ~min ~max ~step ~precision ~integer:false
       ~encode ~decode ~value ~on_change
 
-  let int_input ?(enabled = Value.const true) ?(step = 1) ~label ~min ~max ~value ~on_change () =
+  let int_input ?(enabled = Value.const true) ?(step = 1) ~label ~min ~max
+      ~value ~on_change () =
     (* The kit formats integers using C's signed 32-bit int, not OCaml's int. *)
     let int32_range x =
       let x = Int64.of_int x in
       -2147483648L <= x && x <= 2147483647L
     in
     if min >= max || not (int32_range min && int32_range max) then
-      invalid "Integer input limits must increase within the signed 32-bit range.";
+      invalid
+        "Integer input limits must increase within the signed 32-bit range.";
     if step < 1 || not (int32_range step) then
-      invalid "An integer input step must be positive and in the signed 32-bit range.";
+      invalid
+        "An integer input step must be positive and in the signed 32-bit range.";
     let encode x =
-      if x < min || x > max then invalid "An integer input value must be within its limits.";
+      if x < min || x > max then
+        invalid "An integer input value must be within its limits.";
       float_of_int x
     in
     let min = float_of_int min and max = float_of_int max in
@@ -802,30 +1021,33 @@ module Widget = struct
         failwith "Bui: The C kit returned an invalid integer input value.";
       int_of_float x
     in
-    number_input ~enabled ~label ~min ~max ~step:(float_of_int step) ~precision:0 ~integer:true
-      ~encode ~decode ~value ~on_change
+    number_input ~enabled ~label ~min ~max ~step:(float_of_int step)
+      ~precision:0 ~integer:true ~encode ~decode ~value ~on_change
 
   let bind_text m n validate value on_change =
     let native = m.runtime.native in
-    let edited = bind m value (fun text ->
-      validate text;
-      Native.set_text_value native n text)
+    let edited =
+      bind m value (fun text ->
+          validate text;
+          Native.set_text_value native n text)
     in
     listen m n Native.Text_change (fun text ->
-      edited text;
-      on_change text)
+        edited text;
+        on_change text)
 
   let line_input kind ?(enabled = Value.const true) ?placeholder ?on_submit
       ~value ~on_change () =
     Option.iter text_line placeholder;
     leaf kind (fun m n ->
-      Option.iter (Native.set_text n "placeholder") placeholder;
-      Native.set_number n "live" 1.;
-      property m enabled (set_bool n "enabled");
-      bind_text m n text_line value on_change;
-      Option.iter (fun submit ->
-        Native.set_number n "events" 1.;
-        listen m n Native.Submit submit) on_submit)
+        Option.iter (Native.set_text n "placeholder") placeholder;
+        Native.set_number n "live" 1.;
+        property m enabled (set_bool n "enabled");
+        bind_text m n text_line value on_change;
+        Option.iter
+          (fun submit ->
+            Native.set_number n "events" 1.;
+            listen m n Native.Submit submit)
+          on_submit)
 
   let text_input ?enabled ?(placeholder = "") ?on_submit ~value ~on_change () =
     line_input "text" ?enabled ~placeholder ?on_submit ~value ~on_change ()
@@ -837,35 +1059,44 @@ module Widget = struct
     if rows < 1 || rows > max_dimension then
       invalid "Text area rows must be in 1 to 4096.";
     leaf "textarea" (fun m n ->
-      Native.set_number n "rows" (float_of_int rows);
-      property m enabled (set_bool n "enabled");
-      bind_text m n utf8_text value on_change)
+        Native.set_number n "rows" (float_of_int rows);
+        property m enabled (set_bool n "enabled");
+        bind_text m n utf8_text value on_change)
 
   let check_choices ?(distinct_labels = true) ~name ~equal ~allow_dash entries =
     let choices = Array.of_list entries in
-    if Array.length choices = 0 then invalid (name ^ " needs at least one choice.");
-    Array.iteri (fun i (choice, text) ->
-      text_line text;
-      if text = "" then invalid (name ^ " labels must not be empty.");
-      if not allow_dash && text = "-" then
-        invalid (name ^ " labels must not be a single hyphen.");
-      for j = 0 to i - 1 do
-        let other, other_text = choices.(j) in
-        if equal choice other then invalid (name ^ " choices must be distinct.");
-        if distinct_labels && String.equal text other_text then
-          invalid (name ^ " labels must be distinct.")
-      done) choices;
+    if Array.length choices = 0 then
+      invalid (name ^ " needs at least one choice.");
+    Array.iteri
+      (fun i (choice, text) ->
+        text_line text;
+        if text = "" then invalid (name ^ " labels must not be empty.");
+        if (not allow_dash) && text = "-" then
+          invalid (name ^ " labels must not be a single hyphen.");
+        for j = 0 to i - 1 do
+          let other, other_text = choices.(j) in
+          if equal choice other then
+            invalid (name ^ " choices must be distinct.");
+          if distinct_labels && String.equal text other_text then
+            invalid (name ^ " labels must be distinct.")
+        done)
+      choices;
     choices
 
   let choice_at ~name choices i =
-    if not (0. <= i && i < float_of_int (Array.length choices) && Float.is_integer i) then
-      failwith ("Bui: The C kit returned an invalid index for " ^ name ^ ".");
+    if
+      not
+        (0. <= i
+        && i < float_of_int (Array.length choices)
+        && Float.is_integer i)
+    then failwith ("Bui: The C kit returned an invalid index for " ^ name ^ ".");
     fst choices.(int_of_float i)
 
   let bind_choice_value m ~name ~equal choices write value =
     let count = Array.length choices in
     let rec index choice i =
-      if i = count then invalid (name ^ " selection must match one of its choices.");
+      if i = count then
+        invalid (name ^ " selection must match one of its choices.");
       if equal choice (fst choices.(i)) then i else index choice (i + 1)
     in
     bind ~equal m value (fun choice -> write (index choice 0))
@@ -873,23 +1104,24 @@ module Widget = struct
   let bind_choice m n ~name ~equal ~kind choices write value on_change =
     let edited = bind_choice_value m ~name ~equal choices write value in
     listen m n kind (fun i ->
-      let choice = choice_at ~name choices i in
-      edited choice;
-      on_change choice)
+        let choice = choice_at ~name choices i in
+        edited choice;
+        on_change choice)
 
-  let labelled_choice ?(enabled = Value.const true) ?(vertical = false)
-      ~kind ~name ~allow_dash ~label ~equal ~choices ~value ~on_change () =
+  let labelled_choice ?(enabled = Value.const true) ?(vertical = false) ~kind
+      ~name ~allow_dash ~label ~equal ~choices ~value ~on_change () =
     text_line label;
     let choices = check_choices ~name ~equal ~allow_dash choices in
     let labels = Array.map snd choices in
     leaf kind (fun m n ->
-      Native.set_text n "label" label;
-      if vertical then set_bool n "vertical" true;
-      Native.set_items n labels;
-      Native.set_number n "max" (float_of_int (Array.length choices - 1));
-      property m enabled (set_bool n "enabled");
-      let write i = Native.set_number n "value" (float_of_int i) in
-      bind_choice m n ~name ~equal ~kind:Native.Number_change choices write value on_change)
+        Native.set_text n "label" label;
+        if vertical then set_bool n "vertical" true;
+        Native.set_items n labels;
+        Native.set_number n "max" (float_of_int (Array.length choices - 1));
+        property m enabled (set_bool n "enabled");
+        let write i = Native.set_number n "value" (float_of_int i) in
+        bind_choice m n ~name ~equal ~kind:Native.Number_change choices write
+          value on_change)
 
   let dropdown ?enabled ~label ~equal ~choices ~value ~on_change () =
     labelled_choice ?enabled ~kind:"dropdown" ~name:"Dropdown" ~allow_dash:false
@@ -897,104 +1129,138 @@ module Widget = struct
 
   type orientation = Horizontal | Vertical
 
-  type scroll_request = Move_to of float | Scroll_units of int | Scroll_pages of int
+  type scroll_request =
+    | Move_to of float
+    | Scroll_units of int
+    | Scroll_pages of int
 
-  let scrollbar ?(enabled = Value.const true) ?(orientation = Vertical)
-      ~range ~on_scroll () =
+  let scrollbar ?(enabled = Value.const true) ?(orientation = Vertical) ~range
+      ~on_scroll () =
     leaf "scrollbar" (fun m n ->
-      set_bool n "vertical" (orientation = Vertical);
-      property m enabled (set_bool n "enabled");
-      property m range (fun (first, last) ->
-        if not (0. <= first && first <= last && last <= 1.) then
-          invalid "Scrollbar fractions must satisfy 0 <= first <= last <= 1.";
-        Native.set_number n "first" first;
-        Native.set_number n "last" last);
-      listen m n Native.Scroll_request (fun (kind, amount) ->
-        let request =
-          match kind with
-          | 0 when 0. <= amount && amount <= 1. -> Move_to amount
-          | (1 | 2) when Float.is_integer amount && float_of_int min_int <= amount
-              && amount < -. (float_of_int min_int) ->
-              let count = int_of_float amount in
-              if kind = 1 then Scroll_units count else Scroll_pages count
-          | _ -> failwith "Bui: The C kit returned an invalid scroll request."
-        in
-        on_scroll request))
+        set_bool n "vertical" (orientation = Vertical);
+        property m enabled (set_bool n "enabled");
+        property m range (fun (first, last) ->
+            if not (0. <= first && first <= last && last <= 1.) then
+              invalid
+                "Scrollbar fractions must satisfy 0 <= first <= last <= 1.";
+            Native.set_number n "first" first;
+            Native.set_number n "last" last);
+        listen m n Native.Scroll_request (fun (kind, amount) ->
+            let request =
+              match kind with
+              | 0 when 0. <= amount && amount <= 1. -> Move_to amount
+              | (1 | 2)
+                when Float.is_integer amount
+                     && float_of_int min_int <= amount
+                     && amount < -.float_of_int min_int ->
+                  let count = int_of_float amount in
+                  if kind = 1 then Scroll_units count else Scroll_pages count
+              | _ ->
+                  failwith "Bui: The C kit returned an invalid scroll request."
+            in
+            on_scroll request))
 
   let segmented ?enabled ?(orientation = Horizontal) ~label ~equal ~choices
       ~value ~on_change () =
-    labelled_choice ?enabled ~vertical:(orientation = Vertical)
-      ~kind:"enum" ~name:"Segmented control" ~allow_dash:true
-      ~label ~equal ~choices ~value ~on_change ()
+    labelled_choice ?enabled ~vertical:(orientation = Vertical) ~kind:"enum"
+      ~name:"Segmented control" ~allow_dash:true ~label ~equal ~choices ~value
+      ~on_change ()
 
-  let radio_group ?(enabled = Value.const true) ?(orientation = Vertical)
-      ~equal ~choices ~value ~on_change () =
+  let radio_group ?(enabled = Value.const true) ?(orientation = Vertical) ~equal
+      ~choices ~value ~on_change () =
     let name = "Radio group" in
     let choices = check_choices ~name ~equal ~allow_dash:true choices in
-    let kind = match orientation with Horizontal -> "row" | Vertical -> "column" in
+    let kind =
+      match orientation with
+      | Horizontal -> "row"
+      | Vertical -> "column"
+    in
     leaf kind (fun m group ->
-      let radios = Array.map (fun (_, label) ->
-        let radio = Native.node m.runtime.native (Some group) "radio" in
-        Native.set_text radio "label" label;
-        radio) choices in
-      property m enabled (fun enabled ->
-        Array.iter (fun radio -> set_bool radio "enabled" enabled) radios);
-      let select index =
-        Array.iteri (fun i radio -> set_bool radio "value" (i = index)) radios
-      in
-      let edited = bind_choice_value m ~name ~equal choices select value in
-      Array.iteri (fun i radio ->
-        let choice = fst choices.(i) in
-        listen m radio Native.Radio_pick (fun () ->
-          edited choice;
-          on_change choice)) radios)
+        let radios =
+          Array.map
+            (fun (_, label) ->
+              let radio = Native.node m.runtime.native (Some group) "radio" in
+              Native.set_text radio "label" label;
+              radio)
+            choices
+        in
+        property m enabled (fun enabled ->
+            Array.iter (fun radio -> set_bool radio "enabled" enabled) radios);
+        let select index =
+          Array.iteri (fun i radio -> set_bool radio "value" (i = index)) radios
+        in
+        let edited = bind_choice_value m ~name ~equal choices select value in
+        Array.iteri
+          (fun i radio ->
+            let choice = fst choices.(i) in
+            listen m radio Native.Radio_pick (fun () ->
+                edited choice;
+                on_change choice))
+          radios)
 
   let choice_icons choices icon_of =
-    Option.map (fun choose_icon ->
-      Array.map (fun (item, _) -> Icon.optional_name (choose_icon item)) choices) icon_of
+    Option.map
+      (fun choose_icon ->
+        Array.map
+          (fun (item, _) -> Icon.optional_name (choose_icon item))
+          choices)
+      icon_of
 
   let list_view ?(enabled = Value.const true) ?(rows = 5) ?icon_of ?on_rename
       ~equal ~items ~value ~on_change () =
     let name = "List view" in
-    if rows < 1 || rows > max_dimension then invalid "List rows must be in 1 to 4096.";
-    let choices = check_choices ~distinct_labels:false ~name ~equal ~allow_dash:true items in
+    if rows < 1 || rows > max_dimension then
+      invalid "List rows must be in 1 to 4096.";
+    let choices =
+      check_choices ~distinct_labels:false ~name ~equal ~allow_dash:true items
+    in
     let labels = Array.map snd choices in
     let icons = choice_icons choices icon_of in
     leaf "list" (fun m n ->
-      Native.set_items n labels;
-      Option.iter (Native.set_icons n) icons;
-      Native.set_number n "rows" (float_of_int rows);
-      Native.set_number n "max" (float_of_int (Array.length choices - 1));
-      property m enabled (set_bool n "enabled");
-      bind_choice m n ~name ~equal ~kind:Native.Number_change choices
-        (Native.select_list_row n) value on_change;
-      Option.iter (fun rename ->
-        listen m n Native.Row_rename (fun (row, title) -> rename (fst choices.(row)) title))
-        on_rename)
+        Native.set_items n labels;
+        Option.iter (Native.set_icons n) icons;
+        Native.set_number n "rows" (float_of_int rows);
+        Native.set_number n "max" (float_of_int (Array.length choices - 1));
+        property m enabled (set_bool n "enabled");
+        bind_choice m n ~name ~equal ~kind:Native.Number_change choices
+          (Native.select_list_row n) value on_change;
+        Option.iter
+          (fun rename ->
+            listen m n Native.Row_rename (fun (row, title) ->
+                rename (fst choices.(row)) title))
+          on_rename)
 
-  let grid_view ?(rows = 2) ?icon_of ?on_activate ~equal ~items ~value ~on_change () =
+  let grid_view ?(rows = 2) ?icon_of ?on_activate ~equal ~items ~value
+      ~on_change () =
     let name = "Grid view" in
-    if rows < 1 || rows > max_dimension then invalid "Grid view rows must be in 1 to 4096.";
+    if rows < 1 || rows > max_dimension then
+      invalid "Grid view rows must be in 1 to 4096.";
     let entries = List.map (fun (item, label, _) -> (item, label)) items in
-    let choices = check_choices ~distinct_labels:false ~name ~equal ~allow_dash:true entries in
+    let choices =
+      check_choices ~distinct_labels:false ~name ~equal ~allow_dash:true entries
+    in
     let labels = Array.map snd choices in
     let icons = choice_icons choices icon_of in
     let colors = Array.of_list (List.map (fun (_, _, color) -> color) items) in
     leaf "gridview" (fun m n ->
-      Native.set_items n labels;
-      Option.iter (Native.set_icons n) icons;
-      Native.grid_colors n colors;
-      Native.set_number n "height" (float_of_int rows);
-      Native.set_number n "max" (float_of_int (Array.length choices - 1));
-      let write i = Native.set_number n "value" (float_of_int i) in
-      bind_choice m n ~name ~equal ~kind:Native.Number_change choices write value on_change;
-      Option.iter (fun activate ->
-        listen m n Native.Grid_activate (fun i -> activate (choice_at ~name choices i)))
-        on_activate)
+        Native.set_items n labels;
+        Option.iter (Native.set_icons n) icons;
+        Native.grid_colors n colors;
+        Native.set_number n "height" (float_of_int rows);
+        Native.set_number n "max" (float_of_int (Array.length choices - 1));
+        let write i = Native.set_number n "value" (float_of_int i) in
+        bind_choice m n ~name ~equal ~kind:Native.Number_change choices write
+          value on_change;
+        Option.iter
+          (fun activate ->
+            listen m n Native.Grid_activate (fun i ->
+                activate (choice_at ~name choices i)))
+          on_activate)
 
   let tree_view ?(enabled = Value.const true) ?(rows = 8) ?on_rename
       ?on_expansion_change ~key ~roots ~selected ~on_change () =
-    if rows < 1 || rows > max_dimension then invalid "Tree rows must be in 1 to 4096.";
+    if rows < 1 || rows > max_dimension then
+      invalid "Tree rows must be in 1 to 4096.";
     let indexes = Hashtbl.create 16 in
     let entries = ref [] in
     let rec visit parent Tree.{ value; label; expanded; icon; children } =
@@ -1003,7 +1269,8 @@ module Widget = struct
         invalid (Printf.sprintf "Duplicate tree item key %S." item_key);
       let index = Hashtbl.length indexes in
       Hashtbl.add indexes item_key index;
-      entries := (value, (label, expanded, parent, Icon.optional_id icon)) :: !entries;
+      entries :=
+        (value, (label, expanded, parent, Icon.optional_id icon)) :: !entries;
       List.iter (visit index) children
     in
     List.iter (visit (-1)) roots;
@@ -1011,26 +1278,34 @@ module Widget = struct
     let items = Array.map fst entries and descriptors = Array.map snd entries in
     let index = function
       | None -> -1
-      | Some item ->
+      | Some item -> (
           match Hashtbl.find_opt indexes (key item) with
           | Some i -> i
-          | None -> invalid "Tree selection must match an item key."
+          | None -> invalid "Tree selection must match an item key.")
     in
     let equal left right = index left = index right in
     leaf "tree" (fun m n ->
-      Native.tree_items n descriptors;
-      Native.set_number n "rows" (float_of_int rows);
-      property m enabled (set_bool n "enabled");
-      let edited = bind ~equal m selected (fun item -> Native.select_tree_item n (index item)) in
-      listen m n Native.Tree_select (fun i ->
-        let item = items.(i) in
-        edited (Some item);
-        on_change item);
-      Option.iter (fun rename ->
-        listen m n Native.Row_rename (fun (i, label) -> rename items.(i) label)) on_rename;
-      Option.iter (fun change ->
-        listen m n Native.Tree_expansion (fun (i, expanded) -> change items.(i) expanded))
-        on_expansion_change)
+        Native.tree_items n descriptors;
+        Native.set_number n "rows" (float_of_int rows);
+        property m enabled (set_bool n "enabled");
+        let edited =
+          bind ~equal m selected (fun item ->
+              Native.select_tree_item n (index item))
+        in
+        listen m n Native.Tree_select (fun i ->
+            let item = items.(i) in
+            edited (Some item);
+            on_change item);
+        Option.iter
+          (fun rename ->
+            listen m n Native.Row_rename (fun (i, label) ->
+                rename items.(i) label))
+          on_rename;
+        Option.iter
+          (fun change ->
+            listen m n Native.Tree_expansion (fun (i, expanded) ->
+                change items.(i) expanded))
+          on_expansion_change)
 
   let tab_set kind ?icons ~equal ~pages ~selected ~on_change () =
     let name = "Tab set" in
@@ -1043,56 +1318,68 @@ module Widget = struct
       bind_choice m n ~name ~equal ~kind:Native.Tab_change choices
         (Native.select_tab n) selected on_change
     in
-    let children = List.map (fun (_, _, page) ->
-      let child = spec page in
-      if Option.is_some child.visibility then
-        invalid "Set visibility on a child within a tab page, not on the page itself.";
-      child) pages in
+    let children =
+      List.map
+        (fun (_, _, page) ->
+          let child = spec page in
+          if Option.is_some child.visibility then
+            invalid
+              "Set visibility on a child within a tab page, not on the page \
+               itself.";
+          child)
+        pages
+    in
     element (node_spec kind install (Fixed children))
 
   let tabs ~equal ~pages ~selected ~on_change () =
     tab_set "tabs" ~equal ~pages ~selected ~on_change ()
 
   let side_tabs ~equal ~pages ~selected ~on_change () =
-    let icons = Array.of_list (List.map (fun (_, _, icon, _) -> Icon.name icon) pages) in
-    let pages = List.map (fun (value, title, _, page) -> (value, title, page)) pages in
+    let icons =
+      Array.of_list (List.map (fun (_, _, icon, _) -> Icon.name icon) pages)
+    in
+    let pages =
+      List.map (fun (value, title, _, page) -> (value, title, page)) pages
+    in
     tab_set "sidetabs" ~icons ~equal ~pages ~selected ~on_change ()
 
   let swatch ?(enabled = Value.const true) ~label ~value ~on_change () =
     text_line label;
     leaf "swatch" (fun m n ->
-      Native.set_text n "label" label;
-      property m enabled (set_bool n "enabled");
-      let edited = bind ~equal:Color.equal m value (Native.set_swatch n) in
-      listen m n Native.Color_change (fun channels ->
-        let color = Color.of_native channels in
-        edited color;
-        on_change color))
+        Native.set_text n "label" label;
+        property m enabled (set_bool n "enabled");
+        let edited = bind ~equal:Color.equal m value (Native.set_swatch n) in
+        listen m n Native.Color_change (fun channels ->
+            let color = Color.of_native channels in
+            edited color;
+            on_change color))
 
   let color_ramp ?(enabled = Value.const true) ~value ~on_change () =
     leaf "ramp" (fun m n ->
-      property m enabled (set_bool n "enabled");
-      let edited = bind ~equal:Ramp.equal m value (fun Ramp.{ active; data } ->
-        Native.set_ramp n data active)
-      in
-      listen m n Native.Ramp_change (fun (active, data) ->
-        let ramp = Ramp.of_native active data in
-        edited ramp;
-        on_change ramp))
+        property m enabled (set_bool n "enabled");
+        let edited =
+          bind ~equal:Ramp.equal m value (fun Ramp.{ active; data } ->
+              Native.set_ramp n data active)
+        in
+        listen m n Native.Ramp_change (fun (active, data) ->
+            let ramp = Ramp.of_native active data in
+            edited ramp;
+            on_change ramp))
 
   let curve ?(enabled = Value.const true) ~value ~on_change () =
     leaf "curve" (fun m n ->
-      property m enabled (set_bool n "enabled");
-      let edited = bind ~equal:Curve.equal m value (Native.set_curve n) in
-      listen m n Native.Curve_change (fun data ->
-        let curve = Curve.of_native data in
-        edited curve;
-        on_change curve))
+        property m enabled (set_bool n "enabled");
+        let edited = bind ~equal:Curve.equal m value (Native.set_curve n) in
+        listen m n Native.Curve_change (fun data ->
+            let curve = Curve.of_native data in
+            edited curve;
+            on_change curve))
 
   let histogram value =
     leaf "histogram" (fun m n ->
-      property ~equal:Histogram.equal m value (fun Histogram.{ channels; data } ->
-        Native.set_histogram n data channels))
+        property ~equal:Histogram.equal m value
+          (fun Histogram.{ channels; data } ->
+            Native.set_histogram n data channels))
 
   let image ?(fit = Image.Contain) ?width ?height value =
     let requested = function
@@ -1102,10 +1389,10 @@ module Widget = struct
     in
     let width = requested width and height = requested height in
     leaf "image" (fun m n ->
-      Native.image_layout n fit width height;
-      (* A retained immutable buffer does not need to cross into BUI again. *)
-      property ~equal:( == ) m value (fun Image.{ width; height; pixels } ->
-        Native.set_image n width height pixels))
+        Native.image_layout n fit width height;
+        (* A retained immutable buffer does not need to cross into BUI again. *)
+        property ~equal:( == ) m value (fun Image.{ width; height; pixels } ->
+            Native.set_image n width height pixels))
 
   type _ browser_mode =
     | Open_file : string browser_mode
@@ -1114,33 +1401,43 @@ module Widget = struct
     | Save_file : string option -> string browser_mode
 
   let browser : type result model msg.
-      ?directory:string -> ?filters:File_filter.t list -> result browser_mode ->
-      on_result:(result option -> msg) -> unit -> (model, msg) element =
-    fun ?directory ?(filters = []) mode ~on_result () ->
-      Option.iter (fun path ->
-        if String.contains path '\000' then invalid "A directory path must not contain NUL bytes.";
+      ?directory:string ->
+      ?filters:File_filter.t list ->
+      result browser_mode ->
+      on_result:(result option -> msg) ->
+      unit ->
+      (model, msg) element =
+   fun ?directory ?(filters = []) mode ~on_result () ->
+    Option.iter
+      (fun path ->
+        if String.contains path '\000' then
+          invalid "A directory path must not contain NUL bytes.";
         if String.length path >= 4096 then
-          invalid "A file browser directory must be shorter than 4096 bytes.") directory;
-      let filters = File_filter.encode filters in
-      leaf "filebrowser" (fun m n ->
+          invalid "A file browser directory must be shorter than 4096 bytes.")
+      directory;
+    let filters = File_filter.encode filters in
+    leaf "filebrowser" (fun m n ->
         Native.set_text n "bookmarks_file" "";
-        let kind : result option Native.event_kind = match mode with
+        let kind : result option Native.event_kind =
+          match mode with
           | Open_file -> Native.File_result (* the kit's default mode *)
           | Open_files ->
               set_bool n "multiple" true;
               Native.File_results
           | Choose_directory ->
-              Native.set_number n "mode" 2.; (* BUI directory mode *)
+              Native.set_number n "mode" 2.;
+              (* BUI directory mode *)
               Native.File_result
           | Save_file _ ->
-              Native.set_number n "mode" 1.; (* BUI save mode *)
+              Native.set_number n "mode" 1.;
+              (* BUI save mode *)
               Native.File_result
         in
         if Array.length filters <> 0 then Native.file_filters n filters;
         Option.iter (Native.set_text n "dir") directory;
         (match mode with
-         | Save_file name -> Option.iter (Native.set_text n "file") name
-         | _ -> ());
+        | Save_file name -> Option.iter (Native.set_text n "file") name
+        | _ -> ());
         listen m n kind on_result)
 
   let file_browser ?directory ?filters ~on_result () =
@@ -1153,23 +1450,32 @@ module Widget = struct
     browser ?directory Choose_directory ~on_result ()
 
   let save_file_browser ?directory ?suggested_name ?filters ~on_result () =
-    Option.iter (fun name ->
-      text_line name;
-      if name = "" || name = "." || name = ".." || name.[0] = '~' ||
-         String.contains name '/' || String.contains name '\\' then
-        invalid "Use a nonempty file name, not a path, for the suggested name.";
-      if String.length name >= 4096 then
-        invalid "A suggested file name must be shorter than 4096 bytes.") suggested_name;
+    Option.iter
+      (fun name ->
+        text_line name;
+        if
+          name = "" || name = "." || name = ".."
+          || name.[0] = '~'
+          || String.contains name '/' || String.contains name '\\'
+        then
+          invalid
+            "Use a nonempty file name, not a path, for the suggested name.";
+        if String.length name >= 4096 then
+          invalid "A suggested file name must be shorter than 4096 bytes.")
+      suggested_name;
     browser ?directory ?filters (Save_file suggested_name) ~on_result ()
 
   let panel ~title ~expanded ~on_toggle child =
     text_line title;
     let opened = "▾ " ^ title and closed = "▸ " ^ title in
     let expanded = Value.from_model expanded in
-    let header = leaf "button" (fun m n ->
-      let caption show = Native.set_text n "text" (if show then opened else closed) in
-      property m expanded caption;
-      listen m n Native.Click (fun () -> on_toggle))
+    let header =
+      leaf "button" (fun m n ->
+          let caption show =
+            Native.set_text n "text" (if show then opened else closed)
+          in
+          property m expanded caption;
+          listen m n Native.Click (fun () -> on_toggle))
     in
     (* The kit's raw panel can change sibling states without an event during
        a drag. The model controls this body instead, without remounting it. *)
@@ -1178,10 +1484,10 @@ module Widget = struct
 
   let progress fraction =
     leaf "progress" (fun m n ->
-      property m fraction (fun x ->
-        if not (Float.is_finite x && 0. <= x && x <= 1.) then
-          invalid "A progress fraction must be finite and in 0 to 1.";
-        Native.set_number n "factor" x))
+        property m fraction (fun x ->
+            if not (Float.is_finite x && 0. <= x && x <= 1.) then
+              invalid "A progress fraction must be finite and in 0 to 1.";
+            Native.set_number n "factor" x))
 
   let meter ?low ?high ?optimum ~min ~max value =
     let span = max -. min in
@@ -1195,17 +1501,17 @@ module Widget = struct
     if not (min <= optimum && optimum <= max) then
       invalid "The meter optimum must be within its limits.";
     leaf "meter" (fun m n ->
-      (* v0.6.0 draws threshold colors only in the native browser-style meter. *)
-      set_bool n "html" true;
-      Native.set_number n "min" min;
-      Native.set_number n "max" max;
-      Native.set_number n "low" low;
-      Native.set_number n "high" high;
-      Native.set_number n "optimum" optimum;
-      property m value (fun reading ->
-        if not (min <= reading && reading <= max) then
-          invalid "A meter reading must be finite and within its limits.";
-        Native.set_number n "value" reading))
+        (* v0.6.0 draws threshold colors only in the native browser-style meter. *)
+        set_bool n "html" true;
+        Native.set_number n "min" min;
+        Native.set_number n "max" max;
+        Native.set_number n "low" low;
+        Native.set_number n "high" high;
+        Native.set_number n "optimum" optimum;
+        property m value (fun reading ->
+            if not (min <= reading && reading <= max) then
+              invalid "A meter reading must be finite and within its limits.";
+            Native.set_number n "value" reading))
 end
 
 (* The root and each keyed child own a scope. Ordinary descendants share
@@ -1220,51 +1526,60 @@ let refresh_all model hooks = List.iter (fun f -> f model) hooks
 
 let distinct_keys keys =
   let set = Hashtbl.create (List.length keys) in
-  List.iter (fun key ->
-    if Hashtbl.mem set key then
-      invalid (Printf.sprintf "Duplicate key %S in a keyed layout." key);
-    Hashtbl.add set key ()) keys;
+  List.iter
+    (fun key ->
+      if Hashtbl.mem set key then
+        invalid (Printf.sprintf "Duplicate key %S in a keyed layout." key);
+      Hashtbl.add set key ())
+    keys;
   set
 
 let bind_size scope node = function
   | None -> ()
   | Some (width, height) ->
-      let bind_dimension horizontal = Option.iter (fun dimension ->
-        property scope dimension (fun pixels ->
-          if pixels < 1 || pixels > max_dimension then
-            invalid "Requested size must be in 1 to 4096 pixels.";
-          if horizontal then Native.request_size node pixels 0
-          else Native.request_size node 0 pixels))
+      let bind_dimension horizontal =
+        Option.iter (fun dimension ->
+            property scope dimension (fun pixels ->
+                if pixels < 1 || pixels > max_dimension then
+                  invalid "Requested size must be in 1 to 4096 pixels.";
+                if horizontal then Native.request_size node pixels 0
+                else Native.request_size node 0 pixels))
       in
       bind_dimension true width;
       bind_dimension false height
 
 let rec mount_scope ?theme runtime initial parent description =
-  let scope = { runtime; initial; refresh = []; listener_ids = []; forget_children = [] } in
+  let scope =
+    { runtime; initial; refresh = []; listener_ids = []; forget_children = [] }
+  in
   (match theme with
-   | None -> ()
-   | Some theme ->
-       let apply = function
-         | Theme.Dark -> Native.set_theme runtime.native false
-         | Theme.Light -> Native.set_theme runtime.native true
-       in
-       property scope theme apply);
+  | None -> ()
+  | Some theme ->
+      let apply = function
+        | Theme.Dark -> Native.set_theme runtime.native false
+        | Theme.Light -> Native.set_theme runtime.native true
+      in
+      property scope theme apply);
   let rec walk parent s =
     let node = Native.node runtime.native parent s.kind in
     s.install scope node;
     bind_size scope node s.requested_size;
-    Option.iter (fun weight ->
-      property scope weight (fun value ->
-        if value < 0 || value > max_dimension then
-          invalid "Row weight must be in 0 to 4096.";
-        Native.set_number node "weight" (float_of_int value))) s.row_weight;
-    Option.iter (fun show -> property scope show (set_bool node "visible")) s.visibility;
+    Option.iter
+      (fun weight ->
+        property scope weight (fun value ->
+            if value < 0 || value > max_dimension then
+              invalid "Row weight must be in 0 to 4096.";
+            Native.set_number node "weight" (float_of_int value)))
+      s.row_weight;
+    Option.iter
+      (fun show -> property scope show (set_bool node "visible"))
+      s.visibility;
     (match s.children with
-     | Fixed [] -> ()
-     | Fixed children ->
-         let parent = Some node in
-         List.iter (fun child -> ignore (walk parent child)) children
-     | Keyed (keys, item) -> mount_keyed scope node keys item);
+    | Fixed [] -> ()
+    | Fixed children ->
+        let parent = Some node in
+        List.iter (fun child -> ignore (walk parent child)) children
+    | Keyed (keys, item) -> mount_keyed scope node keys item);
     node
   in
   let node = walk parent description in
@@ -1297,28 +1612,33 @@ and mount_keyed scope parent project item =
       refresh_all model !child_refreshes
     else begin
       let wanted = distinct_keys next in
-      List.iter (fun key ->
-        if not (Hashtbl.mem wanted key) then begin
-          let child = Hashtbl.find by_key key in
-          child.forget ();
-          Native.remove child.node;
-          Hashtbl.remove by_key key
-        end) !order;
-      List.iteri (fun index key ->
-        match Hashtbl.find by_key key with
-        | child ->
-            Native.move parent child.node index;
-            refresh_all model child.refreshes
-        | exception Not_found ->
-            let child = attach model key in
-            Native.move parent child.node index) next;
+      List.iter
+        (fun key ->
+          if not (Hashtbl.mem wanted key) then begin
+            let child = Hashtbl.find by_key key in
+            child.forget ();
+            Native.remove child.node;
+            Hashtbl.remove by_key key
+          end)
+        !order;
+      List.iteri
+        (fun index key ->
+          match Hashtbl.find by_key key with
+          | child ->
+              Native.move parent child.node index;
+              refresh_all model child.refreshes
+          | exception Not_found ->
+              let child = attach model key in
+              Native.move parent child.node index)
+        next;
       order := next;
       child_refreshes := refreshes_for next
     end
   in
   scope.refresh <- refresh :: scope.refresh;
   scope.forget_children <-
-    (fun () -> Hashtbl.iter (fun _ child -> child.forget ()) by_key) :: scope.forget_children
+    (fun () -> Hashtbl.iter (fun _ child -> child.forget ()) by_key)
+    :: scope.forget_children
 
 type 'model action = Continue of 'model | Quit
 
@@ -1335,85 +1655,114 @@ let check_shortcuts shortcuts =
   let count = List.length shortcuts in
   if count > 64 then invalid "A session supports at most 64 shortcuts.";
   let seen = Hashtbl.create count in
-  List.iter (fun (key, _) ->
-    let combo = key.Shortcut.combo in
-    if Hashtbl.mem seen combo then
-      invalid (Printf.sprintf "Duplicate shortcut %S." combo);
-    Hashtbl.add seen combo ()) shortcuts
+  List.iter
+    (fun (key, _) ->
+      let combo = key.Shortcut.combo in
+      if Hashtbl.mem seen combo then
+        invalid (Printf.sprintf "Duplicate shortcut %S." combo);
+      Hashtbl.add seen combo ())
+    shortcuts
 
 let mount session ?theme ?on_resize ?on_close_request ?on_focus_change
     ~shortcuts initial update view =
   check_shortcuts shortcuts;
-  let runtime = { native = session; listeners = Hashtbl.create 16; next_id = 0 } in
+  let runtime =
+    { native = session; listeners = Hashtbl.create 16; next_id = 0 }
+  in
   let root = mount_scope ?theme runtime initial None (spec view) in
   Native.context session;
-  if shortcuts <> [] then (
-    let bindings = List.map (fun (key, msg) ->
-      let id = register runtime (Listen (Native.Click, fun () -> msg)) in
-      (key.Shortcut.combo, id)) shortcuts in
-    Native.bind_shortcuts session (Array.of_list bindings));
-  Option.iter (fun resize ->
-    let id = register runtime (Listen (Native.Window_resize, fun (width, height) ->
-      resize ~width ~height)) in
-    Native.watch_window_size session id) on_resize;
-  Option.iter (fun message ->
-    let id = register runtime (Listen (Native.Click, fun () -> message)) in
-    Native.watch_window_close session id) on_close_request;
-  Option.iter (fun focus ->
-    let id = register runtime (Listen (Native.Window_focus, focus)) in
-    Native.watch_window_focus session id) on_focus_change;
-  { session; update; refresh = root.refreshes;
-    listeners = runtime.listeners; model = initial; stopped = false }
+  (if shortcuts <> [] then
+     let bindings =
+       List.map
+         (fun (key, msg) ->
+           let id = register runtime (Listen (Native.Click, fun () -> msg)) in
+           (key.Shortcut.combo, id))
+         shortcuts
+     in
+     Native.bind_shortcuts session (Array.of_list bindings));
+  Option.iter
+    (fun resize ->
+      let id =
+        register runtime
+          (Listen
+             (Native.Window_resize, fun (width, height) -> resize ~width ~height))
+      in
+      Native.watch_window_size session id)
+    on_resize;
+  Option.iter
+    (fun message ->
+      let id = register runtime (Listen (Native.Click, fun () -> message)) in
+      Native.watch_window_close session id)
+    on_close_request;
+  Option.iter
+    (fun focus ->
+      let id = register runtime (Listen (Native.Window_focus, focus)) in
+      Native.watch_window_focus session id)
+    on_focus_change;
+  {
+    session;
+    update;
+    refresh = root.refreshes;
+    listeners = runtime.listeners;
+    model = initial;
+    stopped = false;
+  }
 
 let to_message : type msg. msg listener -> Native.event -> msg =
-  fun (Listen (kind, f)) event ->
-    match kind, event with
-    | Native.Click, Native.Clicked _ -> f ()
-    | Native.Radio_pick, Native.Clicked _ -> f ()
-    | Native.Number_change, Native.Number (_, number) -> f number
-    | Native.Tab_change, Native.Number (_, number) -> f number
-    | Native.Text_change, Native.Text (_, text) -> f text
-    | Native.Submit, Native.Text (_, text) -> f text
-    | Native.Color_change, Native.Color (_, channels) -> f channels
-    | Native.Row_rename, Native.Rename (_, row, title) -> f (row, title)
-    | Native.Tree_select, Native.Index (_, index) -> f index
-    | Native.Grid_activate, Native.Number (_, index) -> f index
-    | Native.Tree_expansion, Native.Expanded (_, index, expanded) -> f (index, expanded)
-    | Native.File_result, Native.Text (_, path) -> f (Some path)
-    | Native.File_result, Native.Clicked _ -> f None
-    | Native.File_results, Native.Text (_, paths) -> f (Some (String.split_on_char '\000' paths))
-    | Native.File_results, Native.Clicked _ -> f None
-    | Native.Scroll_request, Native.Scroll_requested (_, kind, amount) -> f (kind, amount)
-    | Native.Ramp_change, Native.Ramp_changed (_, active, data) -> f (active, data)
-    | Native.Curve_change, Native.Curve_changed (_, data) -> f data
-    | Native.Window_resize, Native.Resized (_, width, height) -> f (width, height)
-    | Native.Window_focus, Native.Focused (_, focused) -> f focused
-    | _ -> failwith "Bui: The C kit returned an unexpected event payload."
+ fun (Listen (kind, f)) event ->
+  match (kind, event) with
+  | Native.Click, Native.Clicked _ -> f ()
+  | Native.Radio_pick, Native.Clicked _ -> f ()
+  | Native.Number_change, Native.Number (_, number) -> f number
+  | Native.Tab_change, Native.Number (_, number) -> f number
+  | Native.Text_change, Native.Text (_, text) -> f text
+  | Native.Submit, Native.Text (_, text) -> f text
+  | Native.Color_change, Native.Color (_, channels) -> f channels
+  | Native.Row_rename, Native.Rename (_, row, title) -> f (row, title)
+  | Native.Tree_select, Native.Index (_, index) -> f index
+  | Native.Grid_activate, Native.Number (_, index) -> f index
+  | Native.Tree_expansion, Native.Expanded (_, index, expanded) ->
+      f (index, expanded)
+  | Native.File_result, Native.Text (_, path) -> f (Some path)
+  | Native.File_result, Native.Clicked _ -> f None
+  | Native.File_results, Native.Text (_, paths) ->
+      f (Some (String.split_on_char '\000' paths))
+  | Native.File_results, Native.Clicked _ -> f None
+  | Native.Scroll_request, Native.Scroll_requested (_, kind, amount) ->
+      f (kind, amount)
+  | Native.Ramp_change, Native.Ramp_changed (_, active, data) -> f (active, data)
+  | Native.Curve_change, Native.Curve_changed (_, data) -> f data
+  | Native.Window_resize, Native.Resized (_, width, height) -> f (width, height)
+  | Native.Window_focus, Native.Focused (_, focused) -> f focused
+  | _ -> failwith "Bui: The C kit returned an unexpected event payload."
 
 module Inbox = struct
   type endpoint = Closed | Offscreen | Window of Native.session
+
   type 'msg t = {
     mutex : Mutex.t;
     messages : 'msg Queue.t;
     mutable endpoint : endpoint;
   }
 
-  let create endpoint = { mutex = Mutex.create (); messages = Queue.create (); endpoint }
+  let create endpoint =
+    { mutex = Mutex.create (); messages = Queue.create (); endpoint }
 
   let with_lock inbox f = Mutex.protect inbox.mutex f
 
   let post inbox message =
     with_lock inbox (fun () ->
-      match inbox.endpoint with
-      | Closed -> false
-      | (Offscreen | Window _) as endpoint ->
-          (* The reader also takes this lock. It cannot take the message
+        match inbox.endpoint with
+        | Closed -> false
+        | (Offscreen | Window _) as endpoint ->
+            (* The reader also takes this lock. It cannot take the message
              before the wakeup or clear the wakeup before we append it. *)
-          (match endpoint with
-           | Window session when Queue.is_empty inbox.messages -> Native.inbox_wake session
-           | _ -> ());
-          Queue.add message inbox.messages;
-          true)
+            (match endpoint with
+            | Window session when Queue.is_empty inbox.messages ->
+                Native.inbox_wake session
+            | _ -> ());
+            Queue.add message inbox.messages;
+            true)
 
   let clear_wake = function
     | Window session -> Native.inbox_clear session
@@ -1421,27 +1770,31 @@ module Inbox = struct
 
   let take inbox =
     with_lock inbox (fun () ->
-      clear_wake inbox.endpoint;
-      if Queue.is_empty inbox.messages then None
-      else (
-        let batch = Queue.create () in
-        Queue.transfer inbox.messages batch;
-        Some batch))
+        clear_wake inbox.endpoint;
+        if Queue.is_empty inbox.messages then None
+        else
+          let batch = Queue.create () in
+          Queue.transfer inbox.messages batch;
+          Some batch)
 
   let close inbox =
     with_lock inbox (fun () ->
-      let endpoint = inbox.endpoint in
-      inbox.endpoint <- Closed;
-      Queue.clear inbox.messages;
-      clear_wake endpoint)
+        let endpoint = inbox.endpoint in
+        inbox.endpoint <- Closed;
+        Queue.clear inbox.messages;
+        clear_wake endpoint)
 end
 
 let dispatch ?inbox state =
   let posted = Option.bind inbox Inbox.take in
   let apply message =
     match state.update state.model message with
-    | Quit -> state.stopped <- true; false
-    | Continue model -> state.model <- model; true
+    | Quit ->
+        state.stopped <- true;
+        false
+    | Continue model ->
+        state.model <- model;
+        true
   in
   let finish changed = if changed then refresh_all state.model state.refresh in
   let rec drain_posted batch changed =
@@ -1450,16 +1803,26 @@ let dispatch ?inbox state =
   in
   let rec drain_native changed =
     match Native.next_event state.session with
-    | Native.Empty -> (match posted with None -> finish changed | Some batch -> drain_posted batch changed)
-    | (Native.Clicked id | Native.Number (id, _) | Native.Text (id, _)
-      | Native.Color (id, _) | Native.Rename (id, _, _) | Native.Index (id, _)
-      | Native.Expanded (id, _, _) | Native.Resized (id, _, _)
-      | Native.Focused (id, _) | Native.Scroll_requested (id, _, _)
-      | Native.Ramp_changed (id, _, _) | Native.Curve_changed (id, _)) as event ->
+    | Native.Empty -> (
+        match posted with
+        | None -> finish changed
+        | Some batch -> drain_posted batch changed)
+    | ( Native.Clicked id
+      | Native.Number (id, _)
+      | Native.Text (id, _)
+      | Native.Color (id, _)
+      | Native.Rename (id, _, _)
+      | Native.Index (id, _)
+      | Native.Expanded (id, _, _)
+      | Native.Resized (id, _, _)
+      | Native.Focused (id, _)
+      | Native.Scroll_requested (id, _, _)
+      | Native.Ramp_changed (id, _, _)
+      | Native.Curve_changed (id, _) ) as event -> (
         match Hashtbl.find state.listeners id with
         | exception Not_found -> drain_native changed
         | listener ->
-            if apply (to_message listener event) then drain_native true
+            if apply (to_message listener event) then drain_native true)
   in
   drain_native false;
   if state.stopped then Option.iter Inbox.close inbox
@@ -1470,12 +1833,17 @@ let with_session f =
   check_thread ();
   if !active then invalid "A BUI session is already active.";
   active := true;
-  Fun.protect ~finally:(fun () -> active := false) (fun () ->
-    let session = Native.create () in
-    Fun.protect ~finally:(fun () -> Native.destroy session) (fun () -> f session))
+  Fun.protect
+    ~finally:(fun () -> active := false)
+    (fun () ->
+      let session = Native.create () in
+      Fun.protect
+        ~finally:(fun () -> Native.destroy session)
+        (fun () -> f session))
 
 module App = struct
   module Inbox = Inbox
+
   type nonrec 'model action = 'model action = Continue of 'model | Quit
 
   let run ?gpu ?theme ?(shortcuts = []) ?on_ready ?on_resize ?on_close_request
@@ -1483,31 +1851,45 @@ module App = struct
     dimensions width height;
     no_nul title;
     with_session (fun session ->
-      let state = mount session ?theme ?on_resize ?on_close_request ?on_focus_change
-        ~shortcuts init update view in
-      Native.open_window session title width height gpu;
-      let rec loop inbox =
-        Native.wait session;
-        if Native.window_open session then (
-          dispatch ?inbox state;
-          if not state.stopped then loop inbox)
-      in
-      match on_ready with
-      | None -> loop None
-      | Some start ->
-          Native.inbox_enable ();
-          let inbox = Inbox.create (Inbox.Window session) in
-          Fun.protect ~finally:(fun () -> Inbox.close inbox) (fun () ->
-            start inbox;
-            loop (Some inbox)))
+        let state =
+          mount session ?theme ?on_resize ?on_close_request ?on_focus_change
+            ~shortcuts init update view
+        in
+        Native.open_window session title width height gpu;
+        let rec loop inbox =
+          Native.wait session;
+          if Native.window_open session then (
+            dispatch ?inbox state;
+            if not state.stopped then loop inbox)
+        in
+        match on_ready with
+        | None -> loop None
+        | Some start ->
+            Native.inbox_enable ();
+            let inbox = Inbox.create (Inbox.Window session) in
+            Fun.protect
+              ~finally:(fun () -> Inbox.close inbox)
+              (fun () ->
+                start inbox;
+                loop (Some inbox)))
 end
 
 module Offscreen = struct
   type key =
     | Text of string
     | Chord of Shortcut.t
-    | Enter | Escape | Tab | Backspace | Delete | F2
-    | Left | Right | Up | Down | Home | End
+    | Enter
+    | Escape
+    | Tab
+    | Backspace
+    | Delete
+    | F2
+    | Left
+    | Right
+    | Up
+    | Down
+    | Home
+    | End
 
   type scroll_delta = Notches of int | Pixels of float
 
@@ -1521,11 +1903,14 @@ module Offscreen = struct
   let with_view ?theme ?(shortcuts = []) ~width ~height ~init ~update view f =
     dimensions width height;
     with_session (fun session ->
-      let state = mount session ?theme ~shortcuts init update view in
-      Native.open_raster session width height;
-      let t = { state; inbox = None; live = true; busy = false } in
-      Fun.protect ~finally:(fun () -> t.live <- false; Option.iter Inbox.close t.inbox)
-        (fun () -> f t))
+        let state = mount session ?theme ~shortcuts init update view in
+        Native.open_raster session width height;
+        let t = { state; inbox = None; live = true; busy = false } in
+        Fun.protect
+          ~finally:(fun () ->
+            t.live <- false;
+            Option.iter Inbox.close t.inbox)
+          (fun () -> f t))
 
   let access t f =
     check_thread ();
@@ -1535,37 +1920,40 @@ module Offscreen = struct
     Fun.protect ~finally:(fun () -> t.busy <- false) f
 
   let model t = access t (fun () -> t.state.model)
-  let inbox t = access t (fun () ->
-    if t.state.stopped then invalid "This view quit.";
-    match t.inbox with
-    | Some inbox -> inbox
-    | None ->
-        let inbox = Inbox.create Inbox.Offscreen in
-        t.inbox <- Some inbox;
-        inbox)
 
-  let resize t ~width ~height = access t (fun () ->
-    dimensions width height;
-    Native.resize_raster t.state.session width height)
+  let inbox t =
+    access t (fun () ->
+        if t.state.stopped then invalid "This view quit.";
+        match t.inbox with
+        | Some inbox -> inbox
+        | None ->
+            let inbox = Inbox.create Inbox.Offscreen in
+            t.inbox <- Some inbox;
+            inbox)
+
+  let resize t ~width ~height =
+    access t (fun () ->
+        dimensions width height;
+        Native.resize_raster t.state.session width height)
 
   let render t = access t (fun () -> Native.render t.state.session)
 
   let rgb t =
     access t (fun () ->
-      ignore (Native.render t.state.session);
-      Native.rgb t.state.session)
+        ignore (Native.render t.state.session);
+        Native.rgb t.state.session)
 
   let input t prepare send =
     access t (fun () ->
-      if t.state.stopped then invalid "This view quit.";
-      prepare ();
-      try
-        send t.state.session;
-        dispatch ?inbox:t.inbox t.state
-      with exn ->
-        t.live <- false;
-        Option.iter Inbox.close t.inbox;
-        raise exn)
+        if t.state.stopped then invalid "This view quit.";
+        prepare ();
+        try
+          send t.state.session;
+          dispatch ?inbox:t.inbox t.state
+        with exn ->
+          t.live <- false;
+          Option.iter Inbox.close t.inbox;
+          raise exn)
 
   let flush t = input t (fun () -> ()) (fun _ -> ())
 
@@ -1574,16 +1962,23 @@ module Offscreen = struct
       invalid "The pointer must be inside the raster."
 
   let drag t ~from:(x0, y0) ~to_:(x1, y1) =
-    input t (fun () -> inside t x0 y0; inside t x1 y1)
+    input t
+      (fun () ->
+        inside t x0 y0;
+        inside t x1 y1)
       (fun session -> Native.gesture session x0 y0 x1 y1)
 
   let click t ~x ~y = drag t ~from:(x, y) ~to_:(x, y)
 
   let move_pointer t ~x ~y =
-    input t (fun () -> inside t x y) (fun session -> Native.move_pointer session x y)
+    input t
+      (fun () -> inside t x y)
+      (fun session -> Native.move_pointer session x y)
 
   let context_menu t ~x ~y =
-    input t (fun () -> inside t x y) (fun session -> Native.context_menu session x y)
+    input t
+      (fun () -> inside t x y)
+      (fun session -> Native.context_menu session x y)
 
   let scroll ?(ctrl = false) t ~x ~y delta =
     let prepare () =
@@ -1593,20 +1988,29 @@ module Offscreen = struct
           if n < -max_dimension || n > max_dimension then
             invalid "Wheel delta must be in -4096 to 4096."
       | Pixels dy ->
-          if not (Float.is_finite dy) || Float.abs dy > float_of_int max_dimension then
-            invalid "Pixel scroll delta must be finite and in -4096 to 4096."
+          if
+            (not (Float.is_finite dy))
+            || Float.abs dy > float_of_int max_dimension
+          then invalid "Pixel scroll delta must be finite and in -4096 to 4096."
     in
     input t prepare (fun session ->
-      (* The public sign is the change in position. BUI uses content motion. *)
-      match delta with
-      | Notches n -> if n <> 0 then Native.wheel session x y (-n) ctrl
-      | Pixels dy -> if dy <> 0. then Native.scroll_px session x y (-.dy) ctrl)
+        (* The public sign is the change in position. BUI uses content motion. *)
+        match delta with
+        | Notches n -> if n <> 0 then Native.wheel session x y (-n) ctrl
+        | Pixels dy -> if dy <> 0. then Native.scroll_px session x y (-.dy) ctrl)
 
   let keys t keys =
-    let prepare () = List.iter (function Text text -> text_line text | _ -> ()) keys in
+    let prepare () =
+      List.iter
+        (function
+          | Text text -> text_line text
+          | _ -> ())
+        keys
+    in
     let send session = function
       | Text text -> Native.key session text "" 0
-      | Chord chord -> Native.key session "" chord.Shortcut.keysym chord.Shortcut.modifiers
+      | Chord chord ->
+          Native.key session "" chord.Shortcut.keysym chord.Shortcut.modifiers
       | Enter -> Native.key session "" "Return" 0
       | Escape -> Native.key session "" "Escape" 0
       | Tab -> Native.key session "" "Tab" 0
@@ -1621,6 +2025,6 @@ module Offscreen = struct
       | End -> Native.key session "" "End" 0
     in
     input t prepare (fun session ->
-      if keys <> [] then ignore (Native.render session);
-      List.iter (send session) keys)
+        if keys <> [] then ignore (Native.render session);
+        List.iter (send session) keys)
 end

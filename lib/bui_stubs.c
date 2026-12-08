@@ -508,7 +508,7 @@ CAMLprim value ocaml_bui_set_ramp(value node, value data, value active) {
 
 CAMLprim value ocaml_bui_set_curve(value node, value data) {
     const mlsize_t fields = Wosize_val(data) / Double_wosize;
-    const mlsize_t count = fields / 2;
+    const mlsize_t count  = fields / 2;
     if (fields % 2 != 0 || count < 2 || count > MAX_CURVE_POINTS) {
         caml_invalid_argument("Bui: Invalid curve points.");
     }
@@ -522,11 +522,10 @@ CAMLprim value ocaml_bui_set_curve(value node, value data) {
 }
 
 CAMLprim value ocaml_bui_set_histogram(value node, value data, value channels) {
-    const intnat channel_count = Long_val(channels);
-    const mlsize_t fields = Wosize_val(data) / Double_wosize;
-    if ((channel_count != 1 && channel_count != 3) ||
-        fields % channel_count != 0 || fields / channel_count < 2 ||
-        fields / channel_count > 4096) {
+    const intnat   channel_count = Long_val(channels);
+    const mlsize_t fields        = Wosize_val(data) / Double_wosize;
+    if ((channel_count != 1 && channel_count != 3) || fields % channel_count != 0 ||
+        fields / channel_count < 2 || fields / channel_count > 4096) {
         caml_invalid_argument("Bui: Invalid histogram bins.");
     }
     float* bins = malloc(fields * sizeof(float));
@@ -1107,7 +1106,7 @@ static void push_curve_snapshot(struct session* s, BKNode* node, intnat id) {
         s->event_oom = true;
         return;
     }
-    struct event event = {.id = id, .tag = EVENT_CURVE_CHANGED};
+    struct event event        = {.id = id, .tag = EVENT_CURVE_CHANGED};
     event.payload.text.offset = s->text_used;
     event.payload.text.length = length;
     for (int i = 0; i < count; ++i) {
