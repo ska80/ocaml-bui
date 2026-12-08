@@ -30,7 +30,7 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | `float_input` | Label, limits, `float` value, change handler, and optional step and precision | `number` |
 | `int_input` | Label, limits, `int` value, change handler, and optional step | `number` |
 | `swatch` | Label, `Color.t` value, color change handler, and optional enabled state | `swatch` |
-| `color_ramp` | `Ramp.t` value, change handler, and optional enabled state | `ramp` |
+| `color_ramp` | `Ramp.t` value, change handler, and optional interpolation and enabled state | `ramp` |
 | `curve` | Single-channel `Curve.t` value, change handler, and optional enabled state | `curve` |
 | `color_curves` | Combined, red, green, and blue `Curve.t` values, a selected channel, and a change handler | `curve` |
 | `direction` | A `Direction.t` value, change handler, and optional enabled state | `normal` |
@@ -287,6 +287,14 @@ stays in the ramp.
 even if no color or position changes. Use `Value.from_model` to accept an edit or restore a previous
 ramp. To change a stop's color, build a new ramp from `Ramp.stops` and keep the active index with
 `Ramp.active`. Model updates do not send messages.
+
+Use `~interpolation` with `Ramp.Linear`, `Ramp.Ease`, or `Ramp.Constant`.  Linear blends evenly
+between stops. Ease uses a smooth transition with flat ends.  Constant uses the left stop's color
+between successive stops. The default is Linear.  The mode controls both the displayed gradient and
+the color sampled when Ctrl+click adds a stop.
+
+Interpolation is a widget property, not part of `Ramp.t`. Store it separately in the model if it
+must change.  A mode change sends no message and preserves the stops and active index.
 
 ## Curves
 

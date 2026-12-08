@@ -178,22 +178,25 @@ xvfb-run -a dune build --force @runtest-x11
 Xvfb provides an X11 display without a physical screen. If you already have a display without a
 window manager, omit `xvfb-run -a`.
 
-To run only the shortcut-key, popover, and curve input checks on an existing display, use:
+To run only the shortcut-key, popover, ramp, and curve input checks on an existing display, use:
 
 ```sh
 BUI_X11_INPUT_ONLY=1 dune build --force @runtest-x11
 ```
 
-This mode also works with a window manager. It skips window sizes, tooltips, the radio-batch
-regression, ramps, focus reports, and inbox shutdown. Leave `BUI_X11_INPUT_ONLY` unset, or set it to
-`0`, to run the full X11 suite. Both modes run native code and bytecode.
+This mode avoids resize requests and can run with a window manager that preserves requested client
+sizes.  It skips window sizes, tooltips, the radio-batch regression, focus reports, and inbox
+shutdown. Leave `BUI_X11_INPUT_ONLY` unset, or set it to `0`, to run the full X11 suite. Both modes
+run native code and bytecode.
 
 The tests compile a C helper to resize a window and send keyboard, pointer, close, and focus
 events. They make sure that clicks on different radio buttons keep their order in one native
 turn. They also check that a tooltip appears on hover and clears when the pointer moves away. The
 ramp test checks that Ctrl+click adds and selects a new stop. The curve test checks that Ctrl+click
-away from the curve adds a point at the pointer height. The color-curve test selects Blue through
-native radio input, then adds a point and checks the typed originating channel and its snapshot.
+away from the curve adds a point at the pointer height. The interpolation test selects Linear, Ease,
+and Constant through native input, then checks the sampled color of a new ramp stop.  The
+color-curve test selects Blue through native radio input, then adds a point and checks the typed
+originating channel and its snapshot.
 
 The keyboard checks send synthetic X11 key events using the server keymap. They cover navigation and
 editing shortcuts, including Shift+Tab and Ctrl+Shift+Tab. The popover check edits a field, closes

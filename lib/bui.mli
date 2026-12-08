@@ -76,6 +76,14 @@ module Direction : sig
 end
 
 module Ramp : sig
+  type interpolation =
+    | Linear
+    | Ease
+    | Constant
+        (** [Linear] blends evenly. [Ease] uses a smooth transition with flat
+            ends. [Constant] uses the left stop's color between successive
+            stops. *)
+
   type t
   (** An immutable color ramp, with stop positions, colors, and an active stop.
   *)
@@ -731,6 +739,7 @@ module Widget : sig
 
   val color_ramp :
     ?enabled:('model, bool) Value.t ->
+    ?interpolation:('model, Ramp.interpolation) Value.t ->
     value:('model, Ramp.t) Value.t ->
     on_change:(Ramp.t -> 'msg) ->
     unit ->
@@ -738,7 +747,9 @@ module Widget : sig
   (** A native gradient editor. Click to select a stop, drag to move it, use
       Ctrl+click to add a stop, and press Delete to remove the active stop.
       [on_change] receives the stop values and active index at the time of each
-      selection or edit. Model updates do not send messages. *)
+      selection or edit. Model updates do not send messages. [interpolation]
+      defaults to [Ramp.Linear]. It controls rendering and the sampled color of
+      a new stop. Changing it preserves the stops and active index. *)
 
   val curve :
     ?enabled:('model, bool) Value.t ->

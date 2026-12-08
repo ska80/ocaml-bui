@@ -401,6 +401,8 @@ module Direction = struct
 end
 
 module Ramp = struct
+  type interpolation = Linear | Ease | Constant
+
   (* Each stop has a position followed by four color channels. *)
   type t = { active : int; data : Float.Array.t }
 
@@ -1484,9 +1486,16 @@ module Widget = struct
             edited direction;
             on_change direction))
 
-  let color_ramp ?(enabled = Value.const true) ~value ~on_change () =
+  let color_ramp ?(enabled = Value.const true)
+      ?(interpolation = Value.const Ramp.Linear) ~value ~on_change () =
     leaf "ramp" (fun m n ->
         property m enabled (set_bool n "enabled");
+        property m interpolation (fun mode ->
+            Native.set_number n "interpolation"
+              (match mode with
+              | Ramp.Linear -> 0.
+              | Ramp.Ease -> 1.
+              | Ramp.Constant -> 3.));
         let edited =
           bind ~equal:Ramp.equal m value (fun Ramp.{ active; data } ->
               Native.set_ramp n data active)

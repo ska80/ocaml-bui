@@ -256,6 +256,81 @@ let test_ramp_add helper =
     ~on_ready view;
   assert !finished
 
+let test_ramp_interpolation helper =
+  let title =
+    Printf.sprintf "BUI ramp interpolation test %d" (Unix.getpid ())
+  in
+  let black = Color.rgb ~r:0. ~g:0. ~b:0. in
+  let white = Color.rgb ~r:1. ~g:1. ~b:1. in
+  let initial = Ramp.make [ (0., black); (1., white) ] in
+  let cases =
+    [|
+      (Ramp.Linear, 0.25, 53);
+      (Ramp.Ease, 0.15625, 160);
+      (Ramp.Constant, 0., 267);
+    |]
+  in
+  let saved = ref None and finished = ref false in
+  let post message = assert (Inbox.post (Option.get !saved) message) in
+  let on_ready inbox =
+    saved := Some inbox;
+    post `Select
+  in
+  let update ((index, mode, ramp, changes) as model) = function
+    | `Select ->
+        let _, _, x = cases.(index) in
+        send_window_event ~args:[ string_of_int x; "10" ] helper "click" title;
+        App.Continue model
+    | `Mode mode ->
+        let expected, _, _ = cases.(index) in
+        assert (mode = expected);
+        post `Add;
+        App.Continue (index, mode, ramp, changes)
+    | `Add ->
+        send_window_event ~args:[ "80"; "30" ] helper "ctrl-click" title;
+        App.Continue model
+    | `Edit ramp ->
+        post `Check;
+        App.Continue (index, mode, ramp, changes + 1)
+    | `Check ->
+        let _, gray, _ = cases.(index) in
+        let color = Color.rgb ~r:gray ~g:gray ~b:gray in
+        assert (changes = 1);
+        assert (
+          Ramp.equal ramp
+            (Ramp.make ~active:2 [ (0., black); (1., white); (0.25, color) ]));
+        if index + 1 = Array.length cases then (
+          finished := true;
+          App.Quit)
+        else (
+          post `Select;
+          App.Continue (index + 1, mode, initial, 0))
+  in
+  let mode = Value.from_model (fun (_, mode, _, _) -> mode) in
+  let view =
+    Widget.column ~padding:0 ~spacing:0
+      [
+        Widget.segmented ~label:"" ~equal:( = )
+          ~choices:
+            [
+              (Ramp.Linear, "Linear");
+              (Ramp.Ease, "Ease");
+              (Ramp.Constant, "Constant");
+            ]
+          ~value:mode
+          ~on_change:(fun mode -> `Mode mode)
+          ();
+        Widget.color_ramp ~interpolation:mode
+          ~value:(Value.from_model (fun (_, _, ramp, _) -> ramp))
+          ~on_change:(fun ramp -> `Edit ramp)
+          ();
+      ]
+  in
+  App.run ~gpu:false ~title ~width:320 ~height:100
+    ~init:(0, Ramp.Constant, initial, 0)
+    ~update ~on_ready view;
+  assert !finished
+
 let test_curve_add helper =
   let title = Printf.sprintf "BUI curve test %d" (Unix.getpid ()) in
   let initial = Curve.make [ (0., 0.); (1., 1.) ] in
@@ -608,12 +683,15 @@ let () =
   let input_checks () =
     test_radio_batch helper;
     test_ramp_add helper;
+    test_ramp_interpolation helper;
     test_curve_add helper;
     test_color_curve_input helper;
     test_shortcut_keys helper;
     test_popover_input helper
   in
   if Sys.getenv_opt "BUI_X11_INPUT_ONLY" = Some "1" then (
+    test_ramp_add helper;
+    test_ramp_interpolation helper;
     test_curve_add helper;
     test_color_curve_input helper;
     test_shortcut_keys helper;

@@ -574,18 +574,20 @@ color`. See [Grid views](widgets.md#grid-views) for navigation and size.
 
 Run [`examples/gradient.ml`](../examples/gradient.ml). Drag a stop to move it. Use Ctrl+click to add
 a stop. Press Delete with the pointer over the ramp to remove the selected stop. Use Active stop to
-change its color.
+change its color. Choose Linear, Ease, or Constant to change the transition between stops.
 
 ```sh
 BUI_WINDOW_BACKEND=x11 dune exec ./examples/gradient.exe
 ```
 
-The model stores the whole ramp and its active stop. Native input sends `Edit ramp` with the new
-snapshot. The color picker reads the active stop. When its color changes, `update` replaces that
-stop's color and keeps its position.
+The model stores the whole ramp, its active stop, and the interpolation mode.  Native input sends
+`Edit ramp` with the new snapshot. The color picker reads the active stop.  When its color changes,
+`update` replaces that stop's color and keeps its position.  Interpolation changes preserve all
+stops. A new stop samples the color using the current mode.
 
 ```ocaml
-Widget.color_ramp ~value:(Value.from_model Fun.id)
+Widget.color_ramp ~value:(Value.from_model (fun m -> m.ramp))
+  ~interpolation:(Value.from_model (fun m -> m.interpolation))
   ~on_change:(fun ramp -> Edit ramp) ()
 ```
 

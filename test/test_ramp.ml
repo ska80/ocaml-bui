@@ -97,9 +97,60 @@ let test_values () =
   reject (fun () -> Ramp.make ~active:1 [ (0., red) ]);
   reject (fun () -> Ramp.make [ (nan, blue) ])
 
+let test_interpolation () =
+  let black = Color.rgb ~r:0. ~g:0. ~b:0. in
+  let white = Color.rgb ~r:1. ~g:1. ~b:1. in
+  let ramp = Ramp.make [ (0., black); (1., white) ] in
+  let render ?interpolation () =
+    let view =
+      W.color_ramp ?interpolation ~value:(V.const ramp) ~on_change:Fun.id ()
+    in
+    with_view () (fun () _ -> App.Continue ()) view Offscreen.rgb
+  in
+  let frame mode = render ~interpolation:(V.const mode) () in
+  let linear = frame Ramp.Linear
+  and ease = frame Ramp.Ease
+  and constant = frame Ramp.Constant in
+  assert (Bytes.equal linear (render ()));
+  let gray pixels x =
+    let offset = 3 * ((8 * 160) + x) in
+    let r = Char.code (Bytes.get pixels offset) in
+    assert (r = Char.code (Bytes.get pixels (offset + 1)));
+    assert (r = Char.code (Bytes.get pixels (offset + 2)));
+    r
+  in
+  assert (gray constant 40 < gray ease 40 && gray ease 40 < gray linear 40);
+  assert (gray ease 120 > gray linear 120);
+  let view =
+    W.color_ramp ~interpolation:(V.from_model fst) ~value:(V.const ramp)
+      ~on_change:(fun ramp -> `Edit ramp)
+      ()
+  in
+  let update (mode, seen) = function
+    | `Mode mode -> App.Continue (mode, seen)
+    | `Edit ramp -> App.Continue (mode, ramp :: seen)
+  in
+  with_view (Ramp.Linear, []) update view (fun t ->
+      List.iter
+        (fun (mode, expected) ->
+          assert (App.Inbox.post (Offscreen.inbox t) (`Mode mode));
+          Offscreen.flush t;
+          assert (Offscreen.model t = (mode, []));
+          assert (Bytes.equal expected (Offscreen.rgb t)))
+        [ (Ramp.Ease, ease); (Ramp.Linear, linear); (Ramp.Constant, constant) ];
+      Offscreen.click t ~x:120 ~y:10;
+      let selected = Ramp.make ~active:1 (Ramp.stops ramp) in
+      assert (snd (Offscreen.model t) = [ selected ]);
+      assert (App.Inbox.post (Offscreen.inbox t) (`Mode Ramp.Linear));
+      Offscreen.flush t;
+      assert (snd (Offscreen.model t) = [ selected ]);
+      Offscreen.keys t [ Delete ];
+      assert (snd (Offscreen.model t) = [ Ramp.make [ (0., black) ]; selected ]))
+
 let () =
   test_values ();
   test_snapshots ();
   test_mixed_snapshots ();
   test_model_update ();
+  test_interpolation ();
   print_endline "BUI ramp tests passed"
