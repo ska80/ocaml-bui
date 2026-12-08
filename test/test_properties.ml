@@ -1074,6 +1074,202 @@ let inbox_batches =
           ignore (List.fold_left step ([], []) actions));
       true)
 
+type boolean_action =
+  | Boolean_click
+  | Boolean_enable of bool
+  | Boolean_accept of bool
+  | Boolean_set of bool
+
+let boolean_controls =
+  let action =
+    Gen.oneof
+      [
+        Gen.return Boolean_click;
+        Gen.map (fun b -> Boolean_enable b) Gen.bool;
+        Gen.map (fun b -> Boolean_accept b) Gen.bool;
+        Gen.map (fun b -> Boolean_set b) Gen.bool;
+      ]
+  in
+  let input =
+    Gen.pair (Gen.int_range 0 2) (Gen.list_size (Gen.int_range 1 30) action)
+  in
+  let show = function
+    | Boolean_click -> "Click"
+    | Boolean_enable b -> Printf.sprintf "Enable %b" b
+    | Boolean_accept b -> Printf.sprintf "Accept %b" b
+    | Boolean_set b -> Printf.sprintf "Set %b" b
+  in
+  Test.make ~name:"Boolean controls respect enabled, accepted, and model values"
+    ~count:150
+    ~print:(Print.pair Print.int (Print.list show))
+    input
+    (fun (kind, actions) ->
+      let value = Value.from_model (fun (v, _, _, _) -> v) in
+      let enabled = Value.from_model (fun (_, e, _, _) -> e) in
+      let on_change b = `Change b in
+      let view =
+        match kind with
+        | 0 -> Widget.checkbox ~label:"Value" ~enabled ~value ~on_change ()
+        | 1 -> Widget.toggle ~label:"Value" ~enabled ~value ~on_change ()
+        | _ -> Widget.decorator ~enabled ~value ~on_change ()
+      in
+      let update (value, enabled, accept, seen) = function
+        | `Change b ->
+            App.Continue
+              ((if accept then b else value), enabled, accept, b :: seen)
+        | `Action (Boolean_enable b) -> App.Continue (value, b, accept, seen)
+        | `Action (Boolean_accept b) -> App.Continue (value, enabled, b, seen)
+        | `Action (Boolean_set b) -> App.Continue (b, enabled, accept, seen)
+        | `Action Boolean_click -> assert false
+      in
+      let initial = (false, true, true, []) in
+      with_view initial update view (fun t ->
+          let step (value, enabled, accept, seen) action =
+            let expected =
+              match action with
+              | Boolean_click ->
+                  click t;
+                  if enabled then
+                    ( (if accept then not value else value),
+                      enabled,
+                      accept,
+                      not value :: seen )
+                  else (value, enabled, accept, seen)
+              | _ -> (
+                  assert (App.Inbox.post (Offscreen.inbox t) (`Action action));
+                  Offscreen.flush t;
+                  match action with
+                  | Boolean_enable b -> (value, b, accept, seen)
+                  | Boolean_accept b -> (value, enabled, b, seen)
+                  | Boolean_set b -> (b, enabled, accept, seen)
+                  | Boolean_click -> assert false)
+            in
+            let print (v, e, a, seen) =
+              Printf.sprintf "value=%b enabled=%b accept=%b seen=%s" v e a
+                (Print.list Print.bool seen)
+            in
+            check_equal (show action) print expected (Offscreen.model t);
+            expected
+          in
+          ignore (List.fold_left step initial actions));
+      true)
+
+let direction_drags =
+  let point = Gen.pair (Gen.int_range 0 99) (Gen.int_range 0 99) in
+  let input = Gen.list_size (Gen.int_range 1 16) (Gen.pair point point) in
+  let show_point = Print.pair Print.int Print.int in
+  let expected (x, y) =
+    let x = float (x - 50) /. 48. and y = float (50 - y) /. 48. in
+    let length = sqrt ((x *. x) +. (y *. y)) in
+    let x, y = if length > 1. then (x /. length, y /. length) else (x, y) in
+    (x, y, sqrt (max 0. (1. -. (x *. x) -. (y *. y))))
+  in
+  let check context point direction =
+    let ex, ey, ez = expected point in
+    let x, y, z = Direction.coordinates direction in
+    (* Rim projection can leave a small positive z after float rounding. *)
+    if
+      abs_float (x -. ex) > 2e-6
+      || abs_float (y -. ey) > 2e-6
+      || abs_float (z -. ez) > 0.001
+      || z < 0.
+      || abs_float ((x *. x) +. (y *. y) +. (z *. z) -. 1.) > 2e-6
+    then
+      Test.fail_reportf "%s at %s: expected (%g,%g,%g), got (%g,%g,%g)" context
+        (show_point point) ex ey ez x y z
+  in
+  Test.make ~name:"Direction drags preserve unit vectors and ordered snapshots"
+    ~count:100
+    ~print:(Print.list (Print.pair show_point show_point))
+    input
+    (fun drags ->
+      let initial = Direction.make ~x:0. ~y:0. ~z:1. in
+      let view =
+        Widget.direction ~value:(Value.from_model fst) ~on_change:Fun.id ()
+      in
+      Offscreen.with_view ~width:100 ~height:100 ~init:(initial, [])
+        ~update:(fun (_, seen) d -> App.Continue (d, d :: seen))
+        view
+        (fun t ->
+          let expected_points =
+            List.fold_left
+              (fun points (from, to_) ->
+                Offscreen.drag t ~from ~to_;
+                let current, _ = Offscreen.model t in
+                let x0, y0 = from and x1, y1 = to_ in
+                (* At scale 1, BUI starts a drag only beyond three pixels. *)
+                let moved = abs (x1 - x0) > 3 || abs (y1 - y0) > 3 in
+                check "Final direction" (if moved then to_ else from) current;
+                if moved then to_ :: from :: points else from :: points)
+              [] drags
+          in
+          let _, snapshots = Offscreen.model t in
+          check_equal "Direction event count" Print.int
+            (List.length expected_points)
+            (List.length snapshots);
+          List.iter2 (check "Saved snapshot") expected_points snapshots);
+      true)
+
+type histogram_bins =
+  | Mono_bins of int list
+  | Rgb_bins of (int * (int * int)) list
+
+let histogram_refreshes =
+  let height = Gen.int_range 0 8 in
+  let count = Gen.int_range 2 12 in
+  let data =
+    Gen.oneof
+      [
+        Gen.map (fun bins -> Mono_bins bins) (Gen.list_size count height);
+        Gen.map
+          (fun bins -> Rgb_bins bins)
+          (Gen.list_size count (Gen.pair height (Gen.pair height height)));
+      ]
+  in
+  let input = Gen.list_size (Gen.int_range 1 10) data in
+  let show = function
+    | Mono_bins bins -> "Single " ^ Print.list Print.int bins
+    | Rgb_bins bins ->
+        "RGB "
+        ^ Print.list
+            (Print.pair Print.int (Print.pair Print.int Print.int))
+            bins
+  in
+  let histogram = function
+    | Mono_bins bins ->
+        Histogram.single (List.map (fun h -> float h /. 8.) bins)
+    | Rgb_bins bins ->
+        Histogram.rgb
+          (List.map
+             (fun (r, (g, b)) -> (float r /. 8., float g /. 8., float b /. 8.))
+             bins)
+  in
+  Test.make ~name:"Histogram model refreshes match fresh native widgets"
+    ~count:70 ~print:(Print.list show) input (fun bins ->
+      let values = List.map histogram bins in
+      let frames =
+        List.map
+          (fun data ->
+            with_view ()
+              (fun () () -> App.Continue ())
+              (Widget.histogram (Value.const data))
+              Offscreen.rgb)
+          values
+      in
+      let initial = Histogram.single [ 0.; 0. ] in
+      with_view initial
+        (fun _ data -> App.Continue data)
+        (Widget.histogram (Value.from_model Fun.id))
+        (fun t ->
+          List.iter2
+            (fun data expected ->
+              assert (App.Inbox.post (Offscreen.inbox t) data);
+              Offscreen.flush t;
+              if not (Bytes.equal expected (Offscreen.rgb t)) then
+                Test.fail_report "Updated histogram differs from a fresh widget")
+            values frames);
+      true)
+
 let () =
   QCheck_base_runner.run_tests_main
     [
@@ -1096,4 +1292,7 @@ let () =
       menu_navigation;
       number_commits;
       inbox_batches;
+      boolean_controls;
+      direction_drags;
+      histogram_refreshes;
     ]

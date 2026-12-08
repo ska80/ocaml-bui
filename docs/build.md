@@ -174,8 +174,13 @@ and make sure that the old inbox stays closed.
 QCheck2 generates input sequences and makes sure that their results match a small model.  [The
 property tests](../test/test_properties.ml) cover text and search edits, dropdowns, segmented
 choices, tabs, panel layout, scrolling, keyed layouts, themes, swatches, list, grid, and tree
-navigation, images, shortcuts, menus, numeric inputs, and posted messages. `qcheck-core` is only a
-test dependency. If you only want to build the library, build `@install` instead of `@all`.
+navigation, images, shortcuts, menus, numeric inputs, and posted messages. They also cover checkbox,
+toggle, and decorator state, direction drags, and histogram updates.
+
+The boolean model checks enabled state, accepted or rejected edits, and silent model updates.  The
+direction model checks pointer projection, BUI's drag threshold, and ordered snapshots.  The
+histogram test compares each updated widget with a fresh render of the same data.  `qcheck-core` is
+only a test dependency. If you only want to build the library, build `@install` instead of `@all`.
 
 On failure, QCheck prints the seed and reduces the input to a smaller case. A seed is the number
 that starts the random generator. To replay a run, use the number from its output in place of `42`.
