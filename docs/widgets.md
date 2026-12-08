@@ -24,6 +24,7 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | `menu_bar` | Titled menus and optional status text | `menubar`, `menubutton` |
 | `checkbox` | Label, `bool` value, `bool`-to-message function, and optional enabled state | `checkbox` |
 | `toggle` | Label, `bool` value, change handler, and optional enabled state and icons | `toggle` |
+| `decorator` | A `bool` value, change handler, and optional enabled state | `decorator` |
 | `slider` | Label, limits, `float` value, `float`-to-message function, and optional enabled state | `slider` |
 | `float_input` | Label, limits, `float` value, change handler, and optional step and precision | `number` |
 | `int_input` | Label, limits, `int` value, change handler, and optional step | `number` |
@@ -122,6 +123,22 @@ empty label to show only the icon.
 
 `on_change` receives the new `bool` when input changes the value. Pass `Value.from_model` to let the
 model accept or reject the change. A change from the model does not send another message.
+
+## Property decorators
+
+`Widget.decorator` displays a small property marker. It shows a dot when its value is false and a
+keyframe diamond when true.  Click the marker to toggle its value. A keyframe is a saved property
+value at a chosen time or frame.  The marker does not save values or animate a property. The
+application decides what its boolean state means.
+
+Place the marker beside a property control in a row. Use `Widget.row_weight (Value.const 0)` to keep
+the marker at its requested width.  Use `Widget.tooltip` to explain its action because the marker
+has no text label.
+
+`on_change` receives the new boolean value. Use `Value.from_model` to accept or reject the change.
+Model updates send no messages. Like other native boolean controls, a drag across markers can toggle
+several of them in one batch.  Pass `~enabled` to disable the marker when the property cannot
+change.
 
 ## Scroll views
 

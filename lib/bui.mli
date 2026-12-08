@@ -410,6 +410,16 @@ module Widget : sig
       handler receives the new value from input. A model update does not send a
       message. *)
 
+  val decorator :
+    ?enabled:('model, bool) Value.t ->
+    value:('model, bool) Value.t ->
+    on_change:(bool -> 'msg) ->
+    unit ->
+    ('model, 'msg) element
+  (** A native property marker: a dot for false and a keyframe diamond for true.
+      Clicking toggles its value. Model updates do not send messages. The
+      application owns any keyframe storage or animation. *)
+
   val slider :
     ?enabled:('model, bool) Value.t ->
     label:string ->

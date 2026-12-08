@@ -405,6 +405,31 @@ Grid spacing uses `Widget.visible (Value.from_model (fun m -> m.show_grid))`. Th
 layout space when hidden, but it stays mounted. Grid spacing sends an `int`, and Opacity sends a
 `float`. See [Numeric inputs](widgets.md#numeric-inputs) for limits and editing.
 
+## Mark saved property values
+
+Run [`examples/keyframes.ml`](../examples/keyframes.ml) to save opacity values at chosen frames.
+Set Frame and Opacity, then click the dot beside the slider. The dot becomes a diamond, and the
+model saves the value.  Changing opacity on a marked frame updates its saved value. Returning to
+that frame restores the value.  Click the diamond to remove the saved value. Frames without a saved
+value keep the current opacity.
+
+```sh
+BUI_WINDOW_BACKEND=x11 dune exec ./examples/keyframes.exe
+```
+
+The model owns the saved values. `keyed` reads whether the current frame has a value.  The decorator
+sends `Keyframe present` to add or remove that value.
+
+```ocaml
+Widget.decorator ~value:(Value.from_model keyed)
+  ~on_change:(fun present -> Keyframe present) ()
+|> Widget.tooltip "Save or remove the opacity at this frame."
+|> Widget.row_weight (Value.const 0)
+```
+
+This example does not interpolate between frames or play an animation. See [Property
+decorators](widgets.md#property-decorators) for marker behavior.
+
 ## Show a capacity reading
 
 Run [`examples/capacity.ml`](../examples/capacity.ml). Drag Usage to simulate a capacity reading.

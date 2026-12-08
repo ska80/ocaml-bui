@@ -964,6 +964,9 @@ module Widget = struct
           pressed_icon;
         bind_bool m n ~enabled ~value ~on_change)
 
+  let decorator ?(enabled = Value.const true) ~value ~on_change () =
+    leaf "decorator" (fun m n -> bind_bool m n ~enabled ~value ~on_change)
+
   let slider ?(enabled = Value.const true) ~label ~min ~max ~value ~on_change ()
       =
     no_nul label;
