@@ -65,6 +65,7 @@ module Native = struct
   external set_swatch : node -> Float.Array.t -> unit = "ocaml_bui_set_swatch"
   external set_ramp : node -> Float.Array.t -> int -> unit = "ocaml_bui_set_ramp"
   external set_curve : node -> Float.Array.t -> unit = "ocaml_bui_set_curve"
+  external set_histogram : node -> Float.Array.t -> int -> unit = "ocaml_bui_set_histogram"
   external request_size : node -> int -> int -> unit = "ocaml_bui_request_size"
   external image_layout : node -> image_fit -> int -> int -> unit = "ocaml_bui_image_layout"
   external set_image : node -> int -> int -> string -> unit = "ocaml_bui_set_image"
@@ -267,6 +268,34 @@ module Curve = struct
        not (Float.Array.for_all Color.valid data) then
       failwith "Bui: The C kit returned an invalid curve.";
     data
+end
+
+module Histogram = struct
+  type t = { channels : int; data : Float.Array.t }
+
+  let allocate channels count =
+    if count < 2 || count > 4096 then invalid "A histogram needs 2 to 4096 bins.";
+    Float.Array.make (channels * count) 0.
+
+  let put data index height =
+    if not (Color.valid height) then invalid "Histogram heights must be in 0 to 1.";
+    Float.Array.set data index (Int32.float_of_bits (Int32.bits_of_float height))
+
+  let single bins =
+    let data = allocate 1 (List.length bins) in
+    List.iteri (put data) bins;
+    { channels = 1; data }
+
+  let rgb bins =
+    let data = allocate 3 (List.length bins) in
+    List.iteri (fun i (r, g, b) ->
+      put data (3 * i) r;
+      put data (3 * i + 1) g;
+      put data (3 * i + 2) b) bins;
+    { channels = 3; data }
+
+  let bin_count histogram = Float.Array.length histogram.data / histogram.channels
+  let equal (left : t) (right : t) = left = right
 end
 
 let no_nul text =
@@ -1059,6 +1088,11 @@ module Widget = struct
         let curve = Curve.of_native data in
         edited curve;
         on_change curve))
+
+  let histogram value =
+    leaf "histogram" (fun m n ->
+      property ~equal:Histogram.equal m value (fun Histogram.{ channels; data } ->
+        Native.set_histogram n data channels))
 
   let image ?(fit = Image.Contain) ?width ?height value =
     let requested = function

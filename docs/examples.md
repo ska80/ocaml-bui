@@ -499,6 +499,26 @@ Widget.curve ~value:(Value.from_model Fun.id)
 
 See [Curves](widgets.md#curves) for coordinate limits and the native insertion quirk.
 
+## Show a tonal distribution
+
+Run [`examples/tonal_distribution.ml`](../examples/tonal_distribution.ml) to display simulated
+histogram data.  Choose Shadows, Balanced, or Highlights to move the distribution. Clear Show RGB
+channels to display a single neutral-colored channel.
+
+```sh
+BUI_WINDOW_BACKEND=x11 dune exec ./examples/tonal_distribution.exe
+```
+
+The example builds all data before the window opens. The model selects a preset and a channel mode.
+The widget reads the selected histogram after each batch of messages.
+
+```ocaml
+Widget.histogram (Value.from_model histogram)
+```
+
+The example does not read an image or calculate pixel counts. See
+[Histograms](widgets.md#histograms) for the data format and limits.
+
 ## Browse a catalog
 
 Run [`examples/catalog.ml`](../examples/catalog.ml). Scroll through the mesh names and select a

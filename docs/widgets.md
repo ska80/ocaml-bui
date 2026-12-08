@@ -30,6 +30,7 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | `swatch` | Label, `Color.t` value, color change handler, and optional enabled state | `swatch` |
 | `color_ramp` | `Ramp.t` value, change handler, and optional enabled state | `ramp` |
 | `curve` | Single-channel `Curve.t` value, change handler, and optional enabled state | `curve` |
+| `histogram` | A single-channel or RGB `Histogram.t` value | `histogram` |
 | `image` | An `Image.t` value, optional fit mode, and optional size request | `image` |
 | `file_browser` | One file choice or cancellation, with an optional initial directory and filters | `filebrowser` |
 | `file_browser_multiple` | One or more file choices or cancellation, with the same options as `file_browser` | `filebrowser` |
@@ -260,6 +261,22 @@ the pointer height.
 Selection alone sends no message. Use `Value.from_model` to accept or reject edits.  A model write
 sends no message and clears the native point selection. Accepting the native value keeps that
 selection.  Use `Curve.points` to read the points and `Curve.equal` to compare two values.
+
+## Histograms
+
+A histogram displays the distribution of values across horizontal samples, called bins.
+`Widget.histogram` displays data but does not calculate it or send input messages.  Use
+`Histogram.single` for one neutral-colored channel. Use `Histogram.rgb` for red, green, and blue
+channels drawn over each other.  Each RGB bin is a triple of heights in that order.
+
+Supply 2 to 4096 bins. Each height must be finite and between 0 and 1.  The binding rounds heights
+to BUI's single precision. It does not normalize raw counts.  BUI places bins at equal intervals
+from left to right and joins their heights with lines.
+
+Use `Value.from_model` to update the display. An update can change the bin count or switch between
+single-channel and RGB data.  The widget keeps its native identity. The binding copies data into BUI
+only when the histogram value changes.  Use `Histogram.bin_count` to read the number of bins and
+`Histogram.equal` to compare values.
 
 ## Images
 

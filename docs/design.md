@@ -182,6 +182,10 @@ An image is an immutable buffer of decoded pixels. BUI copies a new buffer into 
 that copy. The binding skips that copy when the model returns the same image value. It does not
 compare all the pixels on each update.
 
+Histogram values hold immutable normalized bin heights. The binding compares values after each batch
+and copies changed data into the native widget. BUI owns that copy and draws the channels.  The
+binding does not calculate counts or normalize data.
+
 The image decoder runs synchronously on its calling thread. It copies encoded bytes to native memory
 and releases the OCaml runtime lock while BUI decodes the first frame. It frees the native image
 before it returns an `Image.t`. To avoid blocking the window, decode before `App.run` or on another

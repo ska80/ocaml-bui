@@ -79,6 +79,23 @@ module Curve : sig
   val equal : t -> t -> bool
 end
 
+module Histogram : sig
+  type t
+  (** Immutable normalized histogram data. A bin is one horizontal sample. *)
+
+  val single : float list -> t
+  (** Give 2 to 4096 bin heights for a single neutral-colored channel.
+      Each height must be finite and in [0, 1]. Heights round to BUI's
+      single precision. The binding does not normalize raw counts. *)
+
+  val rgb : (float * float * float) list -> t
+  (** The same limits, with a red, green, and blue height for each bin.
+      BUI overlays the three channels. *)
+
+  val bin_count : t -> int
+  val equal : t -> t -> bool
+end
+
 module Image : sig
   type t
   (** An immutable array of pixels. *)
@@ -508,6 +525,10 @@ module Widget : sig
       In BUI v0.6.0, insertion near the curve can use a different height
       from the visible curve. Drag the new point to place it, or
       Ctrl+click away from the curve to use the pointer height. *)
+
+  val histogram : ('model, Histogram.t) Value.t -> ('model, 'msg) element
+  (** A read-only native histogram. Model updates can change the bin
+      count and switch between single-channel and RGB data. *)
 
   val image :
     ?fit:Image.fit -> ?width:int -> ?height:int -> ('model, Image.t) Value.t ->

@@ -521,6 +521,27 @@ CAMLprim value ocaml_bui_set_curve(value node, value data) {
     return Val_unit;
 }
 
+CAMLprim value ocaml_bui_set_histogram(value node, value data, value channels) {
+    const intnat channel_count = Long_val(channels);
+    const mlsize_t fields = Wosize_val(data) / Double_wosize;
+    if ((channel_count != 1 && channel_count != 3) ||
+        fields % channel_count != 0 || fields / channel_count < 2 ||
+        fields / channel_count > 4096) {
+        caml_invalid_argument("Bui: Invalid histogram bins.");
+    }
+    float* bins = malloc(fields * sizeof(float));
+    if (!bins) {
+        caml_raise_out_of_memory();
+    }
+    for (mlsize_t i = 0; i < fields; ++i) {
+        bins[i] = (float)Double_flat_field(data, i);
+    }
+    /* The kit copies these interleaved samples and owns its copy. */
+    BK_histogram_set(Node_val(node), bins, (int)(fields / channel_count), (int)channel_count);
+    free(bins);
+    return Val_unit;
+}
+
 /* Only malloc buffers, not kit images, survive a return to the runtime.
    The guard also frees them if a signal or an OCaml allocation raises. */
 struct decode_buffers {
