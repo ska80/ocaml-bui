@@ -493,6 +493,15 @@ module Widget = struct
   let visible show child =
     element { (spec child) with visibility = Some show }
 
+  let tooltip text child =
+    utf8_text text;
+    let s = spec child in
+    let install m node =
+      s.install m node;
+      Native.set_text node "description" text
+    in
+    element { s with install }
+
   let size_request ?width ?height child =
     match width, height with
     | None, None -> child

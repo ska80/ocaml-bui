@@ -176,6 +176,45 @@ let test_radio_batch helper =
     ~on_ready view;
   assert !finished
 
+let test_tooltip helper =
+  let title = Printf.sprintf "BUI tooltip test %d" (Unix.getpid ()) in
+  let saved = ref None in
+  let worker = ref None in
+  let finished = ref false in
+  let on_ready inbox =
+    saved := Some inbox;
+    assert (Inbox.post inbox `Start)
+  in
+  let update () = function
+    | `Start ->
+        let inbox = Option.get !saved in
+        (* Leave the UI thread free to run the native tooltip timer. *)
+        worker :=
+          Some
+            (Domain.spawn (fun () ->
+                 let result =
+                   try
+                     send_window_event helper "tooltip-cycle" title;
+                     Ok ()
+                   with exn -> Error exn
+                 in
+                 ignore (Inbox.post inbox (`Result result))));
+        App.Continue ()
+    | `Result (Ok ()) ->
+        finished := true;
+        App.Quit
+    | `Result (Error exn) -> raise exn
+    | `Click -> failwith "Hovering a tooltip sent a click"
+  in
+  let button = Widget.button ~text:"Apply" ~on_click:`Click () in
+  let view = Widget.column [ Widget.tooltip "Keep these changes." button ] in
+  Fun.protect
+    ~finally:(fun () -> Option.iter Domain.join !worker)
+    (fun () ->
+      App.run ~gpu:false ~theme:(Value.const Theme.Dark) ~title ~width:320
+        ~height:100 ~init:() ~update ~on_ready view);
+  assert !finished
+
 let test_window_close helper =
   let title suffix =
     Printf.sprintf "BUI %s close test %d" suffix (Unix.getpid ())
@@ -309,6 +348,7 @@ let () =
   in
   test_window_size helper;
   test_radio_batch helper;
+  test_tooltip helper;
   test_window_close helper;
   test_window_focus helper;
   run_session ~fail_on_finish:false;
@@ -319,4 +359,5 @@ let () =
       List.fold_left (run_shutdown_case helper) !previous
         [ Quit; Update_error; Native_close ]
   done;
-  print_endline "BUI X11 window, radio batch, inbox, and shutdown tests passed"
+  print_endline
+    "BUI X11 window, radio batch, tooltip, inbox, and shutdown tests passed"

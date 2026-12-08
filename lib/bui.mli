@@ -201,6 +201,13 @@ module Widget : sig
       Tabs control their own pages' visibility. Use this on a child within a
       page. Passing a page that sets its own visibility raises [Invalid_argument]. *)
 
+  val tooltip : string -> ('model, 'msg) element -> ('model, 'msg) element
+  (** Attach fixed UTF-8 help text to an interactive widget. Use ['\n'] for
+      line breaks or the empty string for no hint. The outer text wins if
+      applied twice. This does not add a widget or change its messages.
+      Native windows show the hint after the pointer rests on the widget.
+      [Offscreen] does not run tooltip timers. *)
+
   val size_request :
     ?width:('model, int) Value.t -> ?height:('model, int) Value.t ->
     ('model, 'msg) element -> ('model, 'msg) element

@@ -370,7 +370,8 @@ See [Radio groups](widgets.md#radio-groups) for the selection rules.
 Run [`examples/inspector.ml`](../examples/inspector.ml). Open Notes and type into the editor.  Close
 and reopen Notes to see the same text. The Appearance header controls a separate panel.  Click the
 center of Grid spacing and type `2 * 12`. Try `1 / 3` in Opacity. Press Enter to apply an edit.
-Click Show grid to hide Grid spacing. Click it again to see the previous value.
+Hover over Show grid to read its tooltip. Click it to hide Grid spacing. Click it again to see the
+previous value.
 
 ```sh
 BUI_WINDOW_BACKEND=x11 dune exec ./examples/inspector.exe
@@ -395,7 +396,10 @@ Widget.toggle ~label:"Show grid"
   ?pressed_icon:(Icon.of_name "HIDE_OFF")
   ~value:(Value.from_model (fun m -> m.show_grid))
   ~on_change:(fun shown -> Grid shown) ()
+|> Widget.tooltip "Grid spacing\nShow or hide the spacing field."
 ```
+
+The [tooltip](widgets.md#tooltips) does not change the button's message.
 
 Grid spacing uses `Widget.visible (Value.from_model (fun m -> m.show_grid))`. The field gives up its
 layout space when hidden, but it stays mounted. Grid spacing sends an `int`, and Opacity sends a

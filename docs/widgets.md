@@ -94,6 +94,15 @@ If an editable value uses `Value.const`, BUI keeps the edited value. If it uses 
 the model controls the value. When an update returns the old model, the binding restores the old
 value if input changed it. Use the value from `on_change` to accept the edit.
 
+## Tooltips
+
+Use `Widget.tooltip` to attach help text to an interactive widget. It does not add a widget or
+change its layout or messages. BUI shows the hint after the pointer rests on the widget in a native
+window. Headless views do not run tooltip timers.
+
+Use valid UTF-8 text without NUL bytes. Use `\n` for line breaks. The empty string removes the
+hint. If you apply `Widget.tooltip` twice, the outer text replaces the inner text.
+
 ## Icons
 
 `Icon.of_name` looks up a built-in BUI icon by its case-sensitive name. It returns `None` for an

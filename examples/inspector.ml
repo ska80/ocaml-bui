@@ -47,11 +47,12 @@ let appearance =
     ~on_toggle:Toggle_appearance
     (W.column ~spacing:6
        [
-         W.toggle ~label:"Show grid" ?icon:(Icon.of_name "HIDE_ON")
-           ?pressed_icon:(Icon.of_name "HIDE_OFF")
-           ~value:(V.from_model (fun m -> m.show_grid))
-           ~on_change:(fun shown -> Grid shown)
-           ();
+         W.tooltip "Grid spacing\nShow or hide the spacing field."
+           (W.toggle ~label:"Show grid" ?icon:(Icon.of_name "HIDE_ON")
+              ?pressed_icon:(Icon.of_name "HIDE_OFF")
+              ~value:(V.from_model (fun m -> m.show_grid))
+              ~on_change:(fun shown -> Grid shown)
+              ());
          W.visible
            (V.from_model (fun m -> m.show_grid))
            (W.int_input ~label:"Grid spacing" ~min:1 ~max:128

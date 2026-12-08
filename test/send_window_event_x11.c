@@ -1,5 +1,7 @@
 /* Resize a named X11 test window or send it input and window events. */
 #include <X11/Xlib.h>
+#include <X11/Xutil.h>
+#include <poll.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -85,6 +87,57 @@ static int send_click(Display *display, Window window, unsigned int x, unsigned 
   return XSendEvent(display, window, False, ButtonReleaseMask, &event);
 }
 
+static int send_move(Display *display, Window window, int x, int y)
+{
+  XEvent event = {0};
+  event.xmotion.type = MotionNotify;
+  event.xmotion.display = display;
+  event.xmotion.window = window;
+  event.xmotion.root = DefaultRootWindow(display);
+  event.xmotion.x = x;
+  event.xmotion.y = y;
+  event.xmotion.same_screen = True;
+  const int sent = XSendEvent(display, window, False, PointerMotionMask, &event);
+  XSync(display, False);
+  return sent;
+}
+
+static int tooltip_pixel(Display *display, Window window, unsigned long *pixel)
+{
+  /* Below the button, where the tooltip appears in the test view. */
+  XImage *image = XGetImage(display, window, 20, 38, 1, 1, AllPlanes, ZPixmap);
+  if (!image) {
+    return 0;
+  }
+  *pixel = XGetPixel(image, 0, 0);
+  XDestroyImage(image);
+  return 1;
+}
+
+static int wait_for_tooltip(Display *display, Window window, unsigned long background, int visible)
+{
+  for (int attempt = 0; attempt < 100; ++attempt) {
+    unsigned long pixel;
+    if (!tooltip_pixel(display, window, &pixel)) {
+      return 0;
+    }
+    if ((pixel != background) == visible) {
+      return 1;
+    }
+    poll(NULL, 0, 20);
+  }
+  fprintf(stderr, "The tooltip did not %s.\n", visible ? "appear" : "clear");
+  return 0;
+}
+
+static int check_tooltip(Display *display, Window window)
+{
+  unsigned long background;
+  return tooltip_pixel(display, window, &background) && send_move(display, window, 12, 10) &&
+         wait_for_tooltip(display, window, background, 1) &&
+         send_move(display, window, 300, 85) && wait_for_tooltip(display, window, background, 0);
+}
+
 static int parse_number(const char *text, int minimum, unsigned int *number)
 {
   char *end;
@@ -118,6 +171,7 @@ int main(int argc, char **argv)
   const int close_request = strcmp(argv[1], "close") == 0;
   const int resize = strcmp(argv[1], "resize") == 0;
   const int click = strcmp(argv[1], "click") == 0;
+  const int tooltip = strcmp(argv[1], "tooltip-cycle") == 0;
   unsigned int first = 0, second = 0;
   if (resize || click) {
     const int minimum = resize ? 1 : 0;
@@ -125,7 +179,7 @@ int main(int argc, char **argv)
         !parse_number(argv[4], minimum, &second)) {
       return 2;
     }
-  } else if (argc != 3 || (!close_request && strcmp(argv[1], "focus-cycle"))) {
+  } else if (argc != 3 || (!close_request && !tooltip && strcmp(argv[1], "focus-cycle"))) {
     return 2;
   }
   Display *display = XOpenDisplay(NULL);
@@ -147,6 +201,8 @@ int main(int argc, char **argv)
     sent = resize_window(display, window, first, second);
   } else if (click) {
     sent = send_click(display, window, first, second);
+  } else if (tooltip) {
+    sent = check_tooltip(display, window);
   } else {
     sent = close_request ? send_close(display, window) : send_focus_cycle(display, window);
   }
