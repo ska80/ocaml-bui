@@ -405,6 +405,25 @@ Grid spacing uses `Widget.visible (Value.from_model (fun m -> m.show_grid))`. Th
 layout space when hidden, but it stays mounted. Grid spacing sends an `int`, and Opacity sends a
 `float`. See [Numeric inputs](widgets.md#numeric-inputs) for limits and editing.
 
+## Show a capacity reading
+
+Run [`examples/capacity.ml`](../examples/capacity.ml). Drag Usage to simulate a capacity reading.
+The meter is green through 60 percent, amber above 60 through 85 percent, and red above 85 percent.
+
+```sh
+BUI_WINDOW_BACKEND=x11 dune exec ./examples/capacity.exe
+```
+
+The slider sends `Set_usage usage` to `update`. The meter and the text label read the same model.
+The optimum is below the low threshold because lower usage is better in this example.
+
+```ocaml
+Widget.meter ~min:0. ~max:100. ~low:60. ~high:85. ~optimum:0.
+  (Value.from_model Fun.id)
+```
+
+See [Meters](widgets.md#meters) for the threshold rules.
+
 ## Pick an accent color
 
 Run [`examples/palette.ml`](../examples/palette.ml). Click Accent to open the color picker. Drag in

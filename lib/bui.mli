@@ -516,6 +516,15 @@ module Widget : sig
 
   val progress : ('model, float) Value.t -> ('model, 'msg) element
   (** The fraction must be finite and between 0 and 1, inclusive. *)
+
+  val meter :
+    ?low:float -> ?high:float -> ?optimum:float -> min:float -> max:float ->
+    ('model, float) Value.t -> ('model, 'msg) element
+  (** A read-only gauge with BUI's threshold colors. The limits and their
+      difference must be finite, with [min < max]. The reading and optimum
+      must be within the limits. Thresholds satisfy
+      [min <= low <= high <= max]. They default to the limits, and the
+      optimum defaults to the midpoint. The meter does not send messages. *)
 end
 
 module App : sig

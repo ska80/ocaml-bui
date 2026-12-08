@@ -43,6 +43,7 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | `grid_view` | Fixed tiles, optional color or icon previews, a selected value, and handlers for selection and activation | `gridview` |
 | `tree_view` | Tree items with optional icons, a key function, an optional selection, and handlers for selection, rename, and expansion | `tree` |
 | `progress` | A fraction between `0.` and `1.` | `progress` |
+| `meter` | Reading, limits, optional thresholds, and optional optimum | `meter` |
 
 `column`, `keyed_column`, `row`, `keyed_row`, and `box` take optional `~padding` and `~spacing`.
 Padding is the space inside a container around its children. Spacing is the gap between children.
@@ -190,6 +191,26 @@ Float limits must increase within -1e30 to 1e30. Precision requests 0 to 16 deci
 display. It does not round the stored value. Integer limits use signed 32-bit values. BUI rounds a
 typed integer result to the nearest integer and rounds ties toward positive infinity. The initial
 and model values must be within their limits.
+
+## Meters
+
+`Widget.meter` displays a reading on a read-only bar. The limits must increase and have a finite
+positive difference. The reading must be finite and within the limits. Use `Value.from_model` to
+change the reading when the model changes.
+
+`~low` and `~high` divide the range into bands. They must be ordered and within the limits. They
+default to the minimum and maximum. The optimum defaults to the midpoint and must be within the
+limits. BUI colors the reading as follows:
+
+- If the optimum is below `low`, readings at or below `low` are green. Readings above `low` through
+  `high` are amber. Readings above `high` are red.
+- If the optimum is above `high`, readings at or above `high` are green. Readings below `high` down
+  to `low` are amber. Readings below `low` are red.
+- If the optimum is between `low` and `high`, including the boundaries, readings in that band are
+  green. Other readings are amber.
+
+The binding uses BUI's browser-style meter, which draws these colors. Use `Widget.progress` for
+ordinary progress between `0.` and `1.`.
 
 ## Color swatches
 

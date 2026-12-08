@@ -1056,6 +1056,30 @@ module Widget = struct
         if not (Float.is_finite x && 0. <= x && x <= 1.) then
           invalid "A progress fraction must be finite and in 0 to 1.";
         Native.set_number n "factor" x))
+
+  let meter ?low ?high ?optimum ~min ~max value =
+    let span = max -. min in
+    if not (Float.is_finite span && span > 0.) then
+      invalid "Meter limits must be finite and have a finite positive range.";
+    let low = Option.value low ~default:min in
+    let high = Option.value high ~default:max in
+    let optimum = Option.value optimum ~default:(min +. (span /. 2.)) in
+    if not (min <= low && low <= high && high <= max) then
+      invalid "Meter thresholds must satisfy min <= low <= high <= max.";
+    if not (min <= optimum && optimum <= max) then
+      invalid "The meter optimum must be within its limits.";
+    leaf "meter" (fun m n ->
+      (* v0.6.0 draws threshold colors only in the native browser-style meter. *)
+      set_bool n "html" true;
+      Native.set_number n "min" min;
+      Native.set_number n "max" max;
+      Native.set_number n "low" low;
+      Native.set_number n "high" high;
+      Native.set_number n "optimum" optimum;
+      property m value (fun reading ->
+        if not (min <= reading && reading <= max) then
+          invalid "A meter reading must be finite and within its limits.";
+        Native.set_number n "value" reading))
 end
 
 (* The root and each keyed child own a scope. Ordinary descendants share
