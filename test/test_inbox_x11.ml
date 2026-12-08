@@ -291,6 +291,67 @@ let test_curve_add helper =
     ~on_ready view;
   assert !finished
 
+let test_color_curve_input helper =
+  let title = Printf.sprintf "BUI color curve input test %d" (Unix.getpid ()) in
+  let identity = Curve.make [ (0., 0.); (1., 1.) ] in
+  let saved = ref None and finished = ref false in
+  let post message = assert (Inbox.post (Option.get !saved) message) in
+  let on_ready inbox =
+    saved := Some inbox;
+    post `Select
+  in
+  let update ((channel, blue, changes) as model) = function
+    | `Select ->
+        send_window_event ~args:[ "280"; "10" ] helper "click" title;
+        App.Continue model
+    | `Channel channel ->
+        assert (channel = Widget.Blue);
+        post `Add;
+        App.Continue (channel, blue, changes)
+    | `Add ->
+        assert (channel = Widget.Blue);
+        (* The selector occupies the first 20 pixels above the curve. *)
+        send_window_event ~args:[ "160"; "60" ] helper "ctrl-click" title;
+        App.Continue model
+    | `Change (origin, curve) ->
+        assert (origin = Widget.Blue);
+        post `Check;
+        App.Continue (channel, curve, changes + 1)
+    | `Check ->
+        assert (channel = Widget.Blue && changes = 1);
+        assert (
+          Curve.equal blue (Curve.make [ (0., 0.); (1., 1.); (0.5, 0.75) ]));
+        finished := true;
+        App.Quit
+  in
+  let channel = Value.from_model (fun (channel, _, _) -> channel) in
+  let view =
+    Widget.column ~padding:0 ~spacing:0
+      [
+        Widget.radio_group ~orientation:Widget.Horizontal ~equal:( = )
+          ~choices:
+            [
+              (Widget.Combined, "Combined");
+              (Widget.Red, "Red");
+              (Widget.Green, "Green");
+              (Widget.Blue, "Blue");
+            ]
+          ~value:channel
+          ~on_change:(fun channel -> `Channel channel)
+          ();
+        Widget.color_curves ~combined:(Value.const identity)
+          ~red:(Value.const identity) ~green:(Value.const identity)
+          ~blue:(Value.from_model (fun (_, blue, _) -> blue))
+          ~channel
+          ~on_change:(fun channel curve -> `Change (channel, curve))
+          ();
+      ]
+  in
+  App.run ~gpu:false ~title ~width:320 ~height:220
+    ~init:(Widget.Combined, identity, 0)
+    ~update ~on_ready view;
+  assert !finished
+
 let test_shortcut_keys helper =
   let title = Printf.sprintf "BUI shortcut keys test %d" (Unix.getpid ()) in
   let cases =
@@ -548,10 +609,13 @@ let () =
     test_radio_batch helper;
     test_ramp_add helper;
     test_curve_add helper;
+    test_color_curve_input helper;
     test_shortcut_keys helper;
     test_popover_input helper
   in
   if Sys.getenv_opt "BUI_X11_INPUT_ONLY" = Some "1" then (
+    test_curve_add helper;
+    test_color_curve_input helper;
     test_shortcut_keys helper;
     test_popover_input helper;
     print_endline "BUI X11 widget input tests passed")

@@ -115,9 +115,9 @@ installs it to a temporary prefix. It runs a separate program against that insta
 code and bytecode. The exported package does not include uncommitted source changes.
 
 The consumer source comes from [`test/installed_consumer.ml`](../test/installed_consumer.ml) in the
-selected commit. It exercises derived values, styled labels, histogram updates, disabled input, and
-persistent popover edits. The consumer builds outside the checkout and finds `bui` only in the
-installation prefix. Older revisions without this fixture use
+selected commit. It exercises derived values, styled labels, histogram updates, disabled input,
+persistent popover edits, and typed color-curve snapshots. The consumer builds outside the checkout
+and finds `bui` only in the installation prefix. Older revisions without this fixture use
 [`test/installed_consumer_legacy.ml`](../test/installed_consumer_legacy.ml) from the current
 checkout.  That fallback keeps the original button-only check. Both fixtures are ordinary OCaml
 files, so source formatting applies to them too.
@@ -178,21 +178,22 @@ xvfb-run -a dune build --force @runtest-x11
 Xvfb provides an X11 display without a physical screen. If you already have a display without a
 window manager, omit `xvfb-run -a`.
 
-To run only the shortcut-key and popover input checks on an existing display, use:
+To run only the shortcut-key, popover, and curve input checks on an existing display, use:
 
 ```sh
 BUI_X11_INPUT_ONLY=1 dune build --force @runtest-x11
 ```
 
-This mode also works with a window manager. It does not test window sizes, tooltips, radio groups,
-ramps, curves, focus reports, or inbox shutdown. Leave `BUI_X11_INPUT_ONLY` unset, or set it to `0`,
-to run the full X11 suite. Both modes run native code and bytecode.
+This mode also works with a window manager. It skips window sizes, tooltips, the radio-batch
+regression, ramps, focus reports, and inbox shutdown. Leave `BUI_X11_INPUT_ONLY` unset, or set it to
+`0`, to run the full X11 suite. Both modes run native code and bytecode.
 
 The tests compile a C helper to resize a window and send keyboard, pointer, close, and focus
 events. They make sure that clicks on different radio buttons keep their order in one native
 turn. They also check that a tooltip appears on hover and clears when the pointer moves away. The
 ramp test checks that Ctrl+click adds and selects a new stop. The curve test checks that Ctrl+click
-away from the curve adds a point at the pointer height.
+away from the curve adds a point at the pointer height. The color-curve test selects Blue through
+native radio input, then adds a point and checks the typed originating channel and its snapshot.
 
 The keyboard checks send synthetic X11 key events using the server keymap. They cover navigation and
 editing shortcuts, including Shift+Tab and Ctrl+Shift+Tab. The popover check edits a field, closes

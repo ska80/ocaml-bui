@@ -58,8 +58,34 @@ let test_popover () =
       Offscreen.keys t [ End; Text "y" ];
       assert (Offscreen.model t = [ "xy"; "x" ]))
 
+let test_color_curves () =
+  let identity = Curve.make [ (0., 0.); (1., 1.) ] in
+  let view =
+    W.color_curves ~combined:(V.const identity) ~red:(V.const identity)
+      ~green:(V.const identity) ~blue:(V.const identity)
+      ~channel:(V.const W.Blue)
+      ~on_change:(fun channel curve -> (channel, curve))
+      ()
+  in
+  Offscreen.with_view ~width:160 ~height:160 ~init:[]
+    ~update:(fun seen event -> App.Continue (event :: seen))
+    view
+    (fun t ->
+      Offscreen.drag t ~from:(80, 80) ~to_:(40, 40);
+      match Offscreen.model t with
+      | [ (W.Blue, moved); (W.Blue, inserted) ] ->
+          assert (List.length (Curve.points moved) = 3);
+          assert (List.length (Curve.points inserted) = 3);
+          assert (not (Curve.equal moved inserted));
+          Offscreen.keys t [ Delete ];
+          assert (
+            Offscreen.model t
+            = [ (W.Blue, identity); (W.Blue, moved); (W.Blue, inserted) ])
+      | _ -> failwith "Installed color curves lost channel or snapshot data")
+
 let () =
   assert (version () = "0.6.0");
   test_values_and_native_properties ();
   test_popover ();
+  test_color_curves ();
   print_endline "Installed BUI consumer passed"
