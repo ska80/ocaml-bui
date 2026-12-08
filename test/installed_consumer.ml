@@ -1,0 +1,65 @@
+(* Copied outside the checkout by scripts/check-package.sh. *)
+open Bui
+module V = Value
+module W = Widget
+
+let test_values_and_native_properties () =
+  let count = V.from_model Fun.id in
+  let blue = Color.rgb ~r:0. ~g:0.4 ~b:1. in
+  let red = Color.rgb ~r:1. ~g:0.2 ~b:0.1 in
+  let mono = Histogram.single [ 0.; 1.; 0. ] in
+  let rgb = Histogram.rgb [ (0., 0.5, 1.); (1., 0.5, 0.) ] in
+  let caption =
+    V.map2 (fun prefix n -> prefix ^ string_of_int n) (V.const "Count: ") count
+  in
+  let view =
+    W.column ~padding:0 ~spacing:0
+      [
+        W.label
+          ~bold:(V.map (fun n -> n > 0) count)
+          ~alignment:(V.map (fun n -> if n = 0 then W.Left else W.Right) count)
+          ~color:(V.map (fun n -> if n = 0 then blue else red) count)
+          caption;
+        W.button ~text:"Increment"
+          ~enabled:(V.map (fun n -> n < 3) count)
+          ~on_click:() ();
+        W.histogram (V.map (fun n -> if n mod 2 = 0 then mono else rgb) count);
+      ]
+  in
+  Offscreen.with_view ~width:320 ~height:200 ~init:0
+    ~update:(fun count () -> App.Continue (count + 1))
+    view
+    (fun t ->
+      let before = Offscreen.rgb t in
+      assert (Bytes.length before = 320 * 200 * 3);
+      Offscreen.click t ~x:12 ~y:30;
+      assert (Offscreen.model t = 1);
+      assert (not (Bytes.equal before (Offscreen.rgb t)));
+      Offscreen.click t ~x:12 ~y:30;
+      Offscreen.click t ~x:12 ~y:30;
+      Offscreen.click t ~x:12 ~y:30;
+      assert (Offscreen.model t = 3))
+
+let test_popover () =
+  let editor = W.text_input ~value:(V.const "") ~on_change:Fun.id () in
+  let view = W.column ~padding:0 ~spacing:0 [ W.popover ~text:"Edit" editor ] in
+  Offscreen.with_view ~width:320 ~height:200 ~init:[]
+    ~update:(fun seen text -> App.Continue (text :: seen))
+    view
+    (fun t ->
+      Offscreen.click t ~x:12 ~y:10;
+      Offscreen.click t ~x:20 ~y:38;
+      Offscreen.keys t [ Text "x"; Enter; Escape ];
+      assert (Offscreen.model t = [ "x" ]);
+      Offscreen.keys t [ Text "hidden" ];
+      assert (Offscreen.model t = [ "x" ]);
+      Offscreen.click t ~x:12 ~y:10;
+      Offscreen.click t ~x:20 ~y:38;
+      Offscreen.keys t [ End; Text "y" ];
+      assert (Offscreen.model t = [ "xy"; "x" ]))
+
+let () =
+  assert (version () = "0.6.0");
+  test_values_and_native_properties ();
+  test_popover ();
+  print_endline "Installed BUI consumer passed"

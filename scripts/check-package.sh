@@ -40,21 +40,14 @@ printf 'Build and test bui from Git commit %s\n' "$ref"
     dune exec --release -- dune install --release --pkg=disabled --prefix "$scratch/install" bui
 )
 
-printf '%s\n' '(lang dune 3.25)' '(name bui_consumer_smoke)' > "$scratch/consumer/dune-project"
-printf '%s\n' '(executable (name smoke) (libraries bui) (modes exe byte))' > "$scratch/consumer/dune"
-cat > "$scratch/consumer/smoke.ml" <<'EOF'
-open Bui
-
-let () =
-  assert (version () = "0.6.0");
-  let root = Widget.button ~text:"Installed BUI" ~on_click:() () in
-  Offscreen.with_view ~width:160 ~height:80 ~init:0
-    ~update:(fun count () -> App.Continue (count + 1)) root (fun view ->
-      assert (Bytes.length (Offscreen.rgb view) = 160 * 80 * 3);
-      Offscreen.click view ~x:10 ~y:10;
-      assert (Offscreen.model view = 1));
-  print_endline "Installed BUI consumer passed"
-EOF
+printf '%s\n' '(lang dune 3.25)' '(name bui_consumer_smoke)' >"$scratch/consumer/dune-project"
+printf '%s\n' '(executable (name smoke) (libraries bui) (modes exe byte))' >"$scratch/consumer/dune"
+consumer_source="$scratch/source/test/installed_consumer.ml"
+if [ ! -f "$consumer_source" ]; then
+    # Older revisions used only the basic button API in their consumer check.
+    consumer_source="$root/test/installed_consumer_legacy.ml"
+fi
+cp "$consumer_source" "$scratch/consumer/smoke.ml"
 
 printf '%s\n' 'Build and run a separate program against the installed binding.'
 (

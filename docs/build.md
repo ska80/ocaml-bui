@@ -112,7 +112,15 @@ If the C kit and Dune are ready, run:
 The script exports the current Git commit into a temporary directory without `.bui/prefix/`. Dune
 uses the lock directory from that commit. The script tests the package with the external kit, then
 installs it to a temporary prefix. It runs a separate program against that installation in native
-code and bytecode. It does not include uncommitted source changes.
+code and bytecode. The exported package does not include uncommitted source changes.
+
+The consumer source comes from [`test/installed_consumer.ml`](../test/installed_consumer.ml) in the
+selected commit. It exercises derived values, styled labels, histogram updates, disabled input, and
+persistent popover edits. The consumer builds outside the checkout and finds `bui` only in the
+installation prefix. Older revisions without this fixture use
+[`test/installed_consumer_legacy.ml`](../test/installed_consumer_legacy.ml) from the current
+checkout.  That fallback keeps the original button-only check. Both fixtures are ordinary OCaml
+files, so source formatting applies to them too.
 
 Pass a commit or tag with `dune.lock` to test a different revision. Set `BUI_KIT_PREFIX` if the kit
 is not in `.bui/prefix/`.
