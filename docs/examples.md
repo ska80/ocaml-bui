@@ -479,6 +479,26 @@ Widget.color_ramp ~value:(Value.from_model Fun.id)
 
 See [Color ramps](widgets.md#color-ramps) for the stop limits and editing rules.
 
+## Edit a curve
+
+Run [`examples/curve_mapping.ml`](../examples/curve_mapping.ml) to edit a single-channel curve.
+Drag a point to move it. Ctrl+click away from the curve to add a point at the pointer.  Press Delete
+over the curve to remove the selected point. Reset restores the three starting points.
+
+```sh
+BUI_WINDOW_BACKEND=x11 dune exec ./examples/curve_mapping.exe
+```
+
+The model stores a `Curve.t`. Each `Edit curve` message replaces it with a snapshot from native
+input.  The label reads the point count from the same model.
+
+```ocaml
+Widget.curve ~value:(Value.from_model Fun.id)
+  ~on_change:(fun curve -> Edit curve) ()
+```
+
+See [Curves](widgets.md#curves) for coordinate limits and the native insertion quirk.
+
 ## Browse a catalog
 
 Run [`examples/catalog.ml`](../examples/catalog.ml). Scroll through the mesh names and select a

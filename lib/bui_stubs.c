@@ -37,6 +37,7 @@ enum subscription {
     ON_SCROLL_REQUEST,
     ON_RADIO_PICK,
     ON_RAMP_CHANGE,
+    ON_CURVE_CHANGE,
     SUBSCRIPTION_COUNT
 };
 
@@ -51,10 +52,11 @@ enum event_tag {
     EVENT_RESIZED,
     EVENT_FOCUSED,
     EVENT_SCROLL_REQUESTED,
-    EVENT_RAMP_CHANGED
+    EVENT_RAMP_CHANGED,
+    EVENT_CURVE_CHANGED
 };
 
-enum { MAX_RAMP_STOPS = 32, RAMP_FIELDS = 5 };
+enum { MAX_RAMP_STOPS = 32, RAMP_FIELDS = 5, MAX_CURVE_POINTS = 64 };
 
 struct tree_entry {
     BKTreeItem* item;
@@ -501,6 +503,21 @@ CAMLprim value ocaml_bui_set_ramp(value node, value data, value active) {
     if (!BK_set_num(n, "active", (double)index)) {
         caml_failwith("Bui: The C kit refused the active ramp stop.");
     }
+    return Val_unit;
+}
+
+CAMLprim value ocaml_bui_set_curve(value node, value data) {
+    const mlsize_t fields = Wosize_val(data) / Double_wosize;
+    const mlsize_t count = fields / 2;
+    if (fields % 2 != 0 || count < 2 || count > MAX_CURVE_POINTS) {
+        caml_invalid_argument("Bui: Invalid curve points.");
+    }
+    float points[MAX_CURVE_POINTS][2];
+    for (mlsize_t i = 0; i < count; ++i) {
+        points[i][0] = (float)Double_flat_field(data, 2 * i);
+        points[i][1] = (float)Double_flat_field(data, 2 * i + 1);
+    }
+    BK_curve_set(Node_val(node), 0, (const float(*)[2])points, (int)count);
     return Val_unit;
 }
 
@@ -1059,6 +1076,28 @@ static void push_ramp_snapshot(struct session* s, BKNode* node, intnat id) {
     s->events[s->count++] = event;
 }
 
+static void push_curve_snapshot(struct session* s, BKNode* node, intnat id) {
+    const int count = BK_curve_count(node, 0);
+    if (count < 2 || count > MAX_CURVE_POINTS) {
+        return;
+    }
+    const size_t length = (size_t)count * 2 * sizeof(float);
+    if (!reserve_event(s) || !reserve_event_text(s, length)) {
+        s->event_oom = true;
+        return;
+    }
+    struct event event = {.id = id, .tag = EVENT_CURVE_CHANGED};
+    event.payload.text.offset = s->text_used;
+    event.payload.text.length = length;
+    for (int i = 0; i < count; ++i) {
+        float point[2];
+        BK_curve_get(node, 0, i, point);
+        memcpy(s->event_text + s->text_used, point, sizeof(point));
+        s->text_used += sizeof(point);
+    }
+    s->events[s->count++] = event;
+}
+
 static intnat registered_call_id(const intnat* ids, size_t count, const void* ref) {
     if (!ref || !count) {
         return -1;
@@ -1187,6 +1226,9 @@ static void emit(void* data, BKNode* node, int kind, void* ref, double a, double
             event.row = row;
             text      = BK_strs_get(node, "items", row);
         }
+    } else if (l->ids[ON_CURVE_CHANGE] >= 0) {
+        push_curve_snapshot(s, node, l->ids[ON_CURVE_CHANGE]);
+        return;
     } else if (l->ids[ON_RAMP_CHANGE] >= 0) {
         push_ramp_snapshot(s, node, l->ids[ON_RAMP_CHANGE]);
         return;
@@ -1289,7 +1331,7 @@ CAMLprim value ocaml_bui_next_event(value handle) {
             for (int i = 0; i < 4; ++i) {
                 Store_double_flat_field(payload, i, event.payload.rgba[i]);
             }
-        } else if (event.tag == EVENT_RAMP_CHANGED) {
+        } else if (event.tag == EVENT_RAMP_CHANGED || event.tag == EVENT_CURVE_CHANGED) {
             const size_t count = event.payload.text.length / sizeof(float);
             const char*  data  = s->event_text + event.payload.text.offset;
             payload            = caml_alloc_float_array(count);

@@ -66,6 +66,19 @@ module Ramp : sig
   val equal : t -> t -> bool
 end
 
+module Curve : sig
+  type t
+  (** An immutable single-channel curve. *)
+
+  val make : (float * float) list -> t
+  (** Give 2 to 64 points with finite coordinates in [0, 1]. Coordinates
+      round to BUI's single precision. Points keep their list order,
+      including when x coordinates repeat or cross during a drag. *)
+
+  val points : t -> (float * float) list
+  val equal : t -> t -> bool
+end
+
 module Image : sig
   type t
   (** An immutable array of pixels. *)
@@ -483,6 +496,18 @@ module Widget : sig
       use Ctrl+click to add a stop, and press Delete to remove the active
       stop. [on_change] receives the stop values and active index at the
       time of each selection or edit. Model updates do not send messages. *)
+
+  val curve :
+    ?enabled:('model, bool) Value.t -> value:('model, Curve.t) Value.t ->
+    on_change:(Curve.t -> 'msg) -> unit -> ('model, 'msg) element
+  (** A native single-channel curve editor. Drag points to move them.
+      Click near the curve, or Ctrl+click anywhere, to add a point.
+      Delete removes the selected point while at least two remain.
+      Each change receives an independent snapshot. Selecting a point
+      alone sends no message. Model writes clear the native selection.
+      In BUI v0.6.0, insertion near the curve can use a different height
+      from the visible curve. Drag the new point to place it, or
+      Ctrl+click away from the curve to use the pointer height. *)
 
   val image :
     ?fit:Image.fit -> ?width:int -> ?height:int -> ('model, Image.t) Value.t ->

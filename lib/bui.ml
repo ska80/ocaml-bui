@@ -26,6 +26,7 @@ module Native = struct
     | Scroll_request : (int * float) event_kind
     | Radio_pick : unit event_kind
     | Ramp_change : (int * Float.Array.t) event_kind
+    | Curve_change : Float.Array.t event_kind
     | Window_resize : (int * int) event_kind
     | Window_focus : bool event_kind
 
@@ -40,6 +41,7 @@ module Native = struct
     | Focused of int * bool
     | Scroll_requested of int * int * float
     | Ramp_changed of int * int * Float.Array.t
+    | Curve_changed of int * Float.Array.t
   [@@warning "-37"]
 
   external version : unit -> string = "ocaml_bui_version"
@@ -62,6 +64,7 @@ module Native = struct
   external grid_colors : node -> Float.Array.t option array -> unit = "ocaml_bui_grid_colors"
   external set_swatch : node -> Float.Array.t -> unit = "ocaml_bui_set_swatch"
   external set_ramp : node -> Float.Array.t -> int -> unit = "ocaml_bui_set_ramp"
+  external set_curve : node -> Float.Array.t -> unit = "ocaml_bui_set_curve"
   external request_size : node -> int -> int -> unit = "ocaml_bui_request_size"
   external image_layout : node -> image_fit -> int -> int -> unit = "ocaml_bui_image_layout"
   external set_image : node -> int -> int -> string -> unit = "ocaml_bui_set_image"
@@ -235,6 +238,35 @@ module Ramp = struct
        active >= count || not (Float.Array.for_all Color.valid data) then
       failwith "Bui: The C kit returned an invalid color ramp.";
     { active; data }
+end
+
+module Curve = struct
+  type t = Float.Array.t
+
+  let make points =
+    let count = List.length points in
+    if count < 2 || count > 64 then invalid "A curve needs 2 to 64 points.";
+    let data = Float.Array.make (2 * count) 0. in
+    List.iteri (fun i (x, y) ->
+      if not (Color.valid x && Color.valid y) then
+        invalid "Curve coordinates must be in 0 to 1.";
+      let single x = Int32.float_of_bits (Int32.bits_of_float x) in
+      Float.Array.set data (2 * i) (single x);
+      Float.Array.set data (2 * i + 1) (single y)) points;
+    data
+
+  let points data =
+    List.init (Float.Array.length data / 2) (fun i ->
+      (Float.Array.get data (2 * i), Float.Array.get data (2 * i + 1)))
+
+  let equal (left : t) (right : t) = left = right
+
+  let of_native data =
+    let length = Float.Array.length data in
+    if length mod 2 <> 0 || length < 4 || length > 128 ||
+       not (Float.Array.for_all Color.valid data) then
+      failwith "Bui: The C kit returned an invalid curve.";
+    data
 end
 
 let no_nul text =
@@ -1019,6 +1051,15 @@ module Widget = struct
         edited ramp;
         on_change ramp))
 
+  let curve ?(enabled = Value.const true) ~value ~on_change () =
+    leaf "curve" (fun m n ->
+      property m enabled (set_bool n "enabled");
+      let edited = bind ~equal:Curve.equal m value (Native.set_curve n) in
+      listen m n Native.Curve_change (fun data ->
+        let curve = Curve.of_native data in
+        edited curve;
+        on_change curve))
+
   let image ?(fit = Image.Contain) ?width ?height value =
     let requested = function
       | None -> 0
@@ -1310,6 +1351,7 @@ let to_message : type msg. msg listener -> Native.event -> msg =
     | Native.File_results, Native.Clicked _ -> f None
     | Native.Scroll_request, Native.Scroll_requested (_, kind, amount) -> f (kind, amount)
     | Native.Ramp_change, Native.Ramp_changed (_, active, data) -> f (active, data)
+    | Native.Curve_change, Native.Curve_changed (_, data) -> f data
     | Native.Window_resize, Native.Resized (_, width, height) -> f (width, height)
     | Native.Window_focus, Native.Focused (_, focused) -> f focused
     | _ -> failwith "Bui: The C kit returned an unexpected event payload."
@@ -1379,7 +1421,7 @@ let dispatch ?inbox state =
       | Native.Color (id, _) | Native.Rename (id, _, _) | Native.Index (id, _)
       | Native.Expanded (id, _, _) | Native.Resized (id, _, _)
       | Native.Focused (id, _) | Native.Scroll_requested (id, _, _)
-      | Native.Ramp_changed (id, _, _)) as event ->
+      | Native.Ramp_changed (id, _, _) | Native.Curve_changed (id, _)) as event ->
         match Hashtbl.find state.listeners id with
         | exception Not_found -> drain_native changed
         | listener ->

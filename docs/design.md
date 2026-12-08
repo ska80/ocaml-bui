@@ -148,6 +148,9 @@ index and copies the new label before BUI can change it again.
 A color ramp event stores the active index and copies all stop positions and colors into the
 reusable event buffer. A later drag cannot change an earlier snapshot.
 
+A curve event copies all points for its single channel into the same reusable buffer.  An insertion
+and drag in one native batch each keep their own snapshot.
+
 A grid selection or activation records the tile index at the time of input. If several keys change
 or activate the selection in one native batch, each message keeps its own tile value.
 
@@ -208,6 +211,8 @@ full C kit. The C stubs, native handles, and property names are not part of the 
   their declared structure. A scroll view clips its child and keeps it mounted.
 - GIF decoding is disabled with BUI v0.6.0. The [image decoder](widgets.md#images) reports
   `Image.Unsupported_format "GIF"` for that format.
+- [Curve insertion](widgets.md#curves) near the visible curve can place a point at a different
+  height in BUI v0.6.0. Drag the point to place it, or Ctrl+click away from the curve.
 - [Tree expansion notifications](widgets.md#tree-views) are partial for recursive operations.  BUI
   reports only the branch that the user acts on, and only if its state changes. It does not report
   changes to descendants.

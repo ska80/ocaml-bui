@@ -29,6 +29,7 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | `int_input` | Label, limits, `int` value, change handler, and optional step | `number` |
 | `swatch` | Label, `Color.t` value, color change handler, and optional enabled state | `swatch` |
 | `color_ramp` | `Ramp.t` value, change handler, and optional enabled state | `ramp` |
+| `curve` | Single-channel `Curve.t` value, change handler, and optional enabled state | `curve` |
 | `image` | An `Image.t` value, optional fit mode, and optional size request | `image` |
 | `file_browser` | One file choice or cancellation, with an optional initial directory and filters | `filebrowser` |
 | `file_browser_multiple` | One or more file choices or cancellation, with the same options as `file_browser` | `filebrowser` |
@@ -241,6 +242,24 @@ stays in the ramp.
 even if no color or position changes. Use `Value.from_model` to accept an edit or restore a previous
 ramp. To change a stop's color, build a new ramp from `Ramp.stops` and keep the active index with
 `Ramp.active`. Model updates do not send messages.
+
+## Curves
+
+A curve maps an input coordinate to an output coordinate. `Widget.curve` edits one channel with
+BUI's native smooth curve display.  Use `Curve.make` with 2 to 64 pairs of x and y coordinates. Each
+coordinate must be finite and between 0 and 1.  Points keep their list order, even when their x
+coordinates repeat or cross during a drag.  BUI sorts a copy by x when it draws the curve.
+
+Click a point to select it. Drag it to change both coordinates. Hold Ctrl during a drag to snap to
+eighths.  Click near the curve, or Ctrl+click elsewhere, to add a point. Delete removes the selected
+point while at least two remain.  In BUI v0.6.0, insertion near the curve can use a different height
+from the visible curve.  Drag the new point to place it, or Ctrl+click away from the curve to use
+the pointer height.
+
+`on_change` receives an immutable snapshot of all points for each insertion, drag, or deletion.
+Selection alone sends no message. Use `Value.from_model` to accept or reject edits.  A model write
+sends no message and clears the native point selection. Accepting the native value keeps that
+selection.  Use `Curve.points` to read the points and `Curve.equal` to compare two values.
 
 ## Images
 

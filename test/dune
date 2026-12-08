@@ -1,6 +1,6 @@
 (tests
- (names test_bui test_toggle test_scrollbar test_row_layout test_icons test_tooltip test_inputs test_segmented test_radio_group test_keyed test_tabs test_panel test_color test_ramp test_list_view test_grid_view test_tree_view test_image test_shortcuts test_menu test_numbers test_meter test_inbox)
- (modules test_bui test_toggle test_scrollbar test_row_layout test_icons test_tooltip test_inputs test_segmented test_radio_group test_keyed test_tabs test_panel test_color test_ramp test_list_view test_grid_view test_tree_view test_image test_shortcuts test_menu test_numbers test_meter test_inbox)
+ (names test_bui test_toggle test_scrollbar test_row_layout test_icons test_tooltip test_inputs test_segmented test_radio_group test_keyed test_tabs test_panel test_color test_ramp test_curve test_list_view test_grid_view test_tree_view test_image test_shortcuts test_menu test_numbers test_meter test_inbox)
+ (modules test_bui test_toggle test_scrollbar test_row_layout test_icons test_tooltip test_inputs test_segmented test_radio_group test_keyed test_tabs test_panel test_color test_ramp test_curve test_list_view test_grid_view test_tree_view test_image test_shortcuts test_menu test_numbers test_meter test_inbox)
  (libraries bui threads)
  (modes exe byte)
  (deps ../lib/dllbui_stubs.so (env_var LD_LIBRARY_PATH))

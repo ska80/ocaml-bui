@@ -254,6 +254,38 @@ let test_ramp_add helper =
     ~on_ready view;
   assert !finished
 
+let test_curve_add helper =
+  let title = Printf.sprintf "BUI curve test %d" (Unix.getpid ()) in
+  let initial = Curve.make [ (0., 0.); (1., 1.) ] in
+  let saved = ref None in
+  let finished = ref false in
+  let on_ready inbox =
+    saved := Some inbox;
+    assert (Inbox.post inbox `Add)
+  in
+  let update (curve, changes) = function
+    | `Add ->
+        (* Away from the diagonal, Ctrl+click uses the pointer height. *)
+        send_window_event ~args:[ "160"; "40" ] helper "ctrl-click" title;
+        assert (Inbox.post (Option.get !saved) `Check);
+        App.Continue (curve, changes)
+    | `Change curve -> App.Continue (curve, changes + 1)
+    | `Check ->
+        assert (changes = 1);
+        let expected = Curve.make [ (0., 0.); (1., 1.); (0.5, 0.75) ] in
+        assert (Curve.equal curve expected);
+        finished := true;
+        App.Quit
+  in
+  let view =
+    Widget.column
+      [ Widget.curve ~value:(Value.from_model fst)
+          ~on_change:(fun curve -> `Change curve) () ]
+  in
+  App.run ~gpu:false ~title ~width:320 ~height:200 ~init:(initial, 0)
+    ~update ~on_ready view;
+  assert !finished
+
 let test_window_close helper =
   let title suffix =
     Printf.sprintf "BUI %s close test %d" suffix (Unix.getpid ())
@@ -389,6 +421,7 @@ let () =
   test_radio_batch helper;
   test_tooltip helper;
   test_ramp_add helper;
+  test_curve_add helper;
   test_window_close helper;
   test_window_focus helper;
   run_session ~fail_on_finish:false;

@@ -154,7 +154,8 @@ window manager, omit `xvfb-run -a`.
 The tests compile a C helper to resize a window and send pointer, close, and focus events. They make
 sure that clicks on different radio buttons keep their order in one native turn. They also check
 that a tooltip appears on hover and clears when the pointer moves away. The ramp test checks that
-Ctrl+click adds and selects a new stop.
+Ctrl+click adds and selects a new stop. The curve test checks that Ctrl+click away from the curve
+adds a point at the pointer height.
 
 The initial size and later changes arrive before posted messages. Several changes in one turn report
 only the final size. A layout change or a repeated size does not send another message. The tests
