@@ -30,6 +30,24 @@ let () =
     ~update:(fun () Close -> App.Quit) view
 ```
 
+## Align label text
+
+Run [`examples/text_alignment.ml`](../examples/text_alignment.ml) to change a label's horizontal
+alignment.  Choose Left, Center, or Right. The radio buttons update the model, and the label reads
+that alignment.
+
+```sh
+dune exec ./examples/text_alignment.exe
+```
+
+The box gives the label room to move. BUI draws and aligns the text without replacing the widget.
+
+```ocaml
+Widget.label ~alignment:(Value.from_model Fun.id) (Value.const "Aligned by BUI")
+```
+
+See [Labels](widgets.md#labels) for sizing and the native limits of labels with icons.
+
 ## Compose a dashboard
 
 Run [`examples/dashboard.ml`](../examples/dashboard.ml) to use a layout with more widgets. The two

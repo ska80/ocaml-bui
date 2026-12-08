@@ -909,9 +909,17 @@ module Widget = struct
 
   let leaf kind install = element (node_spec kind install (Fixed []))
 
-  let label ?icon text =
+  type text_alignment = Left | Center | Right
+
+  let label ?icon ?(alignment = Value.const Left) text =
     leaf "label" (fun m n ->
         Icon.install n icon;
+        property m alignment (fun alignment ->
+            Native.set_text n "text_align"
+              (match alignment with
+              | Left -> "left"
+              | Center -> "center"
+              | Right -> "right"));
         property m text (set_text n "text"))
 
   let separator () = leaf "separator" (fun _ _ -> ())

@@ -371,8 +371,18 @@ module Widget : sig
       the viewport height. The viewport does not send scroll-position messages.
       Its child can still handle scroll input. *)
 
-  val label : ?icon:Icon.t -> ('model, string) Value.t -> ('model, 'msg) element
-  (** Show text with an optional fixed icon. *)
+  type text_alignment = Left | Center | Right
+
+  val label :
+    ?icon:Icon.t ->
+    ?alignment:('model, text_alignment) Value.t ->
+    ('model, string) Value.t ->
+    ('model, 'msg) element
+  (** Show text with an optional fixed icon. Align it within the space BUI
+      assigns to the label. The default is [Left]. Alignment can follow the
+      model without replacing the widget. With an icon and nonempty text, BUI
+      centers the group for [Center] but uses left alignment for both [Left] and
+      [Right]. An icon-only label stays centered. *)
 
   val separator : unit -> ('model, 'msg) element
 

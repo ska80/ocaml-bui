@@ -17,7 +17,7 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | `tabs` | A fixed list of pages, a selected value, an equality function, and a change handler | `tabs` |
 | `side_tabs` | Like `tabs`, with an icon for each page | `sidetabs` |
 | `panel` | A title, a function that reads the open state, a toggle message, and one body | `column`, `button`, `box` |
-| `label` | A string `Value.t` and an optional icon | `label` |
+| `label` | A string `Value.t`, optional alignment, and an optional icon | `label` |
 | `separator` | No parameters apart from `()` | `separator` |
 | `button` | Text, a message to send on click, an optional icon, and optional enabled state | `button` |
 | `menu_button` | Text, a fixed list of menu entries, and an optional icon | `menubutton` |
@@ -100,6 +100,20 @@ event.
 If an editable value uses `Value.const`, BUI keeps the edited value. If it uses `Value.from_model`,
 the model controls the value. When an update returns the old model, the binding restores the old
 value if input changed it. Use the value from `on_change` to accept the edit.
+
+## Labels
+
+`Widget.label` shows text with an optional fixed icon. Pass `~alignment` to place the text within
+the space that BUI assigns to the label.  Use `Widget.Left`, `Widget.Center`, or `Widget.Right`. The
+default is `Value.const Widget.Left`.  Use `Value.from_model` to change alignment without replacing
+the widget.
+
+Alignment does not increase the label's requested width. Give the label enough space to see the
+difference.  For example, a column gives its labels the available width.
+
+In BUI v0.6.0, an icon with nonempty text supports left or centered group alignment.  `Widget.Right`
+with an icon behaves like `Widget.Left`. A label with only an icon stays centered for all three
+values.
 
 ## Tooltips
 
