@@ -156,6 +156,9 @@ from the items first, then the native tree frees them.
 If native input changes tabs, the C stubs clear focus in the old page before they queue the
 selection. A key that arrives in the same native batch cannot edit the hidden page.
 
+When input selects a radio button, the C stubs clear its siblings before they queue the choice.  The
+next click can select a different button without waiting for the OCaml update.
+
 In v0.6.0, a drag across native panel headers can change their state without a change event for each
 panel. `Widget.panel` uses a native button and box instead. Its header sends a toggle request, and
 the binding reads the body's visibility from the final model of the batch.

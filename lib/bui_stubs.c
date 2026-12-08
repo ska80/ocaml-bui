@@ -35,6 +35,7 @@ enum subscription {
     ON_FILE_RESULT,
     ON_FILE_RESULTS,
     ON_SCROLL_REQUEST,
+    ON_RADIO_PICK,
     SUBSCRIPTION_COUNT
 };
 
@@ -1129,6 +1130,26 @@ static void emit(void* data, BKNode* node, int kind, void* ref, double a, double
             event.row = row;
             text      = BK_strs_get(node, "items", row);
         }
+    } else if (l->ids[ON_RADIO_PICK] >= 0) {
+        if (a == 0) {
+            /* Native undo can clear a single radio, but a group needs a selection. */
+            BK_set_num(node, "value", 1);
+            return;
+        }
+        BKNode* group = BK_node_parent(node);
+        if (a != 1 || !group) {
+            return;
+        }
+        /* Keep the native choices exclusive before another click can reach them. */
+        const int count = BK_node_child_count(group);
+        for (int i = 0; i < count; ++i) {
+            BKNode* sibling = BK_node_child(group, i);
+            if (sibling != node) {
+                BK_set_num(sibling, "value", 0);
+            }
+        }
+        event.tag = EVENT_CLICKED;
+        event.id  = l->ids[ON_RADIO_PICK];
     } else if (l->ids[ON_TREE_SELECT] >= 0) {
         BKTreeItem*              item  = BK_tree_selected(node);
         const struct tree_entry* entry = item ? BK_tree_item_ref(item) : NULL;

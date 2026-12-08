@@ -38,6 +38,7 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | `text_area` | Multiline text value and edit handler, plus optional row count and enabled state | `textarea` |
 | `dropdown` | Label, fixed choices, equality function, selected value, change message, and optional enabled state | `dropdown` |
 | `segmented` | Label, fixed choices, equality function, selected value, change handler, and optional orientation and enabled state | `enum` |
+| `radio_group` | Fixed choices, equality function, selected value, change handler, and optional orientation and enabled state | `radio` in a `column` or `row` |
 | `list_view` | Fixed rows with optional icons, a selected value, handlers for selection and rename, and an optional row count | `list` |
 | `grid_view` | Fixed tiles, optional color or icon previews, a selected value, and handlers for selection and activation | `gridview` |
 | `tree_view` | Tree items with optional icons, a key function, an optional selection, and handlers for selection, rename, and expansion | `tree` |
@@ -325,6 +326,20 @@ function to compare distinct values. Choice labels must be nonempty and distinct
 The default orientation is `Widget.Horizontal`. Pass `~orientation:Widget.Vertical` to stack the
 buttons. Pass `~label:""` to omit the group label. Selecting a different button sends its OCaml
 value. Selecting the same button or changing the value from the model does not send a message.
+
+## Radio groups
+
+`Widget.radio_group` shows a dot beside the selected choice. Pass the same `(value, label)` pairs as
+for `Widget.segmented`. The buttons form a column by default. Pass `~orientation:Widget.Horizontal`
+for a row.
+
+Click a different choice to send its value to `on_change`. A click on the current choice sends no
+message. The group keeps exactly one choice selected, even when several clicks arrive in one native
+batch.
+
+Use `Value.from_model` to let the model accept or reject a selection. A model change does not send a
+message. Native undo does not clear the group. If the application needs to undo a selection, keep
+that history in the model.
 
 ## List views
 

@@ -1,4 +1,4 @@
-/* Resize a named X11 test window or send it close and focus events. */
+/* Resize a named X11 test window or send it input and window events. */
 #include <X11/Xlib.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -66,14 +66,33 @@ static int send_focus_cycle(Display *display, Window window)
   return 1;
 }
 
-static int parse_dimension(const char *text, unsigned int *dimension)
+static int send_click(Display *display, Window window, unsigned int x, unsigned int y)
+{
+  XEvent event = {0};
+  event.xbutton.type = ButtonPress;
+  event.xbutton.display = display;
+  event.xbutton.window = window;
+  event.xbutton.root = DefaultRootWindow(display);
+  event.xbutton.x = (int)x;
+  event.xbutton.y = (int)y;
+  event.xbutton.button = Button1;
+  event.xbutton.same_screen = True;
+  if (!XSendEvent(display, window, False, ButtonPressMask, &event)) {
+    return 0;
+  }
+  event.xbutton.type = ButtonRelease;
+  event.xbutton.state = Button1Mask;
+  return XSendEvent(display, window, False, ButtonReleaseMask, &event);
+}
+
+static int parse_number(const char *text, int minimum, unsigned int *number)
 {
   char *end;
   const long pixels = strtol(text, &end, 10);
-  if (end == text || *end || pixels < 1 || pixels > 4096) {
+  if (end == text || *end || pixels < minimum || pixels > 4096) {
     return 0;
   }
-  *dimension = (unsigned int)pixels;
+  *number = (unsigned int)pixels;
   return 1;
 }
 
@@ -98,9 +117,12 @@ int main(int argc, char **argv)
   }
   const int close_request = strcmp(argv[1], "close") == 0;
   const int resize = strcmp(argv[1], "resize") == 0;
-  unsigned int width = 0, height = 0;
-  if (resize) {
-    if (argc != 5 || !parse_dimension(argv[3], &width) || !parse_dimension(argv[4], &height)) {
+  const int click = strcmp(argv[1], "click") == 0;
+  unsigned int first = 0, second = 0;
+  if (resize || click) {
+    const int minimum = resize ? 1 : 0;
+    if (argc != 5 || !parse_number(argv[3], minimum, &first) ||
+        !parse_number(argv[4], minimum, &second)) {
       return 2;
     }
   } else if (argc != 3 || (!close_request && strcmp(argv[1], "focus-cycle"))) {
@@ -122,7 +144,9 @@ int main(int argc, char **argv)
 
   int sent;
   if (resize) {
-    sent = resize_window(display, window, width, height);
+    sent = resize_window(display, window, first, second);
+  } else if (click) {
+    sent = send_click(display, window, first, second);
   } else {
     sent = close_request ? send_close(display, window) : send_focus_cycle(display, window);
   }

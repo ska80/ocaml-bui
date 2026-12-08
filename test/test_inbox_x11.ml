@@ -138,6 +138,44 @@ let test_window_size helper =
     view;
   assert !finished
 
+let test_radio_batch helper =
+  let title = Printf.sprintf "BUI radio batch test %d" (Unix.getpid ()) in
+  let saved = ref None in
+  let finished = ref false in
+  let on_ready inbox =
+    saved := Some inbox;
+    assert (Inbox.post inbox `Send)
+  in
+  let update ((selected, seen) as model) = function
+    | `Send ->
+        (* The first turn lays out the radios. Queue the clicks for the next turn. *)
+        List.iter
+          (fun y ->
+            send_window_event ~args:[ "12"; string_of_int y ] helper "click" title)
+          [ 32; 10; 32 ];
+        assert (Inbox.post (Option.get !saved) `Check);
+        App.Continue model
+    | `Pick choice -> App.Continue (choice, choice :: seen)
+    | `Check ->
+        let ordered = List.rev seen in
+        if selected <> 2 || ordered <> [ 2; 1; 2 ] then
+          failwith
+            (Printf.sprintf "Expected radio picks [2, 1, 2], got [%s]"
+               (String.concat ", " (List.map string_of_int ordered)));
+        finished := true;
+        App.Quit
+  in
+  let view =
+    Widget.radio_group ~equal:Int.equal
+      ~choices:[ (1, "First"); (2, "Second") ]
+      ~value:(Value.from_model fst)
+      ~on_change:(fun choice -> `Pick choice)
+      ()
+  in
+  App.run ~gpu:false ~title ~width:320 ~height:80 ~init:(1, []) ~update
+    ~on_ready view;
+  assert !finished
+
 let test_window_close helper =
   let title suffix =
     Printf.sprintf "BUI %s close test %d" suffix (Unix.getpid ())
@@ -270,6 +308,7 @@ let () =
     | _ -> failwith "Run this test with the @runtest-x11 target"
   in
   test_window_size helper;
+  test_radio_batch helper;
   test_window_close helper;
   test_window_focus helper;
   run_session ~fail_on_finish:false;
@@ -280,4 +319,4 @@ let () =
       List.fold_left (run_shutdown_case helper) !previous
         [ Quit; Update_error; Native_close ]
   done;
-  print_endline "BUI X11 window size, close, focus, inbox, and shutdown tests passed"
+  print_endline "BUI X11 window, radio batch, inbox, and shutdown tests passed"

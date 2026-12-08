@@ -1,4 +1,4 @@
 (executables
- (names hello dashboard form notes scroll_list tasks cards preferences inspector palette catalog card_strip outliner image_preview image_file background_image select_files)
+ (names hello dashboard form notes scroll_list tasks cards preferences radio_theme inspector palette catalog card_strip outliner image_preview image_file background_image select_files)
  (libraries bui)
  (modes exe byte))

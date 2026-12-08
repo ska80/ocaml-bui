@@ -367,6 +367,18 @@ module Widget : sig
       different button sends its value to [on_change]. A selection from the
       model does not send a message. *)
 
+  val radio_group :
+    ?enabled:('model, bool) Value.t -> ?orientation:orientation ->
+    equal:('choice -> 'choice -> bool) -> choices:('choice * string) list ->
+    value:('model, 'choice) Value.t -> on_change:('choice -> 'msg) -> unit ->
+    ('model, 'msg) element
+  (** A fixed, nonempty list of native radio buttons, vertical by default.
+      Values must be distinct under the pure test [equal]. Labels must be
+      nonempty and distinct, and [value] must match one choice. The group
+      keeps exactly one selected button. Clicking another button sends its
+      value. Selecting the same button or changing the value from the model
+      does not send a message. Native undo does not clear the selection. *)
+
   val list_view :
     ?enabled:('model, bool) Value.t -> ?rows:int -> ?icon_of:('item -> Icon.t option) ->
     ?on_rename:('item -> string -> 'msg) -> equal:('item -> 'item -> bool) ->

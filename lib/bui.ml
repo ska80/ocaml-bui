@@ -24,6 +24,7 @@ module Native = struct
     | File_result : string option event_kind
     | File_results : string list option event_kind
     | Scroll_request : (int * float) event_kind
+    | Radio_pick : unit event_kind
     | Window_resize : (int * int) event_kind
     | Window_focus : bool event_kind
 
@@ -751,13 +752,16 @@ module Widget = struct
       failwith ("Bui: The C kit returned an invalid index for " ^ name ^ ".");
     fst choices.(int_of_float i)
 
-  let bind_choice m n ~name ~equal ~kind choices write value on_change =
+  let bind_choice_value m ~name ~equal choices write value =
     let count = Array.length choices in
     let rec index choice i =
       if i = count then invalid (name ^ " selection must match one of its choices.");
       if equal choice (fst choices.(i)) then i else index choice (i + 1)
     in
-    let edited = bind ~equal m value (fun choice -> write (index choice 0)) in
+    bind ~equal m value (fun choice -> write (index choice 0))
+
+  let bind_choice m n ~name ~equal ~kind choices write value on_change =
+    let edited = bind_choice_value m ~name ~equal choices write value in
     listen m n kind (fun i ->
       let choice = choice_at ~name choices i in
       edited choice;
@@ -812,6 +816,28 @@ module Widget = struct
     labelled_choice ?enabled ~vertical:(orientation = Vertical)
       ~kind:"enum" ~name:"Segmented control" ~allow_dash:true
       ~label ~equal ~choices ~value ~on_change ()
+
+  let radio_group ?(enabled = Value.const true) ?(orientation = Vertical)
+      ~equal ~choices ~value ~on_change () =
+    let name = "Radio group" in
+    let choices = check_choices ~name ~equal ~allow_dash:true choices in
+    let kind = match orientation with Horizontal -> "row" | Vertical -> "column" in
+    leaf kind (fun m group ->
+      let radios = Array.map (fun (_, label) ->
+        let radio = Native.node m.runtime.native (Some group) "radio" in
+        Native.set_text radio "label" label;
+        radio) choices in
+      property m enabled (fun enabled ->
+        Array.iter (fun radio -> set_bool radio "enabled" enabled) radios);
+      let select index =
+        Array.iteri (fun i radio -> set_bool radio "value" (i = index)) radios
+      in
+      let edited = bind_choice_value m ~name ~equal choices select value in
+      Array.iteri (fun i radio ->
+        let choice = fst choices.(i) in
+        listen m radio Native.Radio_pick (fun () ->
+          edited choice;
+          on_change choice)) radios)
 
   let choice_icons choices icon_of =
     Option.map (fun choose_icon ->
@@ -1184,6 +1210,7 @@ let to_message : type msg. msg listener -> Native.event -> msg =
   fun (Listen (kind, f)) event ->
     match kind, event with
     | Native.Click, Native.Clicked _ -> f ()
+    | Native.Radio_pick, Native.Clicked _ -> f ()
     | Native.Number_change, Native.Number (_, number) -> f number
     | Native.Tab_change, Native.Number (_, number) -> f number
     | Native.Text_change, Native.Text (_, text) -> f text

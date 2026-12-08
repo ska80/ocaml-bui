@@ -344,6 +344,27 @@ The side tabs use the same page values and contents. Click the user icon for Pro
 icon for Display. Hover over an icon to see its title. The wheel over the icon strip also switches
 pages.
 
+## Choose a theme with radio buttons
+
+Run [`examples/radio_theme.ml`](../examples/radio_theme.ml). Click Dark or Light to change the
+window's theme. The dot moves to the new choice. Click the same choice again to leave it selected.
+
+```sh
+BUI_WINDOW_BACKEND=x11 dune exec ./examples/radio_theme.exe
+```
+
+The model is a `Theme.t`. The `Choose_theme` message stores the choice in the model. Both the radio
+group and `App.run ~theme` read the same value.
+
+```ocaml
+Widget.radio_group ~equal:( = )
+  ~choices:[ (Theme.Dark, "Dark"); (Theme.Light, "Light") ]
+  ~value:(Value.from_model Fun.id)
+  ~on_change:(fun theme -> Choose_theme theme) ()
+```
+
+See [Radio groups](widgets.md#radio-groups) for the selection rules.
+
 ## Collapse inspector sections
 
 Run [`examples/inspector.ml`](../examples/inspector.ml). Open Notes and type into the editor.  Close

@@ -151,10 +151,11 @@ xvfb-run -a dune build --force @runtest-x11
 Xvfb provides an X11 display without a physical screen. If you already have a display without a
 window manager, omit `xvfb-run -a`.
 
-The tests compile a C helper to resize a window and send close requests and focus events. They make
-sure that the initial size and later changes arrive before posted messages. Several changes in one
-turn report only the final size. A layout change or a repeated size does not send another message.
-They also make sure that a resize arrives when no message is waiting in the inbox.
+The tests compile a C helper to resize a window and send clicks, close requests, and focus events.
+They make sure that clicks on different radio buttons keep their order in one native turn.  They
+also make sure that the initial size and later changes arrive before posted messages. Several
+changes in one turn report only the final size. A layout change or a repeated size does not send
+another message.  They also make sure that a resize arrives when no message is waiting in the inbox.
 
 The tests also cover default closing, a close handler that keeps the window open, and repeated focus
 events that do not send duplicate messages. They make sure that background messages wake an idle
