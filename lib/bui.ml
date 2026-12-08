@@ -23,6 +23,7 @@ module Native = struct
     | Tree_expansion : (int * bool) event_kind
     | File_result : string option event_kind
     | File_results : string list option event_kind
+    | Scroll_request : (int * float) event_kind
     | Window_resize : (int * int) event_kind
     | Window_focus : bool event_kind
 
@@ -35,6 +36,7 @@ module Native = struct
     | Expanded of int * int * bool
     | Resized of int * int * int
     | Focused of int * bool
+    | Scroll_requested of int * int * float
   [@@warning "-37"]
 
   external version : unit -> string = "ocaml_bui_version"
@@ -781,6 +783,30 @@ module Widget = struct
 
   type orientation = Horizontal | Vertical
 
+  type scroll_request = Move_to of float | Scroll_units of int | Scroll_pages of int
+
+  let scrollbar ?(enabled = Value.const true) ?(orientation = Vertical)
+      ~range ~on_scroll () =
+    leaf "scrollbar" (fun m n ->
+      set_bool n "vertical" (orientation = Vertical);
+      property m enabled (set_bool n "enabled");
+      property m range (fun (first, last) ->
+        if not (0. <= first && first <= last && last <= 1.) then
+          invalid "Scrollbar fractions must satisfy 0 <= first <= last <= 1.";
+        Native.set_number n "first" first;
+        Native.set_number n "last" last);
+      listen m n Native.Scroll_request (fun (kind, amount) ->
+        let request =
+          match kind with
+          | 0 when 0. <= amount && amount <= 1. -> Move_to amount
+          | (1 | 2) when Float.is_integer amount && float_of_int min_int <= amount
+              && amount < -. (float_of_int min_int) ->
+              let count = int_of_float amount in
+              if kind = 1 then Scroll_units count else Scroll_pages count
+          | _ -> failwith "Bui: The C kit returned an invalid scroll request."
+        in
+        on_scroll request))
+
   let segmented ?enabled ?(orientation = Horizontal) ~label ~equal ~choices
       ~value ~on_change () =
     labelled_choice ?enabled ~vertical:(orientation = Vertical)
@@ -1171,6 +1197,7 @@ let to_message : type msg. msg listener -> Native.event -> msg =
     | Native.File_result, Native.Clicked _ -> f None
     | Native.File_results, Native.Text (_, paths) -> f (Some (String.split_on_char '\000' paths))
     | Native.File_results, Native.Clicked _ -> f None
+    | Native.Scroll_request, Native.Scroll_requested (_, kind, amount) -> f (kind, amount)
     | Native.Window_resize, Native.Resized (_, width, height) -> f (width, height)
     | Native.Window_focus, Native.Focused (_, focused) -> f focused
     | _ -> failwith "Bui: The C kit returned an unexpected event payload."
@@ -1239,7 +1266,7 @@ let dispatch ?inbox state =
     | (Native.Clicked id | Native.Number (id, _) | Native.Text (id, _)
       | Native.Color (id, _) | Native.Rename (id, _, _) | Native.Index (id, _)
       | Native.Expanded (id, _, _) | Native.Resized (id, _, _)
-      | Native.Focused (id, _)) as event ->
+      | Native.Focused (id, _) | Native.Scroll_requested (id, _, _)) as event ->
         match Hashtbl.find state.listeners id with
         | exception Not_found -> drain_native changed
         | listener ->

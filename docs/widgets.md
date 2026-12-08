@@ -13,6 +13,7 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | `grid` | Children arranged in a fixed number of equal-width columns | `grid` |
 | `keyed_grid` | Keyed children and a column count that can follow the model | `grid` |
 | `scroll` | One child and an optional height in standard button heights | `scroll` |
+| `scrollbar` | Visible fractions, a request handler, optional orientation and enabled state | `scrollbar` |
 | `tabs` | A fixed list of pages, a selected value, an equality function, and a change handler | `tabs` |
 | `side_tabs` | Like `tabs`, with an icon for each page | `sidetabs` |
 | `panel` | A title, a function that reads the open state, a toggle message, and one body | `column`, `button`, `box` |
@@ -120,6 +121,20 @@ BUI keeps the scroll position and shows a scrollbar when the child is taller tha
 inner scroll view passes wheel input to its parent when it reaches the end in that direction.
 Scrolling does not send a position message. The child stays mounted and can still send its own
 messages, such as a click or slider change.
+
+## Stand-alone scrollbars
+
+Use `Widget.scrollbar` when the application controls which part of its content to show. The thumb
+marks the visible part. Pass its first and last fractions in `~range`, with `0 <= first <= last <=
+1`. The bar is vertical by default. Use `Widget.Horizontal` for a horizontal bar.
+
+Dragging the thumb or clicking the track sends `Move_to` with a requested first fraction. The wheel
+sends `Scroll_units` with a signed count. Positive counts move toward the end of the content.
+`Scroll_pages` is part of the native request format, but the v0.6.0 scrollbar does not send it.
+
+The bar does not move the content or change its own range. Use `update` to handle a request. Pass
+`Value.from_model` to display the new range. Use [a scroll view](#scroll-views) if BUI needs to
+scroll a child for you.
 
 ## Tabs
 

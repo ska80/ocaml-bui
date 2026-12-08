@@ -201,6 +201,28 @@ in
 Widget.scroll ~height_units:8 (Widget.column ~spacing:4 rows)
 ```
 
+## Scroll a row of cards
+
+Run [`examples/card_strip.ml`](../examples/card_strip.ml) to see four cards at a time. Drag the
+horizontal scrollbar or click its track to move through the cards. Use the wheel over the bar to
+move by one card per notch.
+
+```sh
+BUI_WINDOW_BACKEND=x11 dune exec ./examples/card_strip.exe
+```
+
+The model holds the first visible card's index. The `range` function describes the visible four
+cards as a fraction of the full strip. The bar sends `Scroll request` to `update`, which changes
+that index. A keyed row keeps the cards that remain visible.
+
+```ocaml
+Widget.scrollbar ~orientation:Widget.Horizontal ~range:(Value.from_model range)
+  ~on_scroll:(fun request -> Scroll request) ()
+```
+
+The bar never scrolls the row itself. See [Stand-alone
+scrollbars](widgets.md#stand-alone-scrollbars) for the request types.
+
 ## Change a task list
 
 Run [`examples/tasks.ml`](../examples/tasks.ml). Type a title in a task row. Use Add task and Remove

@@ -34,6 +34,7 @@ enum subscription {
     ON_TREE_EXPANSION,
     ON_FILE_RESULT,
     ON_FILE_RESULTS,
+    ON_SCROLL_REQUEST,
     SUBSCRIPTION_COUNT
 };
 
@@ -46,7 +47,8 @@ enum event_tag {
     EVENT_INDEX,
     EVENT_EXPANDED,
     EVENT_RESIZED,
-    EVENT_FOCUSED
+    EVENT_FOCUSED,
+    EVENT_SCROLL_REQUESTED
 };
 
 struct tree_entry {
@@ -1038,7 +1040,8 @@ static void emit(void* data, BKNode* node, int kind, void* ref, double a, double
     }
 
     if (!node || (kind != BK_EV_CLICK && kind != BK_EV_CHANGE && kind != BK_EV_SUBMIT &&
-                  kind != BK_EV_RENAME && kind != BK_EV_ACTIVATE && kind != BK_EV_TOGGLE)) {
+                  kind != BK_EV_RENAME && kind != BK_EV_ACTIVATE && kind != BK_EV_TOGGLE &&
+                  kind != BK_EV_SCROLL)) {
         return;
     }
     struct listener* l = BK_node_ref(node);
@@ -1055,6 +1058,15 @@ static void emit(void* data, BKNode* node, int kind, void* ref, double a, double
         event.tag            = EVENT_NUMBER;
         event.id             = l->ids[ON_GRID_ACTIVATE];
         event.payload.number = a;
+    } else if (kind == BK_EV_SCROLL) {
+        /* The kit uses 0 for moveto, 1 for units, and 2 for pages. */
+        if (a != 0 && a != 1 && a != 2) {
+            return;
+        }
+        event.tag            = EVENT_SCROLL_REQUESTED;
+        event.id             = l->ids[ON_SCROLL_REQUEST];
+        event.row            = (int)a;
+        event.payload.number = b;
     } else if (kind == BK_EV_SUBMIT) {
         const bool   multiple = l->ids[ON_FILE_RESULTS] >= 0;
         const intnat file_id  = l->ids[multiple ? ON_FILE_RESULTS : ON_FILE_RESULT];
@@ -1200,8 +1212,8 @@ CAMLprim value ocaml_bui_next_event(value handle) {
             payload = caml_copy_double(event.payload.number);
         }
 
-        if (event.tag == EVENT_RENAME) {
-            block           = caml_alloc_small(3, EVENT_RENAME);
+        if (event.tag == EVENT_RENAME || event.tag == EVENT_SCROLL_REQUESTED) {
+            block           = caml_alloc_small(3, event.tag);
             Field(block, 1) = Val_int(event.row);
             Field(block, 2) = payload;
         } else {

@@ -340,6 +340,21 @@ module Widget : sig
 
   type orientation = Horizontal | Vertical
 
+  type scroll_request = Move_to of float | Scroll_units of int | Scroll_pages of int
+  (** [Move_to] requests a new first fraction. Positive unit and page
+      counts request movement toward the end. The application decides how
+      far a unit or page moves its content. *)
+
+  val scrollbar :
+    ?enabled:('model, bool) Value.t -> ?orientation:orientation ->
+    range:('model, float * float) Value.t -> on_scroll:(scroll_request -> 'msg) ->
+    unit -> ('model, 'msg) element
+  (** A stand-alone scrollbar, vertical by default. The range gives the
+      first and last visible fractions of the content. It must satisfy
+      [0 <= first <= last <= 1]. Input sends requests to [on_scroll] but
+      does not move content or change the range. Use {!Value.from_model}
+      to move the thumb when the model accepts a request. *)
+
   val segmented :
     ?enabled:('model, bool) Value.t -> ?orientation:orientation -> label:string ->
     equal:('choice -> 'choice -> bool) -> choices:('choice * string) list ->
