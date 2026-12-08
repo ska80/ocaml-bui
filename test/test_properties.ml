@@ -1270,6 +1270,178 @@ let histogram_refreshes =
             values frames);
       true)
 
+module Popover_lifecycle = struct
+  type model = {
+    present : bool;
+    visible : bool;
+    enabled : bool;
+    accept : bool;
+    checked : bool;
+    changes : bool list;
+  }
+
+  type action =
+    | Toggle_popup
+    | Toggle_child
+    | Escape_popup
+    | Outside
+    | Set_present of bool
+    | Set_visible of bool
+    | Set_enabled of bool
+    | Set_accept of bool
+    | Set_checked of bool
+
+  let show = function
+    | Toggle_popup -> "Toggle popup"
+    | Toggle_child -> "Toggle child"
+    | Escape_popup -> "Escape"
+    | Outside -> "Click outside"
+    | Set_present b -> Printf.sprintf "Present %b" b
+    | Set_visible b -> Printf.sprintf "Visible %b" b
+    | Set_enabled b -> Printf.sprintf "Enabled %b" b
+    | Set_accept b -> Printf.sprintf "Accept %b" b
+    | Set_checked b -> Printf.sprintf "Checked %b" b
+
+  let configure model = function
+    | Set_present present -> { model with present }
+    | Set_visible visible -> { model with visible }
+    | Set_enabled enabled -> { model with enabled }
+    | Set_accept accept -> { model with accept }
+    | Set_checked checked -> { model with checked }
+    | Toggle_popup | Toggle_child | Escape_popup | Outside -> assert false
+
+  let ready model = model.present && model.visible && model.enabled
+
+  let update model = function
+    | `Configure action -> App.Continue (configure model action)
+    | `Changed checked ->
+        App.Continue
+          {
+            model with
+            checked = (if model.accept then checked else model.checked);
+            changes = checked :: model.changes;
+          }
+
+  let print model =
+    Printf.sprintf
+      "present=%b visible=%b enabled=%b accept=%b checked=%b changes=%s"
+      model.present model.visible model.enabled model.accept model.checked
+      (Print.list Print.bool model.changes)
+
+  let property =
+    let action =
+      [
+        (4, Gen.return Toggle_popup);
+        (5, Gen.return Toggle_child);
+        (2, Gen.return Escape_popup);
+        (1, Gen.return Outside);
+        (1, Gen.map (fun b -> Set_present b) Gen.bool);
+        (1, Gen.map (fun b -> Set_visible b) Gen.bool);
+        (1, Gen.map (fun b -> Set_enabled b) Gen.bool);
+        (1, Gen.map (fun b -> Set_accept b) Gen.bool);
+        (1, Gen.map (fun b -> Set_checked b) Gen.bool);
+      ]
+      |> List.concat_map (fun (weight, generator) ->
+          List.init weight (fun _ -> generator))
+      |> Gen.oneof
+    in
+    let input = Gen.list_size (Gen.int_range 0 48) action in
+    Test.make
+      ~name:"Popover lifecycle preserves model values and child event order"
+      ~count:150 ~print:(Print.list show) input (fun actions ->
+        let initial =
+          {
+            present = true;
+            visible = true;
+            enabled = true;
+            accept = true;
+            checked = false;
+            changes = [];
+          }
+        in
+        let state = Value.from_model Fun.id in
+        let view =
+          Widget.keyed_column ~padding:0 ~spacing:0
+            ~keys:(fun m -> if m.present then [ "tools" ] else [])
+            ~item:(fun _ ->
+              Widget.popover ~text:"Tools"
+                ~enabled:(Value.map (fun m -> m.enabled) state)
+                (Widget.checkbox ~label:"Checked"
+                   ~value:(Value.map (fun m -> m.checked) state)
+                   ~on_change:(fun checked -> `Changed checked)
+                   ())
+              |> Widget.visible (Value.map (fun m -> m.visible) state))
+            ()
+        in
+        Offscreen.with_view ~width:320 ~height:200 ~init:initial ~update view
+          (fun t ->
+            let step (model, opened) action =
+              let expected, opened =
+                match action with
+                | Toggle_popup ->
+                    Offscreen.click t ~x:12 ~y:10;
+                    (model, (not opened) && ready model)
+                | Toggle_child ->
+                    Offscreen.click t ~x:20 ~y:38;
+                    if opened then
+                      let checked = not model.checked in
+                      ( {
+                          model with
+                          checked =
+                            (if model.accept then checked else model.checked);
+                          changes = checked :: model.changes;
+                        },
+                        true )
+                    else (model, false)
+                | Escape_popup ->
+                    Offscreen.keys t [ Escape ];
+                    (model, false)
+                | Outside ->
+                    Offscreen.click t ~x:300 ~y:180;
+                    (model, false)
+                | Set_present _ | Set_visible _ | Set_enabled _ | Set_accept _
+                | Set_checked _ ->
+                    assert (
+                      App.Inbox.post (Offscreen.inbox t) (`Configure action));
+                    Offscreen.flush t;
+                    let model = configure model action in
+                    (model, opened && ready model)
+              in
+              check_equal (show action) print expected (Offscreen.model t);
+              (expected, opened)
+            in
+            (* Fixed probes ensure every run covers mounted and remounted bodies.
+             The generated middle can shrink independently. *)
+            let prefix =
+              [
+                Toggle_popup;
+                Toggle_child;
+                Escape_popup;
+                Set_checked true;
+                Toggle_popup;
+                Toggle_child;
+                Set_present false;
+                Set_present true;
+              ]
+            in
+            let suffix =
+              [
+                Set_present true;
+                Set_visible true;
+                Set_enabled true;
+                Set_accept true;
+                Escape_popup;
+                Toggle_popup;
+                Toggle_child;
+                Set_present false;
+                Toggle_child;
+              ]
+            in
+            ignore
+              (List.fold_left step (initial, false) (prefix @ actions @ suffix)));
+        true)
+end
+
 let () =
   QCheck_base_runner.run_tests_main
     [
@@ -1295,4 +1467,5 @@ let () =
       boolean_controls;
       direction_drags;
       histogram_refreshes;
+      Popover_lifecycle.property;
     ]

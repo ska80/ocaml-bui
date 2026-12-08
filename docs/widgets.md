@@ -408,10 +408,11 @@ field is editing, Escape ends that edit before it closes the popup.  Opening and
 messages. Controls inside the body send their usual messages and do not automatically close it.
 
 The body stays mounted while closed. Native edits survive reopening, and model-dependent properties
-still update while hidden.  Keyed layouts inside the body can change their children without
-replacing the button.  Hiding, disabling, or removing the button closes its popups and clears
-keyboard focus from the body.  Removing the button discards its native state. If a keyed button
-returns, it gets a new body.
+still update while hidden. You can reuse one body description in several popovers. Each use mounts
+separate native controls.  Keyed layouts inside the body can change their children without replacing
+the button.  Hiding, disabling, or removing the button closes its popups and clears keyboard focus
+from the body.  Removing the button discards its native state. If a keyed button returns, it gets a
+new body.
 
 Use `Widget.menu_button` for a list of actions instead of a body with controls.
 

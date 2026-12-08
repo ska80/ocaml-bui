@@ -56,6 +56,27 @@ let test_editor_persistence () =
       Offscreen.keys t [ End; Text "y" ];
       assert (Offscreen.model t = [ "xy"; "x" ]))
 
+let test_reused_body () =
+  let body = editor () in
+  let view =
+    W.column ~spacing:0
+      [ W.popover ~text:"First" body; W.popover ~text:"Second" body ]
+  in
+  with_view []
+    (fun seen (`Edit text) -> App.Continue (text :: seen))
+    view
+    (fun t ->
+      open_popover t;
+      click_body t;
+      Offscreen.keys t [ Text "x"; Enter; Escape ];
+      Offscreen.click t ~x:12 ~y:30;
+      Offscreen.click t ~x:20 ~y:58;
+      Offscreen.keys t [ Text "y"; Enter; Escape ];
+      open_popover t;
+      click_body t;
+      Offscreen.keys t [ End; Text "z" ];
+      assert (Offscreen.model t = [ "xz"; "y"; "x" ]))
+
 let test_hidden_model_update () =
   let view =
     W.popover ~text:"Edit"
@@ -185,6 +206,7 @@ let test_nested_menu_teardown () =
 let () =
   test_button_and_closing ();
   test_editor_persistence ();
+  test_reused_body ();
   test_hidden_model_update ();
   test_remove_open_editor ();
   test_hide_and_disable ();
