@@ -958,6 +958,15 @@ module Widget = struct
         let native_items = pack true items in
         Native.menu_items n native_items !action_count)
 
+  let popover ?(enabled = Value.const true) ?icon ~text body =
+    text_line text;
+    let install m n =
+      Native.set_text n "text" text;
+      Icon.install n icon;
+      property m enabled (set_bool n "enabled")
+    in
+    element (node_spec "popover" install (Fixed [ spec body ]))
+
   let menu_bar ?status ~menus () =
     if menus = [] then invalid "A menu bar must contain a menu.";
     let titles = Hashtbl.create (List.length menus) in

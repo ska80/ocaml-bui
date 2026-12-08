@@ -118,6 +118,17 @@ batch returns. No shortcut calls application code from inside BUI. Native menu a
 message queue. The binding keeps their native indices until BUI frees both the button and its
 popups.
 
+## Popover ownership
+
+A popover button owns its body for the session. The body stays mounted while closed.  When the popup
+opens, BUI borrows the body and temporarily changes its native parent.  Closing the popup returns
+the body to its button without freeing it.  The binding keeps the same OCaml child descriptions and
+listeners throughout this change.
+
+Removing the button closes its popups before BUI frees the body. The binding clears listeners from
+the owned tree before native teardown. Native input messages reach `update` before a posted removal
+in the same batch.
+
 ## Themes
 
 A theme is a preset that controls how widgets look. `Theme.Dark` and `Theme.Light` select the

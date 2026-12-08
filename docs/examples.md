@@ -122,6 +122,27 @@ Ctrl+R. See [Menu buttons](widgets.md#menu-buttons) for menu navigation.
 The Dashboard uses `App.run ~on_focus_change:(fun focused -> Focus focused)`. Switch to another
 window to see Not focused in the status text. Returning to the Dashboard shows Focused.
 
+## Put settings in a popover
+
+Run [`examples/quick_settings.ml`](../examples/quick_settings.ml) to edit a title, grid state, and
+opacity inside a popup.  Open Settings to show the controls. Changes update the label above the
+button through the model.  Click outside the popup to close it. Reopen Settings to continue with the
+same values.
+
+```sh
+BUI_WINDOW_BACKEND=x11 dune exec ./examples/quick_settings.exe
+```
+
+The body is an ordinary column of widgets. The popover keeps it mounted while closed.  Its child
+controls send the same typed messages as controls outside the popup.
+
+```ocaml
+Widget.popover ?icon:(Icon.of_name "PREFERENCES") ~text:"Settings" settings
+```
+
+Escape ends a text edit before it closes the popup. See [Popovers](widgets.md#popovers) for lifetime
+and input rules.
+
 ## Add a text field and a dropdown
 
 Run [`examples/form.ml`](../examples/form.ml) to preview an image file name. Type a name and pick

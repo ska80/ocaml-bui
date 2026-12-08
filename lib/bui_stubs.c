@@ -307,6 +307,15 @@ CAMLprim value ocaml_bui_node(value handle, value parent, value kind) {
         caml_failwith("Bui: The C kit could not create a widget.");
     }
 
+    /* The binding mounts its own single body below a popover button. Remove
+       the kit's empty default column before attaching declarative children. */
+    if (strcmp(kind_name, "popover") == 0) {
+        BKNode* body = BK_node_child(node, 0);
+        if (body) {
+            BK_node_free(body);
+        }
+    }
+
     if (Is_block(parent)) {
         if (!BK_node_add(Node_val(Field(parent, 0)), node, -1)) {
             BK_node_free(node);

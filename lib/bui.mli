@@ -395,6 +395,18 @@ module Widget : sig
       icon appears on the button. Use [Menu.action] and [Menu.submenu] to set
       icons on entries. *)
 
+  val popover :
+    ?enabled:('model, bool) Value.t ->
+    ?icon:Icon.t ->
+    text:string ->
+    ('model, 'msg) element ->
+    ('model, 'msg) element
+  (** A native popup button with one persistent body. Use a container for
+      several controls. Clicking the button opens the body. Escape or an outside
+      click closes it. Children keep their values while closed and still read
+      model-dependent properties. Opening and closing send no messages. Child
+      controls send their usual messages. *)
+
   val menu_bar :
     ?status:('model, string) Value.t ->
     menus:(string * 'msg Menu.t list) list ->

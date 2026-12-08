@@ -21,6 +21,7 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | `separator` | No parameters apart from `()` | `separator` |
 | `button` | Text, a message to send on click, an optional icon, and optional enabled state | `button` |
 | `menu_button` | Text, a fixed list of menu entries, and an optional icon | `menubutton` |
+| `popover` | Button text, one persistent body, and optional icon and enabled state | `popover` |
 | `menu_bar` | Titled menus and optional status text | `menubar`, `menubutton` |
 | `checkbox` | Label, `bool` value, `bool`-to-message function, and optional enabled state | `checkbox` |
 | `toggle` | Label, `bool` value, change handler, and optional enabled state and icons | `toggle` |
@@ -376,6 +377,24 @@ but does not create or overwrite the file. The application decides how to write 
 
 The browser does not save bookmarks or recent directories. Its native commands can still create
 folders and rename files. It requires a C kit built with `BUI_FILEBROWSER` enabled.
+
+## Popovers
+
+A popover is a popup that holds controls. `Widget.popover ~text body` displays a native button with
+one persistent body.  Use a container such as `Widget.column` for several controls. Pass `~icon` for
+a button icon and `~enabled` to control input.
+
+Click the button to open the body. Click outside the popup or press Escape to close it.  If a text
+field is editing, Escape ends that edit before it closes the popup.  Opening and closing do not send
+messages. Controls inside the body send their usual messages and do not automatically close it.
+
+The body stays mounted while closed. Native edits survive reopening, and model-dependent properties
+still update while hidden.  Keyed layouts inside the body can change their children without
+replacing the button.  Hiding, disabling, or removing the button closes its popups and clears
+keyboard focus from the body.  Removing the button discards its native state. If a keyed button
+returns, it gets a new body.
+
+Use `Widget.menu_button` for a list of actions instead of a body with controls.
 
 ## Menu buttons
 
