@@ -142,8 +142,9 @@ event. A later edit cannot change a message that is already queued. Dispatch cop
 OCaml string. The stubs also copy every chosen file path before native input can replace the
 selection. The binding builds the path list after BUI returns. Cancellation has no path.  Buttons
 and numeric events do not use the text buffer. For a swatch edit, the stubs store the four color
-channels in the event itself. Each drag event keeps its own color. A list rename records the row
-index and copies the new label before BUI can change it again.
+channels in the event itself. Each drag event keeps its own color. A direction edit uses the same
+snapshot buffer, with signed vector coordinates instead of color channels. A list rename records the
+row index and copies the new label before BUI can change it again.
 
 A color ramp event stores the active index and copies all stop positions and colors into the
 reusable event buffer. A later drag cannot change an earlier snapshot.

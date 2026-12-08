@@ -89,6 +89,9 @@ module Native = struct
 
   external set_swatch : node -> Float.Array.t -> unit = "ocaml_bui_set_swatch"
 
+  external set_direction : node -> Float.Array.t -> unit
+    = "ocaml_bui_set_direction"
+
   external set_ramp : node -> Float.Array.t -> int -> unit
     = "ocaml_bui_set_ramp"
 
@@ -304,6 +307,36 @@ module Color = struct
     if not (Float.Array.for_all valid channels) then
       failwith "Bui: The C kit returned an invalid color.";
     channels
+end
+
+module Direction = struct
+  type t = Float.Array.t
+
+  let make ~x ~y ~z =
+    if not (Float.is_finite x && Float.is_finite y && Float.is_finite z) then
+      invalid "Direction coordinates must be finite.";
+    (* Scale first so normalization handles both huge and tiny inputs. *)
+    let scale = max (abs_float x) (max (abs_float y) (abs_float z)) in
+    if scale = 0. then invalid "A direction must not be the zero vector.";
+    let x = x /. scale and y = y /. scale and z = z /. scale in
+    let length = sqrt ((x *. x) +. (y *. y) +. (z *. z)) in
+    let channel v = Int32.float_of_bits (Int32.bits_of_float (v /. length)) in
+    Float.Array.of_list [ channel x; channel y; channel z; 1. ]
+
+  let coordinates direction =
+    let get = Float.Array.get direction in
+    (get 0, get 1, get 2)
+
+  let equal (left : t) (right : t) = left = right
+
+  let of_native data =
+    let valid v = Float.is_finite v && v >= -1. && v <= 1. in
+    if Float.Array.length data <> 4 || not (Float.Array.for_all valid data) then
+      failwith "Bui: The C kit returned an invalid direction.";
+    let x, y, z = coordinates data in
+    if abs_float ((x *. x) +. (y *. y) +. (z *. z) -. 1.) > 1e-5 then
+      failwith "Bui: The C kit returned a non-unit direction.";
+    data
 end
 
 module Ramp = struct
@@ -1353,6 +1386,17 @@ module Widget = struct
             let color = Color.of_native channels in
             edited color;
             on_change color))
+
+  let direction ?(enabled = Value.const true) ~value ~on_change () =
+    leaf "normal" (fun m n ->
+        property m enabled (set_bool n "enabled");
+        let edited =
+          bind ~equal:Direction.equal m value (Native.set_direction n)
+        in
+        listen m n Native.Color_change (fun data ->
+            let direction = Direction.of_native data in
+            edited direction;
+            on_change direction))
 
   let color_ramp ?(enabled = Value.const true) ~value ~on_change () =
     leaf "ramp" (fun m n ->

@@ -479,6 +479,21 @@ CAMLprim value ocaml_bui_set_swatch(value node, value color) {
     return Val_unit;
 }
 
+CAMLprim value ocaml_bui_set_direction(value node, value data) {
+    if (Wosize_val(data) / Double_wosize != 4) {
+        caml_invalid_argument("Bui: Invalid direction coordinates.");
+    }
+    float direction[4];
+    for (int i = 0; i < 4; ++i) {
+        direction[i] = (float)Double_flat_field(data, i);
+    }
+    /* Unlike swatches, normal nodes keep the signs of their coordinates. */
+    if (!BK_set_color(Node_val(node), "value", direction)) {
+        caml_failwith("Bui: The C kit refused the direction.");
+    }
+    return Val_unit;
+}
+
 CAMLprim value ocaml_bui_set_ramp(value node, value data, value active) {
     const mlsize_t fields = Wosize_val(data) / Double_wosize;
     const mlsize_t count  = fields / RAMP_FIELDS;

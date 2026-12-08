@@ -499,6 +499,27 @@ Widget.curve ~value:(Value.from_model Fun.id)
 
 See [Curves](widgets.md#curves) for coordinate limits and the native insertion quirk.
 
+## Choose a light direction
+
+Run [`examples/lighting.ml`](../examples/lighting.ml) to choose a direction with a shaded sphere.
+Drag over the sphere to move the light direction. The label shows its x, y, and z coordinates.  Flip
+depth reverses the z coordinate from the model. Reset restores the starting direction.
+
+```sh
+BUI_WINDOW_BACKEND=x11 dune exec ./examples/lighting.exe
+```
+
+The model holds a `Direction.t`. Each `Aim direction` message stores a snapshot from native input.
+The widget and the label read the same model.
+
+```ocaml
+Widget.direction ~value:(Value.from_model Fun.id)
+  ~on_change:(fun direction -> Aim direction) ()
+```
+
+Dragging chooses the front hemisphere. Flip depth also demonstrates a model value on the back
+hemisphere.  See [Directions](widgets.md#directions) for coordinate rules and normalization.
+
 ## Show a tonal distribution
 
 Run [`examples/tonal_distribution.ml`](../examples/tonal_distribution.ml) to display simulated

@@ -50,6 +50,19 @@ module Color : sig
   val equal : t -> t -> bool
 end
 
+module Direction : sig
+  type t
+  (** An immutable unit vector with signed x, y, and z coordinates. *)
+
+  val make : x:float -> y:float -> z:float -> t
+  (** Normalize finite coordinates to length one, then round to BUI's single
+      precision. Reject the zero vector. *)
+
+  val coordinates : t -> float * float * float
+
+  val equal : t -> t -> bool
+end
+
 module Ramp : sig
   type t
   (** An immutable color ramp, with stop positions, colors, and an active stop.
@@ -672,6 +685,17 @@ module Widget : sig
       writes clear the native selection. In BUI v0.6.0, insertion near the curve
       can use a different height from the visible curve. Drag the new point to
       place it, or Ctrl+click away from the curve to use the pointer height. *)
+
+  val direction :
+    ?enabled:('model, bool) Value.t ->
+    value:('model, Direction.t) Value.t ->
+    on_change:(Direction.t -> 'msg) ->
+    unit ->
+    ('model, 'msg) element
+  (** A native direction sphere. Click or drag to choose a direction with
+      nonnegative z. Positive x points right and positive y points up. Model
+      values can use either sign of z. Each edit sends a snapshot. Model updates
+      do not send messages. *)
 
   val histogram : ('model, Histogram.t) Value.t -> ('model, 'msg) element
   (** A read-only native histogram. Model updates can change the bin count and

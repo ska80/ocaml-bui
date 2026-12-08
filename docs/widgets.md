@@ -30,6 +30,7 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | `swatch` | Label, `Color.t` value, color change handler, and optional enabled state | `swatch` |
 | `color_ramp` | `Ramp.t` value, change handler, and optional enabled state | `ramp` |
 | `curve` | Single-channel `Curve.t` value, change handler, and optional enabled state | `curve` |
+| `direction` | A `Direction.t` value, change handler, and optional enabled state | `normal` |
 | `histogram` | A single-channel or RGB `Histogram.t` value | `histogram` |
 | `image` | An `Image.t` value, optional fit mode, and optional size request | `image` |
 | `file_browser` | One file choice or cancellation, with an optional initial directory and filters | `filebrowser` |
@@ -261,6 +262,22 @@ the pointer height.
 Selection alone sends no message. Use `Value.from_model` to accept or reject edits.  A model write
 sends no message and clears the native point selection. Accepting the native value keeps that
 selection.  Use `Curve.points` to read the points and `Curve.equal` to compare two values.
+
+## Directions
+
+A direction is a vector with a length of one. `Direction.make ~x ~y ~z` normalizes finite
+coordinates and rounds them to BUI's single precision.  The zero vector is not a direction and
+raises `Invalid_argument`. Negative coordinates keep their signs.  Use `Direction.coordinates` to
+read x, y, and z, and `Direction.equal` to compare values.
+
+`Widget.direction` displays BUI's shaded sphere. Click or drag to choose a direction.  Positive x
+points right, positive y points up, and positive z points toward the viewer.  Input chooses the
+front hemisphere, where z is nonnegative. Input outside the sphere projects to its rim, where z is
+zero.  The model can supply directions on either hemisphere.
+
+Each input event sends an independent snapshot to `on_change`. Use `Value.from_model` to accept or
+reject edits.  An accepted edit keeps the native value. A model update changes the direction without
+sending a message.  Pass `~enabled` to disable input while keeping the sphere visible.
 
 ## Histograms
 
