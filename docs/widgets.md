@@ -17,7 +17,7 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | `tabs` | A fixed list of pages, a selected value, an equality function, and a change handler | `tabs` |
 | `side_tabs` | Like `tabs`, with an icon for each page | `sidetabs` |
 | `panel` | A title, a function that reads the open state, a toggle message, and one body | `column`, `button`, `box` |
-| `label` | A string `Value.t`, optional alignment and text color, and an optional icon | `label` |
+| `label` | A string `Value.t`, optional alignment, text color, bold state, and icon | `label` |
 | `separator` | No parameters apart from `()` | `separator` |
 | `button` | Text, a message to send on click, an optional icon, and optional enabled state | `button` |
 | `menu_button` | Text, a fixed list of menu entries, and an optional icon | `menubutton` |
@@ -112,6 +112,11 @@ Pass `~color` with a `Color.t` value to set the text color. Use `Value.from_mode
 status-dependent colors.  The color affects text, not an optional icon. BUI rounds its channels to 8
 bits, including alpha for opacity.  An explicit color stays explicit across theme changes. Omit
 `~color` to use the theme's text color.
+
+Pass `~bold` with a boolean `Value.t` to emphasize a label without an icon.  The default is false. A
+model change updates the native font and layout without replacing the widget.  A neighboring editor
+keeps its focus and text. In BUI v0.6.0, labels with icons draw text in the regular font even when
+`~bold` is true.
 
 Alignment does not increase the label's requested width. Give the label enough space to see the
 difference.  For example, a column gives its labels the available width.

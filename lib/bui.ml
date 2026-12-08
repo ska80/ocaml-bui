@@ -932,13 +932,14 @@ module Widget = struct
 
   type text_alignment = Left | Center | Right
 
-  let label ?icon ?color ?(alignment = Value.const Left) text =
+  let label ?icon ?color ?bold ?(alignment = Value.const Left) text =
     leaf "label" (fun m n ->
         Icon.install n icon;
         Option.iter
           (fun color ->
             property ~equal:Color.equal m color (Native.set_label_color n))
           color;
+        Option.iter (fun bold -> property m bold (set_bool n "bold")) bold;
         property m alignment (fun alignment ->
             Native.set_text n "text_align"
               (match alignment with

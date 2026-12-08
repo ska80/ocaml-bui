@@ -2,11 +2,11 @@ open Bui
 module W = Widget
 module V = Value
 
-let render ?icon ?alignment ?color ?theme ?(width = 200) text =
+let render ?icon ?alignment ?color ?bold ?theme ?(width = 200) text =
   Offscreen.with_view ?theme ~width ~height:40 ~init:()
     ~update:(fun () () -> App.Continue ())
     (W.column ~padding:0 ~spacing:0
-       [ W.label ?icon ?alignment ?color (V.const text) ])
+       [ W.label ?icon ?alignment ?color ?bold (V.const text) ])
     Offscreen.rgb
 
 let bounds ~width background pixels =
@@ -200,6 +200,68 @@ let test_color_themes () =
           assert (Bytes.equal expected (Offscreen.rgb t))))
     [ None; Some red ]
 
+let test_bold () =
+  let normal = render "Weight" in
+  let bold = render ~bold:(V.const true) "Weight" in
+  assert (Bytes.equal normal (render ~bold:(V.const false) "Weight"));
+  assert (not (Bytes.equal normal bold));
+  let view =
+    W.column ~padding:0 ~spacing:0
+      [ W.label ~bold:(V.from_model Fun.id) (V.const "Weight") ]
+  in
+  Offscreen.with_view ~width:200 ~height:40 ~init:false
+    ~update:(fun _ bold -> App.Continue bold)
+    view
+    (fun t ->
+      List.iter
+        (fun flag ->
+          assert (App.Inbox.post (Offscreen.inbox t) flag);
+          Offscreen.flush t;
+          assert (Offscreen.model t = flag);
+          assert (Bytes.equal (if flag then bold else normal) (Offscreen.rgb t)))
+        [ true; false; true; true; false ]);
+  let icon =
+    match Icon.of_name "INFO" with
+    | Some icon -> icon
+    | None -> failwith "Missing INFO icon"
+  in
+  (* Native v0.6.0 draws icon labels with the regular font. *)
+  assert (
+    Bytes.equal
+      (render ~icon ~bold:(V.const false) "Weight")
+      (render ~icon ~bold:(V.const true) "Weight"))
+
+let test_bold_keeps_editor () =
+  let view =
+    W.column ~padding:0 ~spacing:0
+      [
+        W.row ~spacing:0
+          [
+            W.label ~bold:(V.from_model fst) (V.const "Heading")
+            |> W.row_weight (V.const 0);
+            W.text_input ~value:(V.const "")
+              ~on_change:(fun text -> `Edit text)
+              ();
+          ];
+      ]
+  in
+  let update (bold, seen) = function
+    | `Bold bold -> App.Continue (bold, seen)
+    | `Edit text -> App.Continue (bold, text :: seen)
+  in
+  Offscreen.with_view ~width:320 ~height:80 ~init:(false, []) ~update view
+    (fun t ->
+      Offscreen.click t ~x:250 ~y:10;
+      Offscreen.keys t [ Text "x" ];
+      assert (App.Inbox.post (Offscreen.inbox t) (`Bold true));
+      Offscreen.flush t;
+      Offscreen.keys t [ Text "y" ];
+      assert (Offscreen.model t = (true, [ "xy"; "x" ]));
+      assert (App.Inbox.post (Offscreen.inbox t) (`Bold false));
+      Offscreen.flush t;
+      Offscreen.keys t [ Text "z" ];
+      assert (Offscreen.model t = (false, [ "xyz"; "xy"; "x" ])))
+
 let () =
   test_positions ();
   test_updates ();
@@ -209,4 +271,6 @@ let () =
   test_icon_colors ();
   test_color_updates ();
   test_color_themes ();
+  test_bold ();
+  test_bold_keeps_editor ();
   print_endline "BUI label tests passed"

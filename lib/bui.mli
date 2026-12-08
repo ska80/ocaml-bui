@@ -388,6 +388,7 @@ module Widget : sig
   val label :
     ?icon:Icon.t ->
     ?color:('model, Color.t) Value.t ->
+    ?bold:('model, bool) Value.t ->
     ?alignment:('model, text_alignment) Value.t ->
     ('model, string) Value.t ->
     ('model, 'msg) element
@@ -398,7 +399,8 @@ module Widget : sig
       [Right]. An icon-only label stays centered. Omit [color] to use the theme
       text color. An explicit color controls text only, not the icon, and
       remains explicit across theme changes. BUI rounds its channels to 8 bits.
-  *)
+      [bold] defaults to false and can follow the model. BUI v0.6.0 does not
+      draw bold text on labels with icons. *)
 
   val separator : unit -> ('model, 'msg) element
 

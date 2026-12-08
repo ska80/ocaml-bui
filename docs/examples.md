@@ -33,8 +33,8 @@ let () =
 ## Align label text
 
 Run [`examples/text_alignment.ml`](../examples/text_alignment.ml) to change a label's horizontal
-alignment.  Choose Left, Center, or Right. The radio buttons update the model, and the label reads
-that alignment.
+alignment. Choose Left, Center, or Right, and select Bold to emphasize the text.  The model stores
+both properties, and the label reads them after each message batch.
 
 ```sh
 dune exec ./examples/text_alignment.exe
@@ -43,7 +43,8 @@ dune exec ./examples/text_alignment.exe
 The box gives the label room to move. BUI draws and aligns the text without replacing the widget.
 
 ```ocaml
-Widget.label ~alignment:(Value.from_model Fun.id) (Value.const "Aligned by BUI")
+Widget.label ~alignment:(Value.from_model (fun m -> m.alignment))
+  ~bold:(Value.from_model (fun m -> m.bold)) (Value.const "Styled by BUI")
 ```
 
 See [Labels](widgets.md#labels) for sizing and the native limits of labels with icons.
