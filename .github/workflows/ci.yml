@@ -58,6 +58,15 @@ jobs:
       - name: Build the pinned BUI C kit
         run: ./scripts/build-bui.sh
 
+      - name: Test the C-only font lifecycle baseline
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -I.bui/prefix/include \
+            test/native_font_baseline.c -L.bui/prefix/lib \
+            -Wl,-rpath,"$PWD/.bui/prefix/lib" -lbui_kit \
+            -o "$RUNNER_TEMP/bui-native-font-baseline"
+          timeout -k 2s 10s "$RUNNER_TEMP/bui-native-font-baseline"
+          timeout -k 2s 10s "$RUNNER_TEMP/bui-native-font-baseline" --resolve-font
+
       - name: Build from the Dune lock directory
         run: |
           dune pkg validate-lockdir

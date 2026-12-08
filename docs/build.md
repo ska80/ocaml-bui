@@ -203,6 +203,49 @@ A worker keeps posting while a window closes after `Quit`, an update exception, 
 request. The tests make sure that pending messages do not reach `update`. They open another window
 and make sure that the old inbox stays closed.
 
+## Investigate a Memcheck font-thread report
+
+Memcheck is Valgrind's memory checker. On Linux, it can report a small "possibly lost" allocation
+from `allocate_dtv`, `pthread_create`, and BUI's `warm_start` during text tests.  This report also
+occurs in C without the OCaml binding.
+
+BUI v0.6.0 starts a font-index worker when it opens the default font. A later named-font lookup
+joins that worker. A program that only uses the default font can exit without that join.  See
+[`gpu_fonts.c` at v0.6.0](https://github.com/ppmpreetham/BUI/blob/v0.6.0/gpu/intern/gpu_fonts.c).
+
+The [C-only baseline](../test/native_font_baseline.c) renders one label and frees its context,
+raster, and tree. Its `--resolve-font` mode then requests a named font before teardown.  The
+requested family does not need to exist. BUI resolves the index and falls back to the default face.
+Neither mode opens a window or changes backend selection. The Linux CI job builds and runs both
+modes.  This diagnostic is separate from `dune runtest`.
+
+After building the C kit, compile the baseline with:
+
+```sh
+prefix=${BUI_KIT_PREFIX:-"$PWD/.bui/prefix"}
+cc -std=c11 -Wall -Wextra -Werror -I"$prefix/include" \
+  test/native_font_baseline.c -L"$prefix/lib" \
+  -Wl,-rpath,"$prefix/lib" -lbui_kit -o /tmp/bui-native-font-baseline
+```
+
+Run both paths under Memcheck:
+
+```sh
+valgrind --leak-check=full --errors-for-leak-kinds=definite --error-exitcode=99 \
+  /tmp/bui-native-font-baseline
+valgrind --leak-check=full --errors-for-leak-kinds=definite --error-exitcode=99 \
+  /tmp/bui-native-font-baseline --resolve-font
+```
+
+On the development host, the first path reports 304 bytes as possibly lost. The second reports none.
+Both report zero definite or indirect leaks and zero memory errors. OCaml tests can report 320 bytes
+with the same font-worker stack.
+
+Compare the stack before classifying a report. This baseline does not explain other allocations or
+errors.  The commands still fail on definite leaks and memory errors. They leave possible leaks
+visible for review.  Do not add a font lookup to application startup solely to hide this report. It
+waits for font indexing.
+
 ## Replay a property test
 
 QCheck2 generates input sequences and makes sure that their results match a small model.  [The
