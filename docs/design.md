@@ -220,8 +220,9 @@ full C kit. The C stubs, native handles, and property names are not part of the 
 
 ### Known limits
 
-- Native Wayland and non-Linux platforms are outside the 1.0 support scope. On a Wayland desktop
-  with XWayland, set `BUI_WINDOW_BACKEND=x11` to use the X11 backend.
+- Native Wayland and non-Linux platforms are outside the 1.0 support scope. The binding leaves
+  backend selection to BUI. On a Wayland desktop with XWayland, set `BUI_WINDOW_BACKEND=x11` if you
+  need the tested X11 backend. This override is optional.
 - BUI can fall back to software rendering if a window requests a GPU. `Offscreen` always draws on
   the CPU.
 - Multiple windows, arbitrary widget replacement, and accessibility extensions are outside 1.0.

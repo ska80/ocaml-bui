@@ -6,6 +6,8 @@
   not Opam.
 - Keep C handles and string property keys out of the public OCaml API.
 - Keep rendering in BUI and deliver typed messages after native input returns.
+- Leave window backend selection to BUI. Do not force a backend in the binding or the standard kit
+  build. Use `BUI_WINDOW_BACKEND` when an explicit runtime override is needed.
 - For each new widget, add a test and update [the examples](docs/examples.md).
 - After implementing changes, format all new or modified project source files, including tests,
   examples, and benchmarks, before running final checks or committing. Use `ocamlformat --inplace`

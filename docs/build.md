@@ -120,6 +120,25 @@ is not in `.bui/prefix/`.
 The Linux CI job runs this test and the X11 tests in a Debian 13 (trixie) container. It downloads
 prebuilt Dune 3.25.0 and uses `dune.lock` to build OCaml 5.5.2 and the package dependencies.
 
+## Missing title bars on GNOME
+
+The binding leaves backend selection to BUI. When the kit includes native Wayland support, BUI
+v0.6.0 prefers Wayland on a Wayland desktop unless its GPU default or `BUI_WINDOW_BACKEND` selects
+X11.
+
+BUI's native Wayland backend does not draw title bars or borders. It requests them from the
+compositor instead.  GNOME does not offer the decoration protocol that this backend uses, so these
+windows appear without a frame.  The C GPU-start test forces X11 internally, and the commands below
+also select X11.  That can make the C tests look different from OCaml examples that use the default
+backend.
+
+If you need window-manager title bars on GNOME, select X11 through XWayland when launching a
+program:
+
+```sh
+BUI_WINDOW_BACKEND=x11 dune exec ./examples/hello.exe
+```
+
 ## Run the native checks
 
 The BUI build script also builds the upstream C example and four C tests. If you have an X11

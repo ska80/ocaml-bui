@@ -1,8 +1,10 @@
 # Examples
 
 Follow the [build guide](build.md) before you run an example. Run the commands from the repository
-root. Dune finds the local kit without extra shell variables. If you run inside a Wayland session
-and use XWayland, set `BUI_WINDOW_BACKEND=x11` to select the tested window host.
+root. Dune finds the local kit without extra shell variables. BUI selects the window backend by
+default.  On a Wayland desktop with XWayland, set `BUI_WINDOW_BACKEND=x11` if you need the tested
+X11 backend.  The override is optional. See [missing title bars on
+GNOME](build.md#missing-title-bars-on-gnome) for decoration limits.
 
 ## Create a label and button
 
