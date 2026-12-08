@@ -51,6 +51,21 @@ module Color : sig
   val equal : t -> t -> bool
 end
 
+module Ramp : sig
+  type t
+  (** An immutable color ramp, with stop positions, colors, and an active stop. *)
+
+  val make : ?active:int -> (float * Color.t) list -> t
+  (** Give 1 to 32 stops. Positions must be finite and in [0, 1]. The ramp
+      rounds positions to BUI's single precision. [active] is an index in
+      the list and defaults to 0. Stops stay in list order even if their
+      positions are not sorted or two stops share a position. *)
+
+  val active : t -> int
+  val stops : t -> (float * Color.t) list
+  val equal : t -> t -> bool
+end
+
 module Image : sig
   type t
   (** An immutable array of pixels. *)
@@ -460,6 +475,14 @@ module Widget : sig
   (** A color sample that opens BUI's picker. [on_change] receives the
       color at each edit. Accepting an edit can leave the picker open.
       Replacing the color from the model closes its picker. *)
+
+  val color_ramp :
+    ?enabled:('model, bool) Value.t -> value:('model, Ramp.t) Value.t ->
+    on_change:(Ramp.t -> 'msg) -> unit -> ('model, 'msg) element
+  (** A native gradient editor. Click to select a stop, drag to move it,
+      use Ctrl+click to add a stop, and press Delete to remove the active
+      stop. [on_change] receives the stop values and active index at the
+      time of each selection or edit. Model updates do not send messages. *)
 
   val image :
     ?fit:Image.fit -> ?width:int -> ?height:int -> ('model, Image.t) Value.t ->

@@ -68,7 +68,8 @@ static int send_focus_cycle(Display *display, Window window)
   return 1;
 }
 
-static int send_click(Display *display, Window window, unsigned int x, unsigned int y)
+static int send_click(Display *display, Window window, unsigned int x, unsigned int y,
+                      unsigned int modifiers)
 {
   XEvent event = {0};
   event.xbutton.type = ButtonPress;
@@ -78,12 +79,13 @@ static int send_click(Display *display, Window window, unsigned int x, unsigned 
   event.xbutton.x = (int)x;
   event.xbutton.y = (int)y;
   event.xbutton.button = Button1;
+  event.xbutton.state = modifiers;
   event.xbutton.same_screen = True;
   if (!XSendEvent(display, window, False, ButtonPressMask, &event)) {
     return 0;
   }
   event.xbutton.type = ButtonRelease;
-  event.xbutton.state = Button1Mask;
+  event.xbutton.state = modifiers | Button1Mask;
   return XSendEvent(display, window, False, ButtonReleaseMask, &event);
 }
 
@@ -170,7 +172,8 @@ int main(int argc, char **argv)
   }
   const int close_request = strcmp(argv[1], "close") == 0;
   const int resize = strcmp(argv[1], "resize") == 0;
-  const int click = strcmp(argv[1], "click") == 0;
+  const int ctrl_click = strcmp(argv[1], "ctrl-click") == 0;
+  const int click = ctrl_click || strcmp(argv[1], "click") == 0;
   const int tooltip = strcmp(argv[1], "tooltip-cycle") == 0;
   unsigned int first = 0, second = 0;
   if (resize || click) {
@@ -200,7 +203,7 @@ int main(int argc, char **argv)
   if (resize) {
     sent = resize_window(display, window, first, second);
   } else if (click) {
-    sent = send_click(display, window, first, second);
+    sent = send_click(display, window, first, second, ctrl_click ? ControlMask : 0);
   } else if (tooltip) {
     sent = check_tooltip(display, window);
   } else {

@@ -36,6 +36,7 @@ enum subscription {
     ON_FILE_RESULTS,
     ON_SCROLL_REQUEST,
     ON_RADIO_PICK,
+    ON_RAMP_CHANGE,
     SUBSCRIPTION_COUNT
 };
 
@@ -49,8 +50,11 @@ enum event_tag {
     EVENT_EXPANDED,
     EVENT_RESIZED,
     EVENT_FOCUSED,
-    EVENT_SCROLL_REQUESTED
+    EVENT_SCROLL_REQUESTED,
+    EVENT_RAMP_CHANGED
 };
+
+enum { MAX_RAMP_STOPS = 32, RAMP_FIELDS = 5 };
 
 struct tree_entry {
     BKTreeItem* item;
@@ -469,6 +473,33 @@ CAMLprim value ocaml_bui_set_swatch(value node, value color) {
 
     if (!BK_set_color(n, "value", rgba)) {
         caml_failwith("Bui: The C kit refused the swatch color.");
+    }
+    return Val_unit;
+}
+
+CAMLprim value ocaml_bui_set_ramp(value node, value data, value active) {
+    const mlsize_t fields = Wosize_val(data) / Double_wosize;
+    const mlsize_t count  = fields / RAMP_FIELDS;
+    const intnat   index  = Long_val(active);
+    if (fields % RAMP_FIELDS != 0 || count < 1 || count > MAX_RAMP_STOPS || index < 0 ||
+        index >= (intnat)count) {
+        caml_invalid_argument("Bui: Invalid color ramp.");
+    }
+
+    float positions[MAX_RAMP_STOPS];
+    float colors[MAX_RAMP_STOPS][4];
+    for (mlsize_t i = 0; i < count; ++i) {
+        const mlsize_t offset = i * RAMP_FIELDS;
+        positions[i]          = (float)Double_flat_field(data, offset);
+        for (int channel = 0; channel < 4; ++channel) {
+            colors[i][channel] = (float)Double_flat_field(data, offset + 1 + channel);
+        }
+    }
+
+    BKNode* n = Node_val(node);
+    BK_ramp_set(n, positions, (const float(*)[4])colors, (int)count);
+    if (!BK_set_num(n, "active", (double)index)) {
+        caml_failwith("Bui: The C kit refused the active ramp stop.");
     }
     return Val_unit;
 }
@@ -1002,6 +1033,32 @@ static void push_file_results(struct session* s, BKNode* node, intnat id) {
     s->events[s->count++]     = event;
 }
 
+static void push_ramp_snapshot(struct session* s, BKNode* node, intnat id) {
+    const int count  = BK_ramp_count(node);
+    const int active = BK_ramp_active(node);
+    if (count < 1 || count > MAX_RAMP_STOPS || active < 0 || active >= count) {
+        return;
+    }
+
+    const size_t length = (size_t)count * RAMP_FIELDS * sizeof(float);
+    if (!reserve_event(s) || !reserve_event_text(s, length)) {
+        s->event_oom = true;
+        return;
+    }
+
+    /* Reuse the event byte buffer. memcpy does not require aligned offsets. */
+    struct event event        = {.id = id, .tag = EVENT_RAMP_CHANGED, .row = active};
+    event.payload.text.offset = s->text_used;
+    event.payload.text.length = length;
+    for (int i = 0; i < count; ++i) {
+        float stop[RAMP_FIELDS];
+        BK_ramp_get(node, i, &stop[0], &stop[1]);
+        memcpy(s->event_text + s->text_used, stop, sizeof(stop));
+        s->text_used += sizeof(stop);
+    }
+    s->events[s->count++] = event;
+}
+
 static intnat registered_call_id(const intnat* ids, size_t count, const void* ref) {
     if (!ref || !count) {
         return -1;
@@ -1130,6 +1187,9 @@ static void emit(void* data, BKNode* node, int kind, void* ref, double a, double
             event.row = row;
             text      = BK_strs_get(node, "items", row);
         }
+    } else if (l->ids[ON_RAMP_CHANGE] >= 0) {
+        push_ramp_snapshot(s, node, l->ids[ON_RAMP_CHANGE]);
+        return;
     } else if (l->ids[ON_RADIO_PICK] >= 0) {
         if (a == 0) {
             /* Native undo can clear a single radio, but a group needs a selection. */
@@ -1229,11 +1289,21 @@ CAMLprim value ocaml_bui_next_event(value handle) {
             for (int i = 0; i < 4; ++i) {
                 Store_double_flat_field(payload, i, event.payload.rgba[i]);
             }
+        } else if (event.tag == EVENT_RAMP_CHANGED) {
+            const size_t count = event.payload.text.length / sizeof(float);
+            const char*  data  = s->event_text + event.payload.text.offset;
+            payload            = caml_alloc_float_array(count);
+            for (size_t i = 0; i < count; ++i) {
+                float component;
+                memcpy(&component, data + i * sizeof(component), sizeof(component));
+                Store_double_flat_field(payload, i, (double)component);
+            }
         } else {
             payload = caml_copy_double(event.payload.number);
         }
 
-        if (event.tag == EVENT_RENAME || event.tag == EVENT_SCROLL_REQUESTED) {
+        if (event.tag == EVENT_RENAME || event.tag == EVENT_SCROLL_REQUESTED ||
+            event.tag == EVENT_RAMP_CHANGED) {
             block           = caml_alloc_small(3, event.tag);
             Field(block, 1) = Val_int(event.row);
             Field(block, 2) = payload;

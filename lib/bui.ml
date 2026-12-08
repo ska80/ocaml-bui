@@ -25,6 +25,7 @@ module Native = struct
     | File_results : string list option event_kind
     | Scroll_request : (int * float) event_kind
     | Radio_pick : unit event_kind
+    | Ramp_change : (int * Float.Array.t) event_kind
     | Window_resize : (int * int) event_kind
     | Window_focus : bool event_kind
 
@@ -38,6 +39,7 @@ module Native = struct
     | Resized of int * int * int
     | Focused of int * bool
     | Scroll_requested of int * int * float
+    | Ramp_changed of int * int * Float.Array.t
   [@@warning "-37"]
 
   external version : unit -> string = "ocaml_bui_version"
@@ -59,6 +61,7 @@ module Native = struct
   external file_filters : node -> string array -> unit = "ocaml_bui_file_filters"
   external grid_colors : node -> Float.Array.t option array -> unit = "ocaml_bui_grid_colors"
   external set_swatch : node -> Float.Array.t -> unit = "ocaml_bui_set_swatch"
+  external set_ramp : node -> Float.Array.t -> int -> unit = "ocaml_bui_set_ramp"
   external request_size : node -> int -> int -> unit = "ocaml_bui_request_size"
   external image_layout : node -> image_fit -> int -> int -> unit = "ocaml_bui_image_layout"
   external set_image : node -> int -> int -> string -> unit = "ocaml_bui_set_image"
@@ -195,6 +198,43 @@ module Color = struct
     if not (Float.Array.for_all valid channels) then
       failwith "Bui: The C kit returned an invalid color.";
     channels
+end
+
+module Ramp = struct
+  (* Each stop has a position followed by four color channels. *)
+  type t = { active : int; data : Float.Array.t }
+
+  let fields = 5
+  let max_stops = 32 (* BUI v0.6.0's ramp limit. *)
+
+  let make ?(active = 0) stops =
+    let count = List.length stops in
+    if count < 1 || count > max_stops then invalid "A color ramp needs 1 to 32 stops.";
+    if active < 0 || active >= count then invalid "The active ramp stop is out of range.";
+    let data = Float.Array.make (count * fields) 0. in
+    List.iteri (fun i (position, color) ->
+      if not (Color.valid position) then invalid "Ramp stop positions must be in 0 to 1.";
+      let offset = i * fields in
+      Float.Array.set data offset (Int32.float_of_bits (Int32.bits_of_float position));
+      Float.Array.blit color 0 data (offset + 1) 4) stops;
+    { active; data }
+
+  let active ramp = ramp.active
+
+  let stops ramp =
+    List.init (Float.Array.length ramp.data / fields) (fun i ->
+      let offset = i * fields in
+      (Float.Array.get ramp.data offset, Float.Array.sub ramp.data (offset + 1) 4))
+
+  let equal (left : t) (right : t) = left = right
+
+  let of_native active data =
+    let length = Float.Array.length data in
+    let count = length / fields in
+    if length mod fields <> 0 || count < 1 || count > max_stops || active < 0 ||
+       active >= count || not (Float.Array.for_all Color.valid data) then
+      failwith "Bui: The C kit returned an invalid color ramp.";
+    { active; data }
 end
 
 let no_nul text =
@@ -968,6 +1008,17 @@ module Widget = struct
         edited color;
         on_change color))
 
+  let color_ramp ?(enabled = Value.const true) ~value ~on_change () =
+    leaf "ramp" (fun m n ->
+      property m enabled (set_bool n "enabled");
+      let edited = bind ~equal:Ramp.equal m value (fun Ramp.{ active; data } ->
+        Native.set_ramp n data active)
+      in
+      listen m n Native.Ramp_change (fun (active, data) ->
+        let ramp = Ramp.of_native active data in
+        edited ramp;
+        on_change ramp))
+
   let image ?(fit = Image.Contain) ?width ?height value =
     let requested = function
       | None -> 0
@@ -1258,6 +1309,7 @@ let to_message : type msg. msg listener -> Native.event -> msg =
     | Native.File_results, Native.Text (_, paths) -> f (Some (String.split_on_char '\000' paths))
     | Native.File_results, Native.Clicked _ -> f None
     | Native.Scroll_request, Native.Scroll_requested (_, kind, amount) -> f (kind, amount)
+    | Native.Ramp_change, Native.Ramp_changed (_, active, data) -> f (active, data)
     | Native.Window_resize, Native.Resized (_, width, height) -> f (width, height)
     | Native.Window_focus, Native.Focused (_, focused) -> f focused
     | _ -> failwith "Bui: The C kit returned an unexpected event payload."
@@ -1326,7 +1378,8 @@ let dispatch ?inbox state =
     | (Native.Clicked id | Native.Number (id, _) | Native.Text (id, _)
       | Native.Color (id, _) | Native.Rename (id, _, _) | Native.Index (id, _)
       | Native.Expanded (id, _, _) | Native.Resized (id, _, _)
-      | Native.Focused (id, _) | Native.Scroll_requested (id, _, _)) as event ->
+      | Native.Focused (id, _) | Native.Scroll_requested (id, _, _)
+      | Native.Ramp_changed (id, _, _)) as event ->
         match Hashtbl.find state.listeners id with
         | exception Not_found -> drain_native changed
         | listener ->

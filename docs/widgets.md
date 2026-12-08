@@ -28,6 +28,7 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | `float_input` | Label, limits, `float` value, change handler, and optional step and precision | `number` |
 | `int_input` | Label, limits, `int` value, change handler, and optional step | `number` |
 | `swatch` | Label, `Color.t` value, color change handler, and optional enabled state | `swatch` |
+| `color_ramp` | `Ramp.t` value, change handler, and optional enabled state | `ramp` |
 | `image` | An `Image.t` value, optional fit mode, and optional size request | `image` |
 | `file_browser` | One file choice or cancellation, with an optional initial directory and filters | `filebrowser` |
 | `file_browser_multiple` | One or more file choices or cancellation, with the same options as `file_browser` | `filebrowser` |
@@ -225,6 +226,21 @@ the new color.
 
 The eyedropper reads a color from a pixel in the window. If the picker closes while the eyedropper
 waits for a click, the binding cancels the sample.
+
+## Color ramps
+
+A color ramp is a gradient made of color stops. Use `Ramp.make` with 1 to 32 pairs of positions and
+colors. A position is a fraction from 0 to 1. `~active` selects a stop by its index in that list,
+starting at 0. The list order does not change when you move a stop past another stop.
+
+Click the ramp to select the nearest stop. Drag to move it. Use Ctrl+click to add a stop with the
+color at that position. Press Delete over the ramp to remove the active stop. At least one stop
+stays in the ramp.
+
+`on_change` receives a snapshot of all stops and the active index. A selection can send a message
+even if no color or position changes. Use `Value.from_model` to accept an edit or restore a previous
+ramp. To change a stop's color, build a new ramp from `Ramp.stops` and keep the active index with
+`Ramp.active`. Model updates do not send messages.
 
 ## Images
 

@@ -145,6 +145,9 @@ and numeric events do not use the text buffer. For a swatch edit, the stubs stor
 channels in the event itself. Each drag event keeps its own color. A list rename records the row
 index and copies the new label before BUI can change it again.
 
+A color ramp event stores the active index and copies all stop positions and colors into the
+reusable event buffer. A later drag cannot change an earlier snapshot.
+
 A grid selection or activation records the tile index at the time of input. If several keys change
 or activate the selection in one native batch, each message keeps its own tile value.
 

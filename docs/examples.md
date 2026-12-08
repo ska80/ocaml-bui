@@ -458,6 +458,27 @@ Each entry in `items` holds a preset, its label, and an optional preview color. 
 uses `None` for its color preview, so BUI draws `reset_icon` instead. The other tiles use `Some
 color`. See [Grid views](widgets.md#grid-views) for navigation and size.
 
+## Edit a gradient
+
+Run [`examples/gradient.ml`](../examples/gradient.ml). Drag a stop to move it. Use Ctrl+click to add
+a stop. Press Delete with the pointer over the ramp to remove the selected stop. Use Active stop to
+change its color.
+
+```sh
+BUI_WINDOW_BACKEND=x11 dune exec ./examples/gradient.exe
+```
+
+The model stores the whole ramp and its active stop. Native input sends `Edit ramp` with the new
+snapshot. The color picker reads the active stop. When its color changes, `update` replaces that
+stop's color and keeps its position.
+
+```ocaml
+Widget.color_ramp ~value:(Value.from_model Fun.id)
+  ~on_change:(fun ramp -> Edit ramp) ()
+```
+
+See [Color ramps](widgets.md#color-ramps) for the stop limits and editing rules.
+
 ## Browse a catalog
 
 Run [`examples/catalog.ml`](../examples/catalog.ml). Scroll through the mesh names and select a

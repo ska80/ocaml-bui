@@ -215,6 +215,45 @@ let test_tooltip helper =
         ~height:100 ~init:() ~update ~on_ready view);
   assert !finished
 
+let test_ramp_add helper =
+  let title = Printf.sprintf "BUI ramp test %d" (Unix.getpid ()) in
+  let dark = Color.rgb ~r:0. ~g:0. ~b:0. in
+  let light = Color.rgb ~r:1. ~g:1. ~b:1. in
+  let initial = Ramp.make [ (0., dark); (1., light) ] in
+  let saved = ref None in
+  let finished = ref false in
+  let on_ready inbox =
+    saved := Some inbox;
+    assert (Inbox.post inbox `Add)
+  in
+  let update (ramp, changes) = function
+    | `Add ->
+        send_window_event ~args:[ "160"; "10" ] helper "ctrl-click" title;
+        assert (Inbox.post (Option.get !saved) `Check);
+        App.Continue (ramp, changes)
+    | `Change ramp -> App.Continue (ramp, changes + 1)
+    | `Check ->
+        assert (changes = 1);
+        let middle = Color.rgb ~r:0.5 ~g:0.5 ~b:0.5 in
+        let expected =
+          Ramp.make ~active:2 [ (0., dark); (1., light); (0.5, middle) ]
+        in
+        assert (Ramp.equal ramp expected);
+        finished := true;
+        App.Quit
+  in
+  let view =
+    Widget.column
+      [
+        Widget.color_ramp ~value:(Value.from_model fst)
+          ~on_change:(fun ramp -> `Change ramp)
+          ();
+      ]
+  in
+  App.run ~gpu:false ~title ~width:320 ~height:100 ~init:(initial, 0) ~update
+    ~on_ready view;
+  assert !finished
+
 let test_window_close helper =
   let title suffix =
     Printf.sprintf "BUI %s close test %d" suffix (Unix.getpid ())
@@ -349,6 +388,7 @@ let () =
   test_window_size helper;
   test_radio_batch helper;
   test_tooltip helper;
+  test_ramp_add helper;
   test_window_close helper;
   test_window_focus helper;
   run_session ~fail_on_finish:false;
@@ -359,5 +399,4 @@ let () =
       List.fold_left (run_shutdown_case helper) !previous
         [ Quit; Update_error; Native_close ]
   done;
-  print_endline
-    "BUI X11 window, radio batch, tooltip, inbox, and shutdown tests passed"
+  print_endline "BUI X11 window, widget, and inbox tests passed"
