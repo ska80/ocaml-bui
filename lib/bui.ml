@@ -124,6 +124,15 @@ module Native = struct
 
   external select_tree_item : node -> int -> unit = "ocaml_bui_select_tree_item"
 
+  external tree_headers : node -> string array -> unit
+    = "ocaml_bui_tree_headers"
+
+  external set_tree_label : node -> int -> string -> unit
+    = "ocaml_bui_set_tree_label"
+
+  external set_tree_values : node -> int -> string array -> unit
+    = "ocaml_bui_set_tree_values"
+
   external listen : node -> 'a event_kind -> int -> unit = "ocaml_bui_listen"
 
   external next_event : session -> event = "ocaml_bui_next_event"
@@ -615,6 +624,20 @@ module File_filter = struct
 end
 
 module Tree = struct
+  module Column = struct
+    type ('model, 'item) t = {
+      title : string;
+      text : 'model -> 'item -> string;
+    }
+
+    let make ~title ~value ~format () =
+      text_line title;
+      if title = "" then invalid "Tree column titles must not be empty.";
+      { title; text = (fun model item -> format (value model item)) }
+
+    let text ~title ~value () = make ~title ~value ~format:Fun.id ()
+  end
+
   type 'item t = {
     value : 'item;
     label : string;
@@ -1378,10 +1401,35 @@ module Widget = struct
                 activate (choice_at ~name choices i)))
           on_activate)
 
-  let tree_view ?(enabled = Value.const true) ?(rows = 8) ?on_rename
-      ?on_expansion_change ~key ~roots ~selected ~on_change () =
+  let tree_view ?(enabled = Value.const true) ?(rows = 8) ?(columns = [])
+      ?label_header ?label_of ?on_rename ?on_expansion_change ~key ~roots
+      ~selected ~on_change () =
     if rows < 1 || rows > max_dimension then
       invalid "Tree rows must be in 1 to 4096.";
+    if List.length columns > 15 then
+      invalid "A tree supports at most 15 extra text columns.";
+    if Option.is_some label_of && Option.is_none on_rename then
+      invalid "Model-controlled tree labels require an on_rename handler.";
+    let headers =
+      match (label_header, columns) with
+      | None, [] -> [||]
+      | header, _ ->
+          let first = Option.value header ~default:"Name" in
+          let titles =
+            first :: List.map (fun column -> column.Tree.Column.title) columns
+          in
+          let used = Hashtbl.create (List.length titles) in
+          List.iter
+            (fun title ->
+              text_line title;
+              if title = "" then invalid "Tree column titles must not be empty.";
+              if Hashtbl.mem used title then
+                invalid "Tree column titles must be distinct.";
+              Hashtbl.add used title ())
+            titles;
+          Array.of_list titles
+    in
+    let columns = Array.of_list columns in
     let indexes = Hashtbl.create 16 in
     let entries = ref [] in
     let rec visit parent Tree.{ value; label; expanded; icon; children } =
@@ -1407,8 +1455,38 @@ module Widget = struct
     let equal left right = index left = index right in
     leaf "tree" (fun m n ->
         Native.tree_items n descriptors;
+        if Array.length headers > 0 then Native.tree_headers n headers;
         Native.set_number n "rows" (float_of_int rows);
         property m enabled (set_bool n "enabled");
+        let edited_labels =
+          Option.map
+            (fun label_of ->
+              Array.mapi
+                (fun i item ->
+                  bind m
+                    (Value.from_model (fun model ->
+                         let label = label_of model item in
+                         text_line label;
+                         if label = "" then
+                           invalid "Tree item labels must not be empty.";
+                         label))
+                    (Native.set_tree_label n i))
+                items)
+            label_of
+        in
+        if Array.length columns > 0 then
+          Array.iteri
+            (fun i item ->
+              property m
+                (Value.from_model (fun model ->
+                     Array.map
+                       (fun column ->
+                         let text = column.Tree.Column.text model item in
+                         text_line text;
+                         text)
+                       columns))
+                (Native.set_tree_values n i))
+            items;
         let edited =
           bind ~equal m selected (fun item ->
               Native.select_tree_item n (index item))
@@ -1420,6 +1498,7 @@ module Widget = struct
         Option.iter
           (fun rename ->
             listen m n Native.Row_rename (fun (i, label) ->
+                Option.iter (fun edited -> edited.(i) label) edited_labels;
                 rename items.(i) label))
           on_rename;
         Option.iter

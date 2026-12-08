@@ -48,7 +48,7 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | `radio_group` | Fixed choices, equality function, selected value, change handler, and optional orientation and enabled state | `radio` in a `column` or `row` |
 | `list_view` | Fixed rows with optional icons, a selected value, handlers for selection and rename, and an optional row count | `list` |
 | `grid_view` | Fixed tiles, optional color or icon previews, a selected value, and handlers for selection and activation | `gridview` |
-| `tree_view` | Tree items with optional icons, a key function, an optional selection, and handlers for selection, rename, and expansion | `tree` |
+| `tree_view` | Fixed tree items, typed text columns, optional model-controlled labels, selection, and handlers for rename and expansion | `tree` |
 | `progress` | A fraction between `0.` and `1.` | `progress` |
 | `meter` | Reading, limits, optional thresholds, and optional optimum | `meter` |
 
@@ -587,3 +587,32 @@ use these notifications to track the state of every branch.
 Use `None` in `selected` to clear the selection. Use `Some item` to select an item in the model.  A
 selection change from the model does not open a branch or scroll to the item. The tree can be
 empty. `~rows` requests its height in rows and defaults to eight.
+
+### Text columns
+
+Pass `~columns` with up to 15 `Tree.Column.t` descriptions to show extra read-only fields.  Use
+`Tree.Column.text` for string values. Use `Tree.Column.make` to pair a typed value projection with a
+matching formatter.  For example, an integer projection uses `string_of_int`. Each projection
+receives the model and the item's declared value.  The projection and formatter must be pure. They
+run at mount and after message batches, including for collapsed items, not during rendering.  The
+binding copies only changed cell values into BUI.
+
+Extra columns add a header row. The first header defaults to `Name`. Pass `~label_header` to change
+it or show a header without extra columns.  Header titles must be nonempty, distinct, single-line
+UTF-8 without NUL bytes. There are at most 16 headers including the item-label header.  BUI assigns
+column widths. Headers do not sort rows, and cell values are not editable.  Clicking a cell selects
+its row's item. Without columns or an explicit label header, the tree keeps its original headerless
+layout.
+
+### Model-controlled labels
+
+Pass `~label_of:(fun model item -> ...)` to read each label from the model.  Labels must remain
+nonempty, single-line UTF-8 without NUL bytes. This option requires `~on_rename`.  Accept a native
+rename by storing its text in the model. Return the old model to reject it and restore the old
+label.  Model writes send no rename messages. Replacing a label while that item is being renamed
+cancels the draft.  Updating another item's label or any extra cells keeps the current rename
+active.
+
+If you omit `~label_of`, labels keep native renames as before, even when extra cells update.  These
+options do not change tree structure, icons, or expansion control. Adding and removing native tree
+items and toggle columns remain separate work.

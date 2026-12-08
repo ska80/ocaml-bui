@@ -432,6 +432,13 @@ CAMLprim value ocaml_bui_set_items(value node, value strings) {
     return set_strings(node, "items", strings);
 }
 
+CAMLprim value ocaml_bui_tree_headers(value node, value strings) {
+    if (Wosize_val(strings) > 16) {
+        caml_invalid_argument("Bui: Too many tree column headers.");
+    }
+    return set_strings(node, "headers", strings);
+}
+
 CAMLprim value ocaml_bui_set_icons(value node, value icons) {
     return set_strings(node, "icons", icons);
 }
@@ -986,6 +993,52 @@ CAMLprim value ocaml_bui_select_tree_item(value node, value selection) {
     }
 
     BK_tree_select(n, index < 0 ? NULL : l->tree->entries[index].item);
+    return Val_unit;
+}
+
+static BKTreeItem* registered_tree_item(BKNode* node, value selection) {
+    const struct listener* listener = BK_node_ref(node);
+    const intnat           index    = Long_val(selection);
+    if (!listener || !listener->tree || index < 0 || index >= listener->tree->count) {
+        caml_failwith("Bui: Invalid tree item.");
+    }
+    return listener->tree->entries[index].item;
+}
+
+CAMLprim value ocaml_bui_set_tree_label(value node, value selection, value text) {
+    BKNode*     n    = Node_val(node);
+    BKTreeItem* item = registered_tree_item(n, selection);
+    BKContext*  ctx  = BK_node_context(n);
+    if (ctx && BK_focus(ctx) == n && BK_get_num(n, "editing") != 0 &&
+        BK_tree_row(n, (int)BK_get_num(n, "rename_row")) == item) {
+        /* Cancel, rather than commit, an edit replaced by the model. End any
+           IME composition first so Escape reaches the tree's editor. */
+        if (BK_ime_composing(ctx)) {
+            const BKImeEvent empty = {"", "", -1, -1, -1};
+            BK_ime_event(ctx, BK_IME_COMPOSITION_END, &empty);
+        }
+        BK_key(ctx, "", "Escape", 0);
+        BK_key_release(ctx, "Escape", 0);
+    }
+    BK_tree_item_set_label(item, String_val(text));
+    BK_node_invalidate(n);
+    return Val_unit;
+}
+
+CAMLprim value ocaml_bui_set_tree_values(value node, value selection, value values) {
+    BKNode*        n     = Node_val(node);
+    BKTreeItem*    item  = registered_tree_item(n, selection);
+    const mlsize_t count = Wosize_val(values);
+    if (count < 1 || count > 15) {
+        caml_invalid_argument("Bui: Invalid number of tree cells.");
+    }
+    const char* cells[15];
+    for (mlsize_t i = 0; i < count; ++i) {
+        cells[i] = String_val(Field(values, i));
+    }
+    /* The kit owns a copy; no OCaml allocation occurs while it reads these. */
+    BK_tree_item_set_values(item, cells, (int)count);
+    BK_node_invalidate(n);
     return Val_unit;
 }
 

@@ -202,6 +202,28 @@ module File_filter : sig
 end
 
 module Tree : sig
+  module Column : sig
+    type ('model, 'item) t
+    (** A read-only text column with a typed model and item projection. *)
+
+    val make :
+      title:string ->
+      value:('model -> 'item -> 'a) ->
+      format:('a -> string) ->
+      unit ->
+      ('model, 'item) t
+    (** Format a typed cell value as single-line UTF-8 text. The title must be
+        nonempty. Both functions must be pure. Cells are read at mount and after
+        message batches, not during rendering. *)
+
+    val text :
+      title:string ->
+      value:('model -> 'item -> string) ->
+      unit ->
+      ('model, 'item) t
+    (** A string column without an additional formatting step. *)
+  end
+
   type 'item t
   (** A tree item description with no native resources. *)
 
@@ -687,6 +709,9 @@ module Widget : sig
   val tree_view :
     ?enabled:('model, bool) Value.t ->
     ?rows:int ->
+    ?columns:('model, 'item) Tree.Column.t list ->
+    ?label_header:string ->
+    ?label_of:('model -> 'item -> string) ->
     ?on_rename:('item -> string -> 'msg) ->
     ?on_expansion_change:('item -> bool -> 'msg) ->
     key:('item -> string) ->
@@ -703,7 +728,15 @@ module Widget : sig
       [on_expansion_change] receives the branch and its new open state when BUI
       reports a change. A recursive operation reports only the branch acted on,
       and only if that branch's state changed. It does not send notifications
-      for descendants. *)
+      for descendants. [columns] adds up to 15 read-only text columns. Headers
+      are nonempty and distinct, including [label_header] (default ["Name"] when
+      columns exist). With no columns or explicit label header, the tree stays
+      headerless. [label_of] controls labels from the model and requires
+      [on_rename]. Accept a rename by updating that projection, or return the
+      old model to reject it. Programmatic label replacement cancels that item's
+      rename. Updating other labels or column values preserves the active
+      editor. Item structure and icons remain fixed. Expansion remains
+      native-controlled. *)
 
   val tabs :
     equal:('page -> 'page -> bool) ->

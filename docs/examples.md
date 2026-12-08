@@ -708,7 +708,8 @@ Widget.list_view ~rows:6 ~equal:( = ) ~items
 Run [`examples/outliner.ml`](../examples/outliner.ml). Open Collection to see Cube and Sphere.  The
 second status line shows when you open or close a branch. Click an item, then press F2 to rename
 it. The first status line shows the same item ID after the rename. Use Clear selection to remove the
-highlight.
+highlight. Type and Vertices are read-only columns. Update counts changes simulated vertex counts
+from the model. Mark selected appends an asterisk to the selected item's model-controlled name.
 
 ```sh
 BUI_WINDOW_BACKEND=x11 dune exec ./examples/outliner.exe
@@ -727,14 +728,32 @@ let collection =
       Tree.item ?icon:mesh ~label:"Sphere" Sphere [] ]
 in
 Widget.tree_view ~rows:7 ~key ~roots:[collection]
+  ~columns ~label_header:"Object" ~label_of:display_name
   ~selected:(Value.from_model (fun m -> m.selected))
   ~on_change:(fun item -> Select item)
   ~on_rename:(fun item title -> Rename (item, title))
   ~on_expansion_change:(fun branch open_ -> Expansion (branch, open_)) ()
 ```
 
+The example's `columns` pair model projections with formatters. The vertex projection returns `int
+option`, and its formatter leaves non-mesh cells empty:
+
+```ocaml
+Tree.Column.make ~title:"Vertices"
+  ~value:(fun model -> function
+    | Cube -> Some (8 + model.extra_vertices)
+    | Sphere -> Some (482 + model.extra_vertices)
+    | _ -> None)
+  ~format:(function None -> "" | Some count -> string_of_int count) ()
+```
+
+`display_name` reads the model's saved names. The `Rename` branch stores the new name, so the model
+accepts the edit. Column updates keep an ongoing rename intact. A programmatic replacement of the
+edited item's label cancels that draft.
+
 `Expansion` carries the branch and a boolean that tells you whether the branch is open. See [Tree
-views](widgets.md#tree-views) for how BUI reports recursive changes.
+views](widgets.md#tree-views) for column limits, controlled labels, and partial recursive
+notifications.
 
 ## Preview image fits
 

@@ -427,6 +427,84 @@ let test_color_curve_input helper =
     ~update ~on_ready view;
   assert !finished
 
+let test_tree_columns_input helper =
+  let title = Printf.sprintf "BUI tree columns test %d" (Unix.getpid ()) in
+  let saved = ref None and finished = ref false in
+  let post message = assert (Inbox.post (Option.get !saved) message) in
+  let on_ready inbox =
+    saved := Some inbox;
+    post `Begin
+  in
+  let key symbol = send_window_event ~args:[ symbol; "0" ] helper "key" title in
+  let update ((name, count, renames) as model) = function
+    | `Selected -> App.Continue model
+    | `Begin ->
+        send_window_event ~args:[ "40"; "30" ] helper "click" title;
+        key "F2";
+        key "a";
+        post `Tick;
+        App.Continue model
+    | `Tick ->
+        assert (renames = []);
+        post `Finish;
+        App.Continue (name, count + 1, renames)
+    | `Finish ->
+        key "b";
+        key "Return";
+        App.Continue model
+    | `Replace_begin ->
+        key "F2";
+        key "c";
+        post `Replace;
+        App.Continue model
+    | `Replace ->
+        post `Replace_finish;
+        App.Continue ("Model", count, renames)
+    | `Replace_finish ->
+        key "F2";
+        key "End";
+        key "d";
+        key "Return";
+        App.Continue model
+    | `Rename name ->
+        (match renames with
+        | [] ->
+            assert (name = "ab");
+            post `Replace_begin
+        | [ "ab" ] ->
+            assert (name = "Modeld");
+            post `Check
+        | _ -> assert false);
+        App.Continue (name, count, name :: renames)
+    | `Check ->
+        assert (name = "Modeld" && count = 1 && renames = [ "Modeld"; "ab" ]);
+        finished := true;
+        App.Quit
+  in
+  let columns =
+    [
+      Tree.Column.make ~title:"Count"
+        ~value:(fun (_, count, _) _ -> count)
+        ~format:string_of_int ();
+    ]
+  in
+  let view =
+    Widget.column
+      [
+        Widget.tree_view ~rows:3 ~key:string_of_int
+          ~roots:[ Tree.item ~label:"Cube" 0 [] ]
+          ~columns
+          ~label_of:(fun (name, _, _) _ -> name)
+          ~selected:(Value.const (Some 0))
+          ~on_change:(fun _ -> `Selected)
+          ~on_rename:(fun _ name -> `Rename name)
+          ();
+      ]
+  in
+  App.run ~gpu:false ~title ~width:320 ~height:160 ~init:("Cube", 0, []) ~update
+    ~on_ready view;
+  assert !finished
+
 let test_shortcut_keys helper =
   let title = Printf.sprintf "BUI shortcut keys test %d" (Unix.getpid ()) in
   let cases =
@@ -681,24 +759,20 @@ let () =
     | _ -> failwith "Run this test with the @runtest-x11 target"
   in
   let input_checks () =
-    test_radio_batch helper;
     test_ramp_add helper;
     test_ramp_interpolation helper;
     test_curve_add helper;
     test_color_curve_input helper;
+    test_tree_columns_input helper;
     test_shortcut_keys helper;
     test_popover_input helper
   in
   if Sys.getenv_opt "BUI_X11_INPUT_ONLY" = Some "1" then (
-    test_ramp_add helper;
-    test_ramp_interpolation helper;
-    test_curve_add helper;
-    test_color_curve_input helper;
-    test_shortcut_keys helper;
-    test_popover_input helper;
+    input_checks ();
     print_endline "BUI X11 widget input tests passed")
   else (
     test_window_size helper;
+    test_radio_batch helper;
     input_checks ();
     test_tooltip helper;
     test_window_close helper;

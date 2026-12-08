@@ -178,7 +178,8 @@ xvfb-run -a dune build --force @runtest-x11
 Xvfb provides an X11 display without a physical screen. If you already have a display without a
 window manager, omit `xvfb-run -a`.
 
-To run only the shortcut-key, popover, ramp, and curve input checks on an existing display, use:
+To run only the shortcut-key, popover, ramp, curve, and tree-column input checks on an existing
+display, use:
 
 ```sh
 BUI_X11_INPUT_ONLY=1 dune build --force @runtest-x11
@@ -201,7 +202,9 @@ originating channel and its snapshot.
 The keyboard checks send synthetic X11 key events using the server keymap. They cover navigation and
 editing shortcuts, including Shift+Tab and Ctrl+Shift+Tab. The popover check edits a field, closes
 the popup, and reopens it to make sure that the text remains.  The helper selects the client window
-rather than its window-manager frame and waits until the client is viewable.
+rather than its window-manager frame and waits until the client is viewable.  The tree-column check
+updates a cell while a rename is active, then replaces a label from the model.  It checks that cell
+updates preserve the draft and label replacement cancels it without a rename message.
 
 The initial size and later changes arrive before posted messages. Several changes in one turn report
 only the final size. A layout change or a repeated size does not send another message. The tests

@@ -179,6 +179,12 @@ row. An expansion event also records the open state at the time of input. Later 
 batch cannot change the item or state that a message describes. The binding clears its references
 from the items first, then the native tree frees them.
 
+Tree columns and optional model-controlled labels use those same fixed item indices.  Their
+projections run at mount and after message batches, including for collapsed items.  The binding
+writes only changed text and does not rebuild the tree. A native rename records its new label before
+the model refresh, so the model can accept or reject it. Replacing the label of an item being
+renamed cancels that draft. Other label and cell updates leave the editor intact.
+
 If native input changes tabs, the C stubs clear focus in the old page before they queue the
 selection. A key that arrives in the same native batch cannot edit the hidden page.
 
