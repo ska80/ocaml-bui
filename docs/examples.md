@@ -481,6 +481,8 @@ decorators](widgets.md#property-decorators) for marker behavior.
 
 Run [`examples/capacity.ml`](../examples/capacity.ml). Drag Usage to simulate a capacity reading.
 The meter is green through 60 percent, amber above 60 through 85 percent, and red above 85 percent.
+The label uses the same thresholds for its text color. It also names the state as Normal, High, or
+Critical.
 
 ```sh
 BUI_WINDOW_BACKEND=x11 dune exec ./examples/capacity.exe
@@ -494,7 +496,15 @@ Widget.meter ~min:0. ~max:100. ~low:60. ~high:85. ~optimum:0.
   (Value.from_model Fun.id)
 ```
 
-See [Meters](widgets.md#meters) for the threshold rules.
+The label selects one of three prebuilt `Color.t` values from the model:
+
+```ocaml
+Widget.label ~color:(Value.from_model reading_color)
+  (Value.from_model (fun percent -> Printf.sprintf "Capacity in use: %.0f%%" percent))
+```
+
+An explicit text color does not change the theme or other widgets. See [Labels](widgets.md#labels)
+for color behavior and [Meters](widgets.md#meters) for the threshold rules.
 
 ## Pick an accent color
 

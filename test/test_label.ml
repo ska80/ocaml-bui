@@ -2,10 +2,11 @@ open Bui
 module W = Widget
 module V = Value
 
-let render ?icon ?alignment ?(width = 200) text =
-  Offscreen.with_view ~width ~height:40 ~init:()
+let render ?icon ?alignment ?color ?theme ?(width = 200) text =
+  Offscreen.with_view ?theme ~width ~height:40 ~init:()
     ~update:(fun () () -> App.Continue ())
-    (W.column ~padding:0 ~spacing:0 [ W.label ?icon ?alignment (V.const text) ])
+    (W.column ~padding:0 ~spacing:0
+       [ W.label ?icon ?alignment ?color (V.const text) ])
     Offscreen.rgb
 
 let bounds ~width background pixels =
@@ -96,9 +97,116 @@ let test_icons () =
   assert (Bytes.equal (draw W.Left "") (draw W.Center ""));
   assert (Bytes.equal (draw W.Center "") (draw W.Right ""))
 
+let red = Color.rgb ~r:1. ~g:0. ~b:0.
+
+let green = Color.rgb ~r:0. ~g:1. ~b:0.
+
+let blue = Color.rgb ~r:0. ~g:0. ~b:1.
+
+let transparent = Color.rgba ~r:1. ~g:0. ~b:0. ~a:0.
+
+let test_colors () =
+  let background = render "" in
+  let draw color = render ~color:(V.const color) "Color" in
+  List.iteri
+    (fun primary color ->
+      let pixels = draw color in
+      let found = ref false in
+      for pixel = 0 to (Bytes.length pixels / 3) - 1 do
+        let channel i = Char.code (Bytes.get pixels ((3 * pixel) + i)) in
+        if
+          channel primary > channel ((primary + 1) mod 3)
+          && channel primary > channel ((primary + 2) mod 3)
+        then found := true
+      done;
+      assert !found)
+    [ red; green; blue ];
+  assert (Bytes.equal background (draw transparent));
+  let contrast pixels =
+    let difference = ref 0 in
+    for i = 0 to Bytes.length pixels - 1 do
+      difference :=
+        max !difference
+          (abs
+             (Char.code (Bytes.get pixels i)
+             - Char.code (Bytes.get background i)))
+    done;
+    !difference
+  in
+  let half = Color.rgba ~r:1. ~g:0. ~b:0. ~a:0.5 in
+  assert (contrast (draw half) > 0);
+  assert (contrast (draw half) < contrast (draw red))
+
+let test_icon_colors () =
+  let icon =
+    match Icon.of_name "INFO" with
+    | Some icon -> icon
+    | None -> failwith "Missing INFO icon"
+  in
+  let red_frame = render ~icon ~color:(V.const red) "Info" in
+  let green_frame = render ~icon ~color:(V.const green) "Info" in
+  assert (not (Bytes.equal red_frame green_frame));
+  (* The native icon sits in the first twenty columns. Only text changes. *)
+  for y = 0 to 39 do
+    for x = 0 to 19 do
+      let offset = 3 * ((y * 200) + x) in
+      for channel = 0 to 2 do
+        assert (
+          Bytes.get red_frame (offset + channel)
+          = Bytes.get green_frame (offset + channel))
+      done
+    done
+  done
+
+let test_color_updates () =
+  let colors = [ red; green; transparent; blue; red ] in
+  let frames =
+    List.map (fun color -> render ~color:(V.const color) "Color") colors
+  in
+  let view =
+    W.column ~padding:0 ~spacing:0
+      [ W.label ~color:(V.from_model Fun.id) (V.const "Color") ]
+  in
+  Offscreen.with_view ~width:200 ~height:40 ~init:red
+    ~update:(fun _ color -> App.Continue color)
+    view
+    (fun t ->
+      List.iter2
+        (fun color expected ->
+          assert (App.Inbox.post (Offscreen.inbox t) color);
+          Offscreen.flush t;
+          assert (Color.equal (Offscreen.model t) color);
+          assert (Bytes.equal expected (Offscreen.rgb t)))
+        colors frames)
+
+let test_color_themes () =
+  List.iter
+    (fun color ->
+      let expected =
+        render ?color:(Option.map V.const color) ~theme:(V.const Theme.Light)
+          "Themed"
+      in
+      let color = Option.map V.const color in
+      let view =
+        W.column ~padding:0 ~spacing:0 [ W.label ?color (V.const "Themed") ]
+      in
+      Offscreen.with_view ~width:200 ~height:40 ~init:Theme.Dark
+        ~theme:(V.from_model Fun.id)
+        ~update:(fun _ theme -> App.Continue theme)
+        view
+        (fun t ->
+          assert (App.Inbox.post (Offscreen.inbox t) Theme.Light);
+          Offscreen.flush t;
+          assert (Bytes.equal expected (Offscreen.rgb t))))
+    [ None; Some red ]
+
 let () =
   test_positions ();
   test_updates ();
   test_resize ();
   test_icons ();
+  test_colors ();
+  test_icon_colors ();
+  test_color_updates ();
+  test_color_themes ();
   print_endline "BUI label tests passed"

@@ -17,7 +17,7 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | `tabs` | A fixed list of pages, a selected value, an equality function, and a change handler | `tabs` |
 | `side_tabs` | Like `tabs`, with an icon for each page | `sidetabs` |
 | `panel` | A title, a function that reads the open state, a toggle message, and one body | `column`, `button`, `box` |
-| `label` | A string `Value.t`, optional alignment, and an optional icon | `label` |
+| `label` | A string `Value.t`, optional alignment and text color, and an optional icon | `label` |
 | `separator` | No parameters apart from `()` | `separator` |
 | `button` | Text, a message to send on click, an optional icon, and optional enabled state | `button` |
 | `menu_button` | Text, a fixed list of menu entries, and an optional icon | `menubutton` |
@@ -107,6 +107,11 @@ value if input changed it. Use the value from `on_change` to accept the edit.
 the space that BUI assigns to the label.  Use `Widget.Left`, `Widget.Center`, or `Widget.Right`. The
 default is `Value.const Widget.Left`.  Use `Value.from_model` to change alignment without replacing
 the widget.
+
+Pass `~color` with a `Color.t` value to set the text color. Use `Value.from_model` for
+status-dependent colors.  The color affects text, not an optional icon. BUI rounds its channels to 8
+bits, including alpha for opacity.  An explicit color stays explicit across theme changes. Omit
+`~color` to use the theme's text color.
 
 Alignment does not increase the label's requested width. Give the label enough space to see the
 difference.  For example, a column gives its labels the available width.

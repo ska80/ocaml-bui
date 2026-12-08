@@ -89,6 +89,9 @@ module Native = struct
 
   external set_swatch : node -> Float.Array.t -> unit = "ocaml_bui_set_swatch"
 
+  external set_label_color : node -> Float.Array.t -> unit
+    = "ocaml_bui_set_label_color"
+
   external set_direction : node -> Float.Array.t -> unit
     = "ocaml_bui_set_direction"
 
@@ -911,9 +914,13 @@ module Widget = struct
 
   type text_alignment = Left | Center | Right
 
-  let label ?icon ?(alignment = Value.const Left) text =
+  let label ?icon ?color ?(alignment = Value.const Left) text =
     leaf "label" (fun m n ->
         Icon.install n icon;
+        Option.iter
+          (fun color ->
+            property ~equal:Color.equal m color (Native.set_label_color n))
+          color;
         property m alignment (fun alignment ->
             Native.set_text n "text_align"
               (match alignment with

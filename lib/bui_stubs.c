@@ -488,6 +488,22 @@ CAMLprim value ocaml_bui_set_swatch(value node, value color) {
     return Val_unit;
 }
 
+CAMLprim value ocaml_bui_set_label_color(value node, value data) {
+    if (Wosize_val(data) / Double_wosize != 4) {
+        caml_invalid_argument("Bui: Invalid label color channels.");
+    }
+    float rgba[4];
+    for (int i = 0; i < 4; ++i) {
+        rgba[i] = (float)Double_flat_field(data, i);
+    }
+    /* The color setter marks the label's text color as explicit. The numeric
+       text_color property targets a different native field. */
+    if (!BK_set_color(Node_val(node), "text_color", rgba)) {
+        caml_failwith("Bui: The C kit refused the label color.");
+    }
+    return Val_unit;
+}
+
 CAMLprim value ocaml_bui_set_direction(value node, value data) {
     if (Wosize_val(data) / Double_wosize != 4) {
         caml_invalid_argument("Bui: Invalid direction coordinates.");

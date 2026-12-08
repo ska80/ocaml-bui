@@ -375,6 +375,7 @@ module Widget : sig
 
   val label :
     ?icon:Icon.t ->
+    ?color:('model, Color.t) Value.t ->
     ?alignment:('model, text_alignment) Value.t ->
     ('model, string) Value.t ->
     ('model, 'msg) element
@@ -382,7 +383,10 @@ module Widget : sig
       assigns to the label. The default is [Left]. Alignment can follow the
       model without replacing the widget. With an icon and nonempty text, BUI
       centers the group for [Center] but uses left alignment for both [Left] and
-      [Right]. An icon-only label stays centered. *)
+      [Right]. An icon-only label stays centered. Omit [color] to use the theme
+      text color. An explicit color controls text only, not the icon, and
+      remains explicit across theme changes. BUI rounds its channels to 8 bits.
+  *)
 
   val separator : unit -> ('model, 'msg) element
 
