@@ -348,7 +348,7 @@ domain. These rules describe costs, not measured speed.
 
 ## Release scope
 
-Version 1.0 supports one active session per process. Use `App.run` for one window at a time on
+Version 1.1 supports one active session per process. Use `App.run` for one window at a time on
 Linux/X11. Use `Offscreen.with_view` to draw without a display using the CPU renderer. A new session
 can start after the previous one ends. Do not run a window and an offscreen view at the same time.
 
@@ -361,12 +361,12 @@ full C kit. The C stubs, native handles, and property names are not part of the 
 
 ### Known limits
 
-- Native Wayland and non-Linux platforms are outside the 1.0 support scope. The binding leaves
-  backend selection to BUI. On a Wayland desktop with XWayland, set `BUI_WINDOW_BACKEND=x11` if you
-  need the tested X11 backend. This override is optional.
+- Native Wayland and non-Linux platforms are outside the support scope. The binding leaves backend
+  selection to BUI. On a Wayland desktop with XWayland, set `BUI_WINDOW_BACKEND=x11` if you need the
+  tested X11 backend. This override is optional.
 - BUI can fall back to software rendering if a window requests a GPU. `Offscreen` always draws on
   the CPU.
-- Multiple windows, arbitrary widget replacement, and accessibility extensions are outside 1.0.
+- Multiple windows, arbitrary widget replacement, and accessibility extensions are not supported.
   Each session has one root. Keyed layouts can add, remove, or move children. Keyed list, grid, and
   tree views can update their items without replacing the widget. Other containers keep their
   declared structure. A scroll view clips its child and keeps it mounted.
