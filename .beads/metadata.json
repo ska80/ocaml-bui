@@ -1,0 +1,7 @@
+{
+  "database": "dolt",
+  "backend": "dolt",
+  "dolt_mode": "embedded",
+  "dolt_database": "ocaml_bui",
+  "project_id": "549963b3-0b30-4cfc-bbb2-d312d4164d71"
+}
