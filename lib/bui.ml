@@ -35,6 +35,7 @@ module Native = struct
     | Ramp_change : (int * Float.Array.t) event_kind
     | Curve_change : (int * Float.Array.t) event_kind
     | Tree_toggle : (int * int * bool) event_kind
+    | Key_capture : (string * int) event_kind
     | Window_resize : (int * int) event_kind
     | Window_focus : bool event_kind
 
@@ -54,6 +55,7 @@ module Native = struct
     | Ramp_changed of int * int * Float.Array.t
     | Curve_changed of int * int * Float.Array.t
     | Tree_toggled of int * int * int * bool
+    | Key_captured of int * string * int
   [@@warning "-37"]
 
   external version : unit -> string = "ocaml_bui_version"
@@ -171,6 +173,12 @@ module Native = struct
 
   external timer_enabled : session -> int -> bool -> unit
     = "ocaml_bui_timer_enabled"
+
+  external init_key_capture : session -> node -> unit
+    = "ocaml_bui_init_key_capture"
+
+  external set_key_capture : node -> string -> int -> unit
+    = "ocaml_bui_set_key_capture"
 
   external window_open : session -> bool = "ocaml_bui_window_open"
 
@@ -302,6 +310,7 @@ module Shortcut = struct
     | End
     | Page_up
     | Page_down
+    | Named of string
 
   type t = { keysym : string; modifiers : int; combo : string }
 
@@ -336,6 +345,20 @@ module Shortcut = struct
       | End -> "End"
       | Page_up -> "Prior"
       | Page_down -> "Next"
+      | Named name ->
+          let length = String.length name in
+          if
+            length < 1 || length > 31
+            || not
+                 (String.for_all
+                    (fun c -> c >= '!' && c <= '~' && (c <> '+' || name = "+"))
+                    name)
+          then
+            invalid
+              "Native key names need 1 to 31 printable ASCII bytes without \
+               spaces or embedded +.";
+          if shift && String.lowercase_ascii name = "tab" then "ISO_Left_Tab"
+          else name
     in
     let modifiers =
       (if ctrl then 1 else 0)
@@ -346,24 +369,44 @@ module Shortcut = struct
       (if ctrl then "ctrl+" else "")
       ^ (if shift then "shift+" else "")
       ^ (if alt then "alt+" else "")
-      ^ keysym
+      ^ String.lowercase_ascii keysym
     in
     { keysym; modifiers; combo }
 
   let label t =
     let prefix bit text = if t.modifiers land bit <> 0 then text else "" in
     let key =
-      match t.keysym with
-      | "Return" -> "Enter"
-      | "BackSpace" -> "Backspace"
-      | "ISO_Left_Tab" -> "Tab"
+      match String.lowercase_ascii t.keysym with
+      | "return" -> "Enter"
+      | "escape" -> "Escape"
+      | "backspace" -> "Backspace"
+      | "iso_left_tab" | "tab" -> "Tab"
       | "space" -> "Space"
-      | "Prior" -> "Page Up"
-      | "Next" -> "Page Down"
-      | key when String.length key = 1 -> String.uppercase_ascii key
-      | key -> key
+      | "prior" -> "Page Up"
+      | "next" -> "Page Down"
+      | "left" -> "Left"
+      | "right" -> "Right"
+      | "up" -> "Up"
+      | "down" -> "Down"
+      | "home" -> "Home"
+      | "end" -> "End"
+      | "delete" -> "Delete"
+      | "insert" -> "Insert"
+      | _ when String.length t.keysym = 1 -> String.uppercase_ascii t.keysym
+      | _ -> t.keysym
     in
     prefix 1 "Ctrl+" ^ prefix 2 "Shift+" ^ prefix 4 "Alt+" ^ key
+
+  let equal left right = left.combo = right.combo
+
+  let of_native keysym modifiers =
+    if modifiers < 0 || modifiers > 7 then
+      failwith "Bui: Invalid captured key modifiers.";
+    make
+      ~ctrl:(modifiers land 1 <> 0)
+      ~shift:(modifiers land 2 <> 0)
+      ~alt:(modifiers land 4 <> 0)
+      (Named keysym)
 end
 
 module Timer = struct
@@ -1236,6 +1279,21 @@ module Widget = struct
             Native.set_number n "events" 1.;
             listen m n Native.Submit submit)
           on_submit)
+
+  let key_capture ?(enabled = Value.const true) ~value ~on_change () =
+    leaf "custom" (fun m n ->
+        Native.init_key_capture m.runtime.native n;
+        property m enabled (set_bool n "enabled");
+        let edited =
+          bind ~equal:(Option.equal Shortcut.equal) m value (function
+            | None -> Native.set_key_capture n "" 0
+            | Some key ->
+                Native.set_key_capture n key.Shortcut.keysym key.modifiers)
+        in
+        listen m n Native.Key_capture (fun (keysym, modifiers) ->
+            let key = Shortcut.of_native keysym modifiers in
+            edited (Some key);
+            on_change key))
 
   let text_input ?enabled ?(placeholder = "") ?on_submit ~value ~on_change () =
     line_input "text" ?enabled ~placeholder ?on_submit ~value ~on_change ()
@@ -2283,6 +2341,8 @@ let to_message : type msg. msg listener -> Native.event -> msg =
   | Native.Ramp_change, Native.Ramp_changed (_, active, data) -> f (active, data)
   | Native.Curve_change, Native.Curve_changed (_, channel, data) ->
       f (channel, data)
+  | Native.Key_capture, Native.Key_captured (_, key, modifiers) ->
+      f (key, modifiers)
   | Native.Window_resize, Native.Resized (_, width, height) -> f (width, height)
   | Native.Window_focus, Native.Focused (_, focused) -> f focused
   | _ -> failwith "Bui: The C kit returned an unexpected event payload."
@@ -2370,7 +2430,8 @@ let dispatch ?inbox state =
       | Native.Scroll_requested (id, _, _)
       | Native.Ramp_changed (id, _, _)
       | Native.Curve_changed (id, _, _)
-      | Native.Tree_toggled (id, _, _, _) ) as event -> (
+      | Native.Tree_toggled (id, _, _, _)
+      | Native.Key_captured (id, _, _) ) as event -> (
         match Hashtbl.find state.listeners id with
         | exception Not_found -> drain_native changed
         | listener ->

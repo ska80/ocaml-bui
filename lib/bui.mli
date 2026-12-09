@@ -292,16 +292,23 @@ module Shortcut : sig
     | End
     | Page_up
     | Page_down
+    | Named of string
 
   type t
 
   val make : ?ctrl:bool -> ?shift:bool -> ?alt:bool -> key -> t
   (** Combine a key with modifiers. Letters are ASCII and ignore case. Digits
       are in 0 to 9 and cannot use Shift. Function keys are in 1 to 12. Invalid
-      keys raise [Invalid_argument]. *)
+      keys raise [Invalid_argument]. [Named] accepts a backend key symbol with 1
+      to 31 printable ASCII bytes, no spaces, and no embedded [+]. A lone [+] is
+      valid. Names and availability are backend-specific. Named Shift+Tab uses
+      the X11 shifted-Tab symbol. *)
 
   val label : t -> string
   (** The display text for a shortcut, such as ["Ctrl+R"]. *)
+
+  val equal : t -> t -> bool
+  (** Compare normalized key symbols and modifiers, ignoring ASCII case. *)
 end
 
 module Timer : sig
@@ -588,6 +595,21 @@ module Widget : sig
       Model values must be within the limits. BUI clamps typed values and rounds
       to an integer, with ties toward positive infinity. The step is positive,
       in the signed 32-bit range, and defaults to 1. *)
+
+  val key_capture :
+    ?enabled:('model, bool) Value.t ->
+    value:('model, Shortcut.t option) Value.t ->
+    on_change:(Shortcut.t -> 'msg) ->
+    unit ->
+    ('model, 'msg) element
+  (** Click to capture one key with BUI's reported Ctrl, Shift, and Alt
+      modifiers. Ctrl, Shift, or Alt alone waits. Reported Super/Meta/AltGr keys
+      cancel. Escape or widget/window focus loss cancels without a message.
+      Capturing the current combination sends no change. Set the model value to
+      [None] to clear it. A changed model value ends capture without an event.
+      The control uses BUI's custom-node focus and native button painter, with
+      no OCaml rendering callback. It does not register application shortcuts.
+  *)
 
   val text_input :
     ?enabled:('model, bool) Value.t ->

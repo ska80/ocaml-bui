@@ -116,8 +116,8 @@ code and bytecode. The exported package does not include uncommitted source chan
 
 The consumer source comes from [`test/installed_consumer.ml`](../test/installed_consumer.ml) in the
 selected commit. It exercises derived values, styled labels, histogram updates, disabled input,
-persistent popover edits, typed color-curve snapshots, tree toggles, and keyed tree item
-lifetimes. The consumer builds outside the checkout and finds `bui` only in the installation
+persistent popover edits, typed color-curve snapshots, tree toggles, keyed tree item lifetimes, and
+typed key capture. The consumer builds outside the checkout and finds `bui` only in the installation
 prefix. Older revisions without this fixture use
 [`test/installed_consumer_legacy.ml`](../test/installed_consumer_legacy.ml) from the current
 checkout.  That fallback keeps the original button-only check. Both fixtures are ordinary OCaml
@@ -200,17 +200,19 @@ color-curve test selects Blue through native radio input, then adds a point and 
 originating channel and its snapshot.
 
 The keyboard checks send synthetic X11 key events using the server keymap. They cover navigation and
-editing shortcuts, including Shift+Tab and Ctrl+Shift+Tab. The popover check edits a field, closes
-the popup, and reopens it to make sure that the text remains.  The helper selects the client window
-rather than its window-manager frame and waits until the client is viewable.  The tree-column check
-updates a cell while a rename is active, then replaces a label from the model.  It checks that cell
-updates preserve the draft and label replacement cancels it without a rename message.  The
-tree-toggle check clicks different rows in one native turn and checks the ordered boolean snapshots
-without changing selection.  The keyed-tree check renames an item, reorders and inserts rows, then
-removes and recreates its key.  It checks native-state retention, current callback identities, and
-fresh state after removal.  The native timer checks cover one-shot and repeating delivery,
-pause/resume, cancellation, rearming, the 16-timer limit, and teardown after Quit or an update
-exception.  They also check that timer callbacks coexist with resize and focus messages.
+editing shortcuts, including Shift+Tab and Ctrl+Shift+Tab. The capture check cancels on window focus
+loss, captures Shift+1 as the reported `exclam` symbol, then checks the resulting shortcut's
+dispatch. The popover check edits a field, closes the popup, and reopens it to make sure that the
+text remains.  The helper selects the client window rather than its window-manager frame and waits
+until the client is viewable.  The tree-column check updates a cell while a rename is active, then
+replaces a label from the model.  It checks that cell updates preserve the draft and label
+replacement cancels it without a rename message.  The tree-toggle check clicks different rows in one
+native turn and checks the ordered boolean snapshots without changing selection.  The keyed-tree
+check renames an item, reorders and inserts rows, then removes and recreates its key.  It checks
+native-state retention, current callback identities, and fresh state after removal.  The native
+timer checks cover one-shot and repeating delivery, pause/resume, cancellation, rearming, the
+16-timer limit, and teardown after Quit or an update exception.  They also check that timer
+callbacks coexist with resize and focus messages.
 
 The initial size and later changes arrive before posted messages. Several changes in one turn report
 only the final size. A layout change or a repeated size does not send another message. The tests

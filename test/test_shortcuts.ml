@@ -197,6 +197,37 @@ let test_validation_and_capacity () =
       Offscreen.keys t [ Chord (S.make (S.Function 12)) ];
       assert (Offscreen.model t = 63))
 
+let test_named_symbols () =
+  List.iter
+    (fun name -> expect_invalid (fun () -> S.make (S.Named name)))
+    [ ""; "two words"; "a+b"; "bad\000name"; "é"; String.make 32 'a' ];
+  assert (S.equal (S.make (S.Letter 'A')) (S.make (S.Named "a")));
+  assert (S.equal (S.make (S.Function 1)) (S.make (S.Named "f1")));
+  assert (
+    S.equal (S.make ~shift:true S.Tab) (S.make ~shift:true (S.Named "Tab")));
+  assert (S.label (S.make ~ctrl:true (S.Named "return")) = "Ctrl+Enter");
+  let chords =
+    [
+      S.make (S.Named "F13");
+      S.make ~shift:true (S.Named "exclam");
+      S.make ~ctrl:true (S.Named "+");
+      S.make ~alt:true (S.Named "KP_Enter");
+    ]
+  in
+  let shortcuts = List.mapi (fun i key -> (key, i)) chords in
+  with_view ~shortcuts []
+    (fun seen i -> App.Continue (i :: seen))
+    (W.column [])
+    (fun t ->
+      Offscreen.keys t (List.map (fun key -> Offscreen.Chord key) chords);
+      assert (List.rev (Offscreen.model t) = [ 0; 1; 2; 3 ]));
+  expect_invalid (fun () ->
+      with_view
+        ~shortcuts:[ (S.make (S.Function 1), ()); (S.make (S.Named "f1"), ()) ]
+        ()
+        (fun () () -> App.Continue ())
+        (W.column []) ignore)
+
 let test_session_scope () =
   let escape = S.make S.Escape in
   with_view
@@ -220,5 +251,6 @@ let () =
   test_navigation_keys ();
   test_navigation_editor_priority ();
   test_validation_and_capacity ();
+  test_named_symbols ();
   test_session_scope ();
   print_endline "BUI shortcut tests passed"

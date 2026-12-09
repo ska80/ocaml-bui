@@ -147,6 +147,21 @@ let test_keyed_tree () =
       Offscreen.keys t [ F2; End; Text "!"; Enter ];
       assert (snd (Offscreen.model t) = [ ("a", "A!"); ("a", "Installed") ]))
 
+let test_key_capture () =
+  let expected = Shortcut.make ~ctrl:true (Shortcut.Named "F13") in
+  let view = W.key_capture ~value:(V.const None) ~on_change:Fun.id () in
+  Offscreen.with_view ~width:200 ~height:80 ~init:(None, 0)
+    ~update:(fun (_, count) key -> App.Continue (Some key, count + 1))
+    (W.column [ view ])
+    (fun t ->
+      Offscreen.click t ~x:12 ~y:10;
+      Offscreen.keys t [ Chord expected ];
+      let key, count = Offscreen.model t in
+      assert (count = 1 && Option.equal Shortcut.equal key (Some expected));
+      Offscreen.click t ~x:12 ~y:10;
+      Offscreen.keys t [ Chord expected ];
+      assert (snd (Offscreen.model t) = 1))
+
 let () =
   assert (version () = "0.6.0");
   test_values_and_native_properties ();
@@ -154,4 +169,5 @@ let () =
   test_color_curves ();
   test_tree_toggle ();
   test_keyed_tree ();
+  test_key_capture ();
   print_endline "Installed BUI consumer passed"

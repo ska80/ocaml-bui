@@ -129,7 +129,11 @@ A shortcut pairs a key combination with a message. `Shortcut.make` takes a key a
 Shift, or Alt modifiers. A modifier is a key held with another key.  Keys include letters, digits,
 F1 through F12, Escape, Enter, Tab, Space, Backspace, Delete, Insert, and navigation keys. Use
 `Page_up` and `Page_down` for the page keys.  Pass the pairs as `~shortcuts` to `App.run` or
-`Offscreen.with_view`. A session accepts up to 64 different combinations.
+`Offscreen.with_view`. A session accepts up to 64 different combinations.  `Shortcut.Named` accepts
+backend-specific key symbols, including punctuation names and additional function keys.  Names are
+limited to 31 printable ASCII bytes, with no whitespace or embedded plus sign.  A lone plus sign is
+valid. Validation checks syntax, not whether the current keyboard has that key.  `Shortcut.equal`
+compares normalized symbols and modifiers, ignoring ASCII case.
 
 BUI gives focused editors and open popups priority. A widget under the pointer can also handle a key
 first. For example, Ctrl+C over a value widget copies its value. Escape closes an open popup before
@@ -139,6 +143,18 @@ The C kit matches the key and queues a message index. OCaml runs `update` after 
 batch returns. No shortcut calls application code from inside BUI. Native menu actions use the same
 message queue. The binding keeps their native indices until BUI frees both the button and its
 popups.
+
+## Key capture
+
+`Widget.key_capture` uses a C-owned BUI custom node with BUI's button painter and focus events.  Its
+event callback records the key symbol and reported Ctrl, Shift, and Alt modifiers in the native
+queue.  OCaml creates a `Shortcut.t` only after BUI returns. Drawing never calls OCaml.
+
+Escape, blur, and window focus loss end capture without a message. Hidden or removed controls cannot
+capture keys.  A changed configured combination ends capture. Other model changes do not disturb it.
+The custom-node focus contract keeps input independent of pointer position, including inside
+popovers.  Captured combinations are data, not live shortcut registrations. Session shortcut lists
+remain fixed.
 
 ## Popover ownership
 

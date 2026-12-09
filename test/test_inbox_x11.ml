@@ -430,6 +430,7 @@ let test_color_curve_input helper =
 let test_tree_columns_input helper =
   let title = Printf.sprintf "BUI tree columns test %d" (Unix.getpid ()) in
   let saved = ref None and finished = ref false in
+  let barrier = ref None in
   let post message = assert (Inbox.post (Option.get !saved) message) in
   let on_ready inbox =
     saved := Some inbox;
@@ -437,12 +438,21 @@ let test_tree_columns_input helper =
   in
   let key symbol = send_window_event ~args:[ symbol; "0" ] helper "key" title in
   let update ((name, count, renames) as model) = function
+    | `Focus focused ->
+        if not focused then
+          Option.iter
+            (fun message ->
+              barrier := None;
+              post message)
+            !barrier;
+        App.Continue model
     | `Selected -> App.Continue model
     | `Begin ->
         send_window_event ~args:[ "40"; "30" ] helper "click" title;
         key "F2";
         key "a";
-        post `Tick;
+        barrier := Some `Tick;
+        send_window_event helper "focus-cycle" title;
         App.Continue model
     | `Tick ->
         assert (renames = []);
@@ -455,7 +465,8 @@ let test_tree_columns_input helper =
     | `Replace_begin ->
         key "F2";
         key "c";
-        post `Replace;
+        barrier := Some `Replace;
+        send_window_event helper "focus-cycle" title;
         App.Continue model
     | `Replace ->
         post `Replace_finish;
@@ -502,6 +513,7 @@ let test_tree_columns_input helper =
       ]
   in
   App.run ~gpu:false ~title ~width:320 ~height:160 ~init:("Cube", 0, []) ~update
+    ~on_focus_change:(fun focused -> `Focus focused)
     ~on_ready view;
   assert !finished
 
@@ -751,6 +763,64 @@ let test_native_timers () =
           App.Continue (true, 2, fired))
     (Widget.column []);
   assert !rearmed
+
+let test_key_capture_input helper =
+  let title = Printf.sprintf "BUI key capture test %d" (Unix.getpid ()) in
+  let expected = Shortcut.make ~shift:true (Shortcut.Named "exclam") in
+  let saved = ref None and finished = ref false in
+  let post message = assert (Inbox.post (Option.get !saved) message) in
+  let on_ready inbox =
+    saved := Some inbox;
+    post `Arm_cancel
+  in
+  let key symbol modifiers =
+    send_window_event
+      ~args:[ symbol; string_of_int modifiers ]
+      helper "key" title
+  in
+  let update ((value, captures, actions) as model) = function
+    | `Arm_cancel ->
+        send_window_event ~args:[ "12"; "10" ] helper "click" title;
+        send_window_event helper "focus-cycle" title;
+        key "1" 2;
+        App.Continue model
+    | `Arm ->
+        send_window_event ~args:[ "12"; "10" ] helper "click" title;
+        key "Shift_L" 0;
+        key "1" 2;
+        App.Continue model
+    | `Captured value ->
+        assert (Shortcut.equal value expected);
+        post `Trigger;
+        App.Continue (Some value, captures + 1, actions)
+    | `Trigger ->
+        key "1" 2;
+        App.Continue model
+    | `Action ->
+        if captures = 0 then (
+          assert (actions = 0);
+          post `Arm)
+        else post `Check;
+        App.Continue (value, captures, actions + 1)
+    | `Check ->
+        assert (captures = 1 && actions = 2);
+        assert (Option.equal Shortcut.equal value (Some expected));
+        finished := true;
+        App.Quit
+  in
+  let view =
+    Widget.column
+      [
+        Widget.key_capture
+          ~value:(Value.from_model (fun (key, _, _) -> key))
+          ~on_change:(fun key -> `Captured key)
+          ();
+      ]
+  in
+  App.run ~gpu:false
+    ~shortcuts:[ (expected, `Action) ]
+    ~title ~width:320 ~height:100 ~init:(None, 0, 0) ~update ~on_ready view;
+  assert !finished
 
 let test_shortcut_keys helper =
   let title = Printf.sprintf "BUI shortcut keys test %d" (Unix.getpid ()) in
@@ -1014,6 +1084,7 @@ let () =
     test_tree_toggle_input helper;
     test_keyed_tree_input helper;
     test_native_timers ();
+    test_key_capture_input helper;
     test_shortcut_keys helper;
     test_popover_input helper
   in

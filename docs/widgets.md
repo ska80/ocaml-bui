@@ -40,6 +40,7 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | `file_browser_multiple` | One or more file choices or cancellation, with the same options as `file_browser` | `filebrowser` |
 | `directory_browser` | One folder choice or cancellation, with an optional initial directory | `filebrowser` |
 | `save_file_browser` | A proposed save path or cancellation, with an optional suggested file name | `filebrowser` |
+| `key_capture` | Optional `Shortcut.t` value, capture handler, and optional enabled state | `custom` with BUI's button painter |
 | `text_input` | Text value and edit handler, plus optional placeholder, submit handler, and enabled state | `text` |
 | `search_input` | Query value and edit handler, with the same options as `text_input` | `search` |
 | `text_area` | Multiline text value and edit handler, plus optional row count and enabled state | `textarea` |
@@ -473,6 +474,28 @@ move the pointer to another title to switch menus.
 
 Pass `~status` to show text on the right. Use `Value.from_model` if the text changes with the
 model. Give the bar enough width for the menu titles and the status text.
+
+## Key capture
+
+`Widget.key_capture` records a key combination. Its value is `Shortcut.t option`.  `None` displays
+an unassigned control. Click the control to show Press a key, then press a key with optional Ctrl,
+Shift, or Alt.  The change handler receives a typed `Shortcut.t` after native input returns.
+Capturing the existing combination sends no change.
+
+Ctrl, Shift, or Alt alone keeps capture active. Escape cancels it without changing the value.
+Clicking another widget, closing its popup, hiding or disabling the control, and window focus loss
+also cancel capture.  Reported Super, Meta, and AltGr modifier keys cancel because BUI's shortcut
+API does not represent those modifiers.  Do not use unsupported modifiers during capture. BUI
+reports only Ctrl, Shift, and Alt modifier bits.  Text-only input is not a physical key. For
+headless tests, use `Offscreen.Chord`.
+
+Use `Value.from_model` to accept or reject the captured combination. Set the model value to `None`
+to clear it.  A changed model value ends capture without sending a message. An unrelated model
+update leaves capture active.  Use a label beside the control to explain its purpose.
+
+Capture does not install or replace application shortcuts. Register the result with `App.run
+~shortcuts` in a later session.  The control uses BUI's custom-node focus events and native button
+painter. Drawing stays in C, with no OCaml frame callback.
 
 ## Text input
 

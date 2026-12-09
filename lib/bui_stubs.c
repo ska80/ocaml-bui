@@ -1,8 +1,10 @@
 /* Private OCaml stubs for the BUI 0.6.0 C kit. */
+#include <ctype.h>
 #include <limits.h>
 #include <stdatomic.h>
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -39,6 +41,7 @@ enum subscription {
     ON_RAMP_CHANGE,
     ON_CURVE_CHANGE,
     ON_TREE_TOGGLE,
+    ON_KEY_CAPTURE,
     SUBSCRIPTION_COUNT
 };
 
@@ -55,7 +58,8 @@ enum event_tag {
     EVENT_SCROLL_REQUESTED,
     EVENT_RAMP_CHANGED,
     EVENT_CURVE_CHANGED,
-    EVENT_TREE_TOGGLED
+    EVENT_TREE_TOGGLED,
+    EVENT_KEY_CAPTURED
 };
 
 enum { MAX_RAMP_STOPS = 32, RAMP_FIELDS = 5, MAX_CURVE_POINTS = 64 };
@@ -1364,6 +1368,209 @@ static void push_event(struct session* s, struct event event, const char* text) 
     s->events[s->count++] = event;
 }
 
+struct key_capture {
+    struct session* session;
+    char            keysym[32], caption[80];
+    int             modifiers;
+    bool            armed, unsupported;
+    float           scale;
+};
+
+static bool key_name_equal(const char* left, const char* right) {
+    while (*left && *right) {
+        if (tolower((unsigned char)*left++) != tolower((unsigned char)*right++)) return false;
+    }
+    return *left == *right;
+}
+
+static bool valid_capture_name(const char* key) {
+    const size_t length = strlen(key);
+    if (length < 1 || length > 31) return false;
+    for (size_t i = 0; i < length; ++i)
+        if ((unsigned char)key[i] < 33 || (unsigned char)key[i] > 126 ||
+            (key[i] == '+' && length != 1))
+            return false;
+    return true;
+}
+
+static void capture_caption(struct key_capture* capture) {
+    if (!capture->keysym[0]) {
+        strcpy(capture->caption, "None");
+        return;
+    }
+    static const struct {
+        const char* key;
+        const char* text;
+    } names[] = {
+        {"Return",       "Enter"    },
+        {"Escape",       "Escape"   },
+        {"BackSpace",    "Backspace"},
+        {"ISO_Left_Tab", "Tab"      },
+        {"Tab",          "Tab"      },
+        {"space",        "Space"    },
+        {"Prior",        "Page Up"  },
+        {"Next",         "Page Down"},
+        {"Left",         "Left"     },
+        {"Right",        "Right"    },
+        {"Up",           "Up"       },
+        {"Down",         "Down"     },
+        {"Home",         "Home"     },
+        {"End",          "End"      },
+        {"Delete",       "Delete"   },
+        {"Insert",       "Insert"   }
+    };
+    const char* text      = capture->keysym;
+    char        single[2] = {0};
+    if (strlen(text) == 1) {
+        single[0] = (char)toupper((unsigned char)text[0]);
+        text      = single;
+    } else
+        for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); ++i)
+            if (key_name_equal(text, names[i].key)) {
+                text = names[i].text;
+                break;
+            }
+    snprintf(capture->caption, sizeof(capture->caption), "%s%s%s%s",
+             capture->modifiers & 1 ? "Ctrl+" : "", capture->modifiers & 2 ? "Shift+" : "",
+             capture->modifiers & 4 ? "Alt+" : "", text);
+}
+
+static int capture_event(void* data, BKNode* node, const BKCustomEvent* event) {
+    struct key_capture* capture = data;
+    if (event->type == BK_CUSTOM_BLUR) {
+        capture->armed       = false;
+        capture->unsupported = false;
+        BK_node_invalidate(node);
+        return 0;
+    }
+    if (!BK_get_num(node, "enabled")) return 0;
+    if (event->type == BK_CUSTOM_PRESS && event->button == 1) {
+        capture->armed       = true;
+        capture->unsupported = false;
+        BK_node_invalidate(node);
+        return 1;
+    }
+    if (event->type != BK_CUSTOM_KEY || !capture->armed || !BK_custom_has_focus(node)) return 0;
+    const char* key = event->keysym ? event->keysym : "";
+    if (key_name_equal(key, "Escape")) {
+        capture->armed = false;
+        BK_focus_node(BK_node_context(node), NULL);
+        BK_node_invalidate(node);
+        return 1;
+    }
+    static const char* modifiers[] = {"Shift_L", "Shift_R", "Control_L", "Control_R",
+                                      "Alt_L",   "Alt_R",   "Caps_Lock"};
+    for (size_t i = 0; i < sizeof(modifiers) / sizeof(modifiers[0]); ++i)
+        if (key_name_equal(key, modifiers[i])) return 1;
+    static const char* unsupported[] = {"Meta_L", "Meta_R", "Super_L",          "Super_R",
+                                        "Win_L",  "Win_R",  "ISO_Level3_Shift", "ISO_Level5_Shift"};
+    for (size_t i = 0; i < sizeof(unsupported) / sizeof(unsupported[0]); ++i)
+        if (key_name_equal(key, unsupported[i])) {
+            capture->armed = false;
+            BK_focus_node(BK_node_context(node), NULL);
+            BK_node_invalidate(node);
+            return 1;
+        }
+    if (!key[0]) return 1; /* text-only input is not a physical key */
+    if (!valid_capture_name(key)) {
+        capture->unsupported = true;
+        BK_node_invalidate(node);
+        return 1;
+    }
+    const int mask = ((event->mods & BK_CTRL) ? 1 : 0) | ((event->mods & BK_SHIFT) ? 2 : 0) |
+                     ((event->mods & BK_ALT) ? 4 : 0);
+    const bool changed = !key_name_equal(key, capture->keysym) || mask != capture->modifiers;
+    strcpy(capture->keysym, key);
+    capture->modifiers   = mask;
+    capture->armed       = false;
+    capture->unsupported = false;
+    capture_caption(capture);
+    if (changed) {
+        const struct listener* listener = BK_node_ref(node);
+        if (listener)
+            push_event(capture->session,
+                       (struct event){.id  = listener->ids[ON_KEY_CAPTURE],
+                                      .tag = EVENT_KEY_CAPTURED,
+                                      .row = mask},
+                       key);
+    }
+    BK_focus_node(BK_node_context(node), NULL);
+    BK_node_invalidate(node);
+    return 1;
+}
+
+static void capture_draw(void* data, BKNode* node, BuiRaster* raster, const int* rect) {
+    struct key_capture* capture = data;
+    BKContext*          ctx     = BK_node_context(node);
+    const bool          active  = capture->armed && BK_custom_has_focus(node);
+    BKWidgetDraw        draw    = {
+                  .kind = BK_WIDGET_BUTTON, .corners = (int)BK_get_num(node, "corners"), .align = -1};
+    for (int i = 0; i < 4; ++i)
+        draw.rect[i] = (float)rect[i];
+    if (ctx && BK_hover(ctx) == node) draw.state |= BK_WS_HOVER;
+    if (active) draw.state |= BK_WS_SELECTED;
+    if (!BK_get_num(node, "enabled")) draw.state |= BK_WS_DISABLED;
+    draw.text = active ? (capture->unsupported ? "Unsupported key; try another" : "Press a key")
+                       : capture->caption;
+    BK_draw_widget(raster, &draw);
+}
+
+static void capture_free(void* data, BKNode* node) {
+    (void)node;
+    free(data);
+}
+static void          capture_frame(void* data, BKNode* node);
+static BKCustomClass capture_class(float scale) {
+    return (BKCustomClass){.event     = capture_event,
+                           .draw      = capture_draw,
+                           .frame     = capture_frame,
+                           .free      = capture_free,
+                           .natural_w = (int)(160 * scale + 0.5f),
+                           .natural_h = (int)(20 * scale + 0.5f)};
+}
+static void capture_frame(void* data, BKNode* node) {
+    struct key_capture* capture = data;
+    const float         scale   = BK_scale();
+    if (scale != capture->scale) {
+        capture->scale          = scale;
+        const BKCustomClass cls = capture_class(scale);
+        BK_custom_set(node, &cls, capture);
+    }
+}
+
+CAMLprim value ocaml_bui_init_key_capture(value handle, value node) {
+    struct key_capture* capture = calloc(1, sizeof(*capture));
+    if (!capture) caml_raise_out_of_memory();
+    capture->session = Session_val(handle);
+    capture->scale   = BK_scale();
+    capture_caption(capture);
+    const BKCustomClass cls = capture_class(capture->scale);
+    if (!BK_custom_set(Node_val(node), &cls, capture)) {
+        free(capture);
+        caml_failwith("Bui: The C kit could not initialize key capture.");
+    }
+    BK_custom_set_cursor(Node_val(node), BK_CURSOR_HAND);
+    return Val_unit;
+}
+
+CAMLprim value ocaml_bui_set_key_capture(value node, value keysym, value modifiers) {
+    BKNode*             n       = Node_val(node);
+    struct key_capture* capture = BK_custom_data(n);
+    const char*         key     = String_val(keysym);
+    const intnat        mask    = Long_val(modifiers);
+    if (!capture || mask < 0 || mask > 7 || (key[0] && !valid_capture_name(key)))
+        caml_invalid_argument("Bui: Invalid key capture value.");
+    capture->armed       = false;
+    capture->unsupported = false;
+    BKContext* ctx       = BK_node_context(n);
+    if (ctx && BK_custom_has_focus(n)) BK_focus_node(ctx, NULL);
+    strcpy(capture->keysym, key);
+    capture->modifiers = (int)mask;
+    capture_caption(capture);
+    BK_node_invalidate(n);
+    return Val_unit;
+}
+
 static void push_file_results(struct session* s, BKNode* node, intnat id) {
     const int count = BK_strs_count(node, "result");
     if (count <= 0) {
@@ -1681,6 +1888,12 @@ CAMLprim value ocaml_bui_next_event(value handle) {
     } else if (event.tag == EVENT_INDEX) {
         block           = caml_alloc_small(2, EVENT_INDEX);
         Field(block, 1) = Val_int(event.row);
+    } else if (event.tag == EVENT_KEY_CAPTURED) {
+        payload         = caml_alloc_initialized_string(event.payload.text.length,
+                                                        s->event_text + event.payload.text.offset);
+        block           = caml_alloc_small(3, EVENT_KEY_CAPTURED);
+        Field(block, 1) = payload;
+        Field(block, 2) = Val_int(event.row);
     } else if (event.tag == EVENT_TREE_TOGGLED) {
         block           = caml_alloc_small(4, EVENT_TREE_TOGGLED);
         Field(block, 1) = Val_int(event.row);
@@ -1857,6 +2070,19 @@ static void emit_window_focus(void* data, BKWindow* window, int active) {
     (void)window;
     struct session* s       = data;
     const int       focused = active != 0;
+    if (!focused) {
+        BKNode* node = BK_focus(s->context);
+        if (node && strcmp(BK_node_type(node), "custom") == 0) {
+            const struct listener* listener = BK_node_ref(node);
+            if (listener && listener->ids[ON_KEY_CAPTURE] >= 0) {
+                struct key_capture* capture = BK_custom_data(node);
+                capture->armed              = false;
+                capture->unsupported        = false;
+                BK_focus_node(s->context, NULL);
+                BK_node_invalidate(node);
+            }
+        }
+    }
     if (s->last_focus == focused || s->event_oom) {
         return;
     }
@@ -1912,12 +2138,12 @@ CAMLprim value ocaml_bui_open_window(value handle, value title, value width, val
     if (Is_block(gpu)) {
         BK_window_set_gpu(s->window, Bool_val(Field(gpu, 0)));
     }
-    if (s->close_id >= 0 || s->focus_id >= 0 || s->timer_count > 0) {
+    {
         const BKWindowCallbacks callbacks = {
             .data     = s,
             .on_timer = s->timer_count ? emit_app_timer : NULL,
             .on_close = s->close_id >= 0 ? emit_close_request : NULL,
-            .on_focus = s->focus_id >= 0 ? emit_window_focus : NULL,
+            .on_focus = emit_window_focus,
         };
         BK_window_set_callbacks(s->window, &callbacks);
     }

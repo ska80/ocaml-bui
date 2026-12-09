@@ -140,6 +140,30 @@ Pass the same pairs to `Offscreen.with_view` for a test. Use `Offscreen.keys` wi
 a key with modifiers. Native editors and popups still get priority. See [Keyboard
 shortcuts](design.md#keyboard-shortcuts) for the rules.
 
+## Capture and test a shortcut
+
+Run [`examples/capture_shortcut.ml`](../examples/capture_shortcut.ml) to choose a key combination.
+Click the capture control, then press a key with optional Ctrl, Shift, or Alt. Escape cancels
+capture.  Clear removes the configured combination. Test in next window closes the settings window
+and registers the chosen shortcut in another session.
+
+```sh
+dune exec ./examples/capture_shortcut.exe
+```
+
+The model stores `Shortcut.t option`. The capture handler receives a typed combination:
+
+```ocaml
+Widget.key_capture ~value:(Value.from_model (fun m -> m.key))
+  ~on_change:(fun key -> Capture key) ()
+```
+
+In the test window, move the pointer over the label and press the chosen combination.  Focused
+editors and hovered widgets still have priority over application shortcuts.  Captured
+backend-specific symbols use `Shortcut.Named`, so keys such as punctuation and F13 can be
+represented.  See [Key capture](widgets.md#key-capture) for focus, model updates, and modifier
+limits.
+
 ## Drive a counter with native timers
 
 Run [`examples/timed_counter.ml`](../examples/timed_counter.ml) to deliver a Tick message every 250
