@@ -115,7 +115,7 @@ installs it to a temporary prefix. It runs a separate program against that insta
 code and bytecode. The exported package does not include uncommitted source changes.
 
 The consumer source comes from [`test/installed_consumer.ml`](../test/installed_consumer.ml) in the
-selected commit. It exercises derived values, styled labels, scaled text, histogram updates,
+selected commit. It exercises derived values, styled labels, text scale and size, histogram updates,
 disabled input, persistent popover edits, typed color-curve snapshots, tree toggles, keyed tree item
 lifetimes, typed key capture, multiline text selection, spans and reveal requests, clipboard
 availability, keyed list and grid items, and model-controlled tree expansion and icons. The consumer

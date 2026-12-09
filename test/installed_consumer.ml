@@ -27,7 +27,7 @@ let test_values_and_native_properties () =
         W.histogram (V.map (fun n -> if n mod 2 = 0 then mono else rgb) count);
       ]
   in
-  Offscreen.with_view ~width:320 ~height:200 ~init:0
+  Offscreen.with_view ~width:320 ~height:200 ~init:0 ~font_size:(V.const 11.)
     ~update:(fun count () -> App.Continue (count + 1))
     view
     (fun t ->

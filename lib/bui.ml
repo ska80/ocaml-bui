@@ -70,6 +70,8 @@ module Native = struct
 
   external set_theme : session -> bool -> unit = "ocaml_bui_set_theme"
 
+  external set_font_size : session -> float -> unit = "ocaml_bui_set_font_size"
+
   external node : session -> node option -> string -> node = "ocaml_bui_node"
 
   external remove : node -> unit = "ocaml_bui_remove"
@@ -2522,18 +2524,39 @@ let bind_size scope node = function
       bind_dimension true width;
       bind_dimension false height
 
-let rec mount_scope ?theme runtime initial parent description =
+let bind_appearance scope ~theme ~font_size =
+  if Option.is_some theme || Option.is_some font_size then
+    let optional = function
+      | None -> Value.const None
+      | Some value -> Value.map Option.some value
+    in
+    let appearance =
+      Value.map2
+        (fun theme size -> (theme, size))
+        (optional theme) (optional font_size)
+    in
+    let native = scope.runtime.native in
+    property scope appearance (fun (theme, size) ->
+        Option.iter
+          (fun points ->
+            if not (Float.is_finite points && 6. <= points && points <= 14.)
+            then
+              invalid
+                "The session font size must be finite and in 6 to 14 points.")
+          size;
+        Option.iter
+          (function
+            | Theme.Dark -> Native.set_theme native false
+            | Theme.Light -> Native.set_theme native true)
+          theme;
+        (* A theme can set the default size. An explicit size takes precedence. *)
+        Option.iter (Native.set_font_size native) size)
+
+let rec mount_scope ?theme ?font_size runtime initial parent description =
   let scope =
     { runtime; initial; refresh = []; listener_ids = []; forget_children = [] }
   in
-  (match theme with
-  | None -> ()
-  | Some theme ->
-      let apply = function
-        | Theme.Dark -> Native.set_theme runtime.native false
-        | Theme.Light -> Native.set_theme runtime.native true
-      in
-      property scope theme apply);
+  bind_appearance scope ~theme ~font_size;
   let rec walk parent s =
     let node = Native.node runtime.native parent s.kind in
     s.install scope node;
@@ -2637,15 +2660,15 @@ let check_shortcuts shortcuts =
       Hashtbl.add seen combo ())
     shortcuts
 
-let mount session ?theme ?on_resize ?on_close_request ?on_focus_change
-    ?(timers = []) ~shortcuts initial update view =
+let mount session ?theme ?font_size ?on_resize ?on_close_request
+    ?on_focus_change ?(timers = []) ~shortcuts initial update view =
   check_shortcuts shortcuts;
   if List.length timers > 16 then
     invalid "A session supports at most 16 application timers.";
   let runtime =
     { native = session; listeners = Hashtbl.create 16; next_id = 0 }
   in
-  let root = mount_scope ?theme runtime initial None (spec view) in
+  let root = mount_scope ?theme ?font_size runtime initial None (spec view) in
   Native.context session;
   let timer_scope =
     { runtime; initial; refresh = []; listener_ids = []; forget_children = [] }
@@ -2899,15 +2922,15 @@ module App = struct
 
   type nonrec 'model action = 'model action = Continue of 'model | Quit
 
-  let run ?gpu ?theme ?(shortcuts = []) ?(timers = []) ?on_ready ?on_resize
-      ?on_close_request ?on_focus_change ~title ~width ~height ~init ~update
-      view =
+  let run ?gpu ?theme ?font_size ?(shortcuts = []) ?(timers = []) ?on_ready
+      ?on_resize ?on_close_request ?on_focus_change ~title ~width ~height ~init
+      ~update view =
     dimensions width height;
     utf8_text title;
     with_session (fun session ->
         let state =
-          mount session ?theme ?on_resize ?on_close_request ?on_focus_change
-            ~timers ~shortcuts init update view
+          mount session ?theme ?font_size ?on_resize ?on_close_request
+            ?on_focus_change ~timers ~shortcuts init update view
         in
         Native.open_window session title width height gpu;
         let rec loop inbox =
@@ -2955,10 +2978,13 @@ module Offscreen = struct
     mutable busy : bool;
   }
 
-  let with_view ?theme ?(shortcuts = []) ~width ~height ~init ~update view f =
+  let with_view ?theme ?font_size ?(shortcuts = []) ~width ~height ~init ~update
+      view f =
     dimensions width height;
     with_session (fun session ->
-        let state = mount session ?theme ~shortcuts init update view in
+        let state =
+          mount session ?theme ?font_size ~shortcuts init update view
+        in
         Native.open_raster session width height;
         let t = { state; inbox = None; live = true; busy = false } in
         Fun.protect

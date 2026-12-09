@@ -217,6 +217,8 @@ struct session {
     BuiRaster* raster;
     float      previous_scale;
     char*      previous_theme;
+    float      previous_font_size;
+    bool       font_size_saved;
 
     intnat*           shortcut_ids;
     size_t            shortcut_count;
@@ -277,6 +279,13 @@ CAMLprim value ocaml_bui_create(value unit) {
     return handle;
 }
 
+static void save_font_size(struct session* s) {
+    if (!s->font_size_saved) {
+        s->previous_font_size = BK_font_size_points();
+        s->font_size_saved    = true;
+    }
+}
+
 CAMLprim value ocaml_bui_set_theme(value handle, value light) {
     struct session* s       = Session_val(handle);
     const char*     name    = Bool_val(light) ? "light" : "dark";
@@ -295,8 +304,26 @@ CAMLprim value ocaml_bui_set_theme(value handle, value light) {
         memcpy(s->previous_theme, current, length);
     }
 
+    save_font_size(s);
     if (!BK_set_theme(name)) {
         caml_failwith("Bui: The C kit refused the built-in theme.");
+    }
+    return Val_unit;
+}
+
+CAMLprim value ocaml_bui_set_font_size(value handle, value points) {
+    struct session* s    = Session_val(handle);
+    const float     size = (float)Double_val(points);
+    /* Resolve the default theme before saving or overriding its text size. */
+    (void)BK_theme_name();
+    if (BK_font_size_points() == size) return Val_unit;
+
+    save_font_size(s);
+    BK_set_font_size(size);
+    if (s->root) {
+        /* The font setter resets measurements but does not schedule layout or paint. */
+        BK_node_relayout(s->root);
+        BK_node_invalidate(s->root);
     }
     return Val_unit;
 }
@@ -402,6 +429,9 @@ CAMLprim value ocaml_bui_destroy(value handle) {
     if (s->previous_theme) {
         BK_set_theme(s->previous_theme);
         free(s->previous_theme);
+    }
+    if (s->font_size_saved && BK_font_size_points() != s->previous_font_size) {
+        BK_set_font_size(s->previous_font_size);
     }
 
     free(s->shortcut_ids);

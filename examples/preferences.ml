@@ -8,6 +8,7 @@ type state = {
   page : page;
   name : string;
   theme : Theme.t;
+  font_size : float;
   show_grid : bool;
   opacity : float;
 }
@@ -16,6 +17,7 @@ type message =
   | Choose of page
   | Name of string
   | Set_theme of Theme.t
+  | Font_size of float
   | Grid of bool
   | Opacity of float
   | Close
@@ -25,6 +27,7 @@ let init =
     page = Profile;
     name = "";
     theme = Theme.Dark;
+    font_size = 11.;
     show_grid = true;
     opacity = 0.8;
   }
@@ -33,6 +36,7 @@ let update model = function
   | Choose page -> App.Continue { model with page }
   | Name name -> App.Continue { model with name }
   | Set_theme theme -> App.Continue { model with theme }
+  | Font_size font_size -> App.Continue { model with font_size }
   | Grid show_grid -> App.Continue { model with show_grid }
   | Opacity opacity -> App.Continue { model with opacity }
   | Close -> App.Quit
@@ -54,6 +58,11 @@ let display =
         ~choices:[ (Theme.Dark, "Dark"); (Theme.Light, "Light") ]
         ~value:(V.from_model (fun m -> m.theme))
         ~on_change:(fun theme -> Set_theme theme)
+        ();
+      W.segmented ~label:"Text size" ~equal:Float.equal
+        ~choices:[ (9., "9 pt"); (11., "11 pt"); (14., "14 pt") ]
+        ~value:(V.from_model (fun m -> m.font_size))
+        ~on_change:(fun points -> Font_size points)
         ();
       W.checkbox ~label:"Show grid"
         ~value:(V.from_model (fun m -> m.show_grid))
@@ -102,7 +111,8 @@ let open_preferences pages =
   in
   App.run
     ~theme:(V.from_model (fun m -> m.theme))
-    ~title:"BUI preferences" ~width:420 ~height:180 ~init ~update view
+    ~font_size:(V.from_model (fun m -> m.font_size))
+    ~title:"BUI preferences" ~width:420 ~height:220 ~init ~update view
 
 let () =
   match Array.to_list Sys.argv with

@@ -1037,6 +1037,8 @@ let test_text_selection_input helper =
       ()
   in
   App.run ~gpu:false ~title ~width:320 ~height:100
+    ~font_size:
+      (Value.from_model (fun (_, _, step) -> if step = 0 then 8. else 14.))
     ~init:(initial, S.cursor 0, 0)
     ~update ~on_ready view;
   assert !finished

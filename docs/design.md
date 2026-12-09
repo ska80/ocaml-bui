@@ -233,13 +233,18 @@ session. Use `Value.from_model` to change the theme when the application state c
 applies the new theme after the input batch, before it refreshes the widgets. BUI redraws the view
 without replacing widgets or clearing keyboard focus.
 
-BUI stores the theme for the whole process. The binding restores the previous theme when the session
-ends, even if application code raises an exception.
+BUI stores the theme and default font size for the whole process. The binding restores the previous
+values when the session ends, even if application code raises an exception.
 
-Labels and buttons can multiply the theme's text size per widget. The binding sets BUI's native
-scale at mount and after model updates. BUI changes measurement, drawing, and button bounds without
-remounting widgets. This uses no global font setting. The binding does not scale editable fields because the
-pinned kit does not scale their pointer-to-caret measurements.
+`App.run` and `Offscreen.with_view` accept `~font_size` to override the default text size in points.
+The binding applies the size after the theme, both at mount and after model updates. BUI uses the
+new size for text measurement, drawing, and input. The binding asks BUI to lay out and redraw the
+view without remounting widgets. The range is 6 to 14 points because BUI keeps its standard row and
+line heights. The override does not change display scale or BUI's fixed-size browser-style text.
+
+Labels and buttons can also multiply the default text size per widget. This uses no global font
+setting. The binding does not expose per-widget scaling on editable fields because the pinned kit
+does not scale their pointer-to-caret measurements.
 
 ## Rendering and input costs
 

@@ -451,7 +451,8 @@ Widget.keyed_grid ~columns:(Value.from_model (fun m -> m.columns))
 ## Switch between preferences pages
 
 Run [`examples/preferences.ml`](../examples/preferences.ml). Enter a name on Profile. Switch to
-Display and select Light under Theme. Go back to Profile to see the same name in the new theme.
+Display, select Light under Theme, and choose 14 pt under Text size. Go back to Profile to see the
+same name in the new theme and size.
 
 ```sh
 BUI_WINDOW_BACKEND=x11 dune exec ./examples/preferences.exe
@@ -478,15 +479,17 @@ Widget.segmented ~label:"Theme" ~equal:( = )
   ~on_change:(fun theme -> Set_theme theme) ()
 ```
 
-The application reads `model.theme` through `~theme`:
+The app reads `model.theme` through `~theme` and `model.font_size` through `~font_size`:
 
 ```ocaml
 App.run ~theme:(Value.from_model (fun m -> m.theme))
-  ~title:"BUI preferences" ~width:420 ~height:180 ~init ~update view
+  ~font_size:(Value.from_model (fun m -> m.font_size))
+  ~title:"BUI preferences" ~width:420 ~height:220 ~init ~update view
 ```
 
-If you want a fixed light theme, use `~theme:(Value.const Theme.Light)` instead. If you omit
-`~theme`, BUI uses its default. See [Themes](design.md#themes) for more about theme changes.
+For a fixed light theme, pass `~theme:(Value.const Theme.Light)`. If you omit `~theme`, BUI uses its
+default. The default text size applies to this session and stays set when the theme changes.  See
+[themes](design.md#themes) for the size and precedence rules.
 
 Run Preferences with `--side` to put the tabs on the left:
 

@@ -1254,6 +1254,7 @@ module App : sig
   val run :
     ?gpu:bool ->
     ?theme:('model, Theme.t) Value.t ->
+    ?font_size:('model, float) Value.t ->
     ?shortcuts:(Shortcut.t * 'msg) list ->
     ?timers:('model Timer.t * 'msg) list ->
     ?on_ready:('msg Inbox.t -> unit) ->
@@ -1273,23 +1274,28 @@ module App : sig
       Width and height are in logical pixels (1 to 4096). The title must be
       valid UTF-8 without NUL bytes. Invalid titles raise [Invalid_argument]
       before a window opens. Omit [gpu] and [theme] for the BUI defaults. An
-      explicit theme applies only to this session. At most 64 distinct
-      [shortcuts] send typed messages after BUI gives editors, popups, and
-      widgets priority. Duplicate or excess shortcuts raise [Invalid_argument].
-      Up to 16 [timers] queue typed messages after native input returns. Enabled
-      timers start after the window opens, before [on_ready]. All timers end
-      with the session. Offscreen views do not run window timers. A missing
-      window host raises [Failure]. An exception from user code leaves the loop
-      and frees the window. [on_ready] receives the session inbox on the UI
-      thread after the window opens. Return promptly from this function so the
-      loop can run. [on_resize] sends a message for the initial window size and
-      for later changes. It receives the size reported by the native host, in
-      pixels on X11. Intermediate sizes within one native turn can be skipped.
-      If you set [on_close_request], a native close request sends that message
-      instead of closing the window. Return [Quit] from [update] to close it.
-      [on_focus_change] receives [true] when the native window gains keyboard
-      focus and [false] when it loses focus. It reports only native
-      notifications and skips repeats. *)
+      explicit theme applies only to this session. [font_size] overrides the
+      default text size in points, separate from display scaling. It must be
+      finite and in 6 to 14. Invalid values raise [Invalid_argument] at mount or
+      model refresh. The explicit size takes precedence over theme changes. BUI
+      retains focus and updates layout and drawing. The binding restores the
+      previous size when the session ends, including on an exception. At most 64
+      distinct [shortcuts] send typed messages after BUI gives editors, popups,
+      and widgets priority. Duplicate or excess shortcuts raise
+      [Invalid_argument]. Up to 16 [timers] queue typed messages after native
+      input returns. Enabled timers start after the window opens, before
+      [on_ready]. All timers end with the session. Offscreen views do not run
+      window timers. A missing window host raises [Failure]. An exception from
+      user code leaves the loop and frees the window. [on_ready] receives the
+      session inbox on the UI thread after the window opens. Return promptly
+      from this function so the loop can run. [on_resize] sends a message for
+      the initial window size and for later changes. It receives the size
+      reported by the native host, in pixels on X11. Intermediate sizes within
+      one native turn can be skipped. If you set [on_close_request], a native
+      close request sends that message instead of closing the window. Return
+      [Quit] from [update] to close it. [on_focus_change] receives [true] when
+      the native window gains keyboard focus and [false] when it loses focus. It
+      reports only native notifications and skips repeats. *)
 end
 
 module Offscreen : sig
@@ -1315,6 +1321,7 @@ module Offscreen : sig
 
   val with_view :
     ?theme:('model, Theme.t) Value.t ->
+    ?font_size:('model, float) Value.t ->
     ?shortcuts:(Shortcut.t * 'msg) list ->
     width:int ->
     height:int ->
@@ -1326,7 +1333,8 @@ module Offscreen : sig
   (** Mount a view without a display, at scale 1. Each dimension must be in 1 to
       4096 pixels. Use the view only during the given function, on the thread
       that loaded [Bui]. Do not nest sessions or call back into the view from
-      [update]. The optional [theme] and [shortcuts] work as in {!App.run}.
+      [update]. The optional [theme], [font_size], and [shortcuts] work as in
+      {!App.run}.
 
       If sending input or processing a batch raises an exception, the view
       becomes unusable. Rejected input arguments do not invalidate the view.

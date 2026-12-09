@@ -135,14 +135,19 @@ values.
 
 ## Text scale
 
-Pass `~text_scale` to `Widget.label` or `Widget.button` to multiply the theme's text size for that
-widget. Use `Value.const 1.` for the default size. Use `Value.from_model` to change the size while
-the app runs. The factor must be finite and in 0.5 to 4. Invalid values raise `Invalid_argument`.
+Pass `~text_scale` to `Widget.label` or `Widget.button` to multiply the session's default text size
+for that widget. Use `Value.const 1.` for the default size. Use `Value.from_model` to change the
+size while the app runs. The factor must be finite and in 0.5 to 4. Invalid values raise
+`Invalid_argument`.
 
 BUI measures and draws the scaled widget. A button uses its new bounds for clicks, but a scale
 change does not send a click. The scale does not change other widgets or the global font. The
 binding does not expose it on editable fields because BUI v0.6.0 measures their pointer position
 with the unscaled font. See the [label example](examples.md#align-label-text).
+
+Use `App.run ~font_size` or `Offscreen.with_view ~font_size` to set the default size for the whole
+session, including editable fields. Sizes are in points, from 6 to 14. The explicit size overrides
+the theme's size. See the [Preferences example](examples.md#switch-between-preferences-pages).
 
 ## Tooltips
 
