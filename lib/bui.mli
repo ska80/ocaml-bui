@@ -871,6 +871,35 @@ module Widget : sig
       value to [on_activate], if given. A selection from the model does not send
       a message or scroll the grid. *)
 
+  val keyed_grid_view :
+    ?enabled:('model, bool) Value.t ->
+    ?rows:int ->
+    ?icon_of:('item -> Icon.t option) ->
+    ?on_activate:('item -> 'msg) ->
+    key:('item -> string) ->
+    items:('model -> ('item * string * Color.t option) list) ->
+    selected:('model, 'item option) Value.t ->
+    on_change:('item option -> 'msg) ->
+    unit ->
+    ('model, 'msg) element
+  (** A native grid whose tiles come from the model. [items] can be empty. Each
+      value has a distinct stable [key] and a nonempty single-line UTF-8 label.
+      [items], [key], and [icon_of] must be pure. The binding reads them and the
+      color previews at mount and after message batches. An absent or
+      transparent color uses the optional icon, as in [grid_view]. [rows]
+      requests a height in tile rows (1 to 4096, default 2).
+
+      A model selection must be [None] or match a key in the new grid. A
+      constant selection is initial-only. Selection follows a retained key and
+      clears if it leaves. Changing the model does not send a message or scroll
+      to the selected tile. The view returns to the top if the number of tiles
+      decreases. A change to the key order clears native selection undo for the
+      grid.
+
+      Both callbacks use the item values at input time. [on_activate] receives
+      the tile after a double-click or Enter. With no selection, Enter does not
+      send a message. *)
+
   val tree_view :
     ?enabled:('model, bool) Value.t ->
     ?rows:int ->

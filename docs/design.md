@@ -237,14 +237,15 @@ A curve event records the originating channel and copies its points into the sam
 An insertion and drag in one native batch each keep their own snapshot. Changing the model's
 selected color-curve channel cannot change the channel in an event that is already queued.
 
-`Widget.keyed_list_view` updates one native list. BUI stores its rows and selection by index. The
-binding keeps the old index lookup until it delivers all queued selection and rename messages. It
-then validates the new keys, labels, and model selection before it writes the row data. The binding
-maps a retained selection key to its new index without sending an event. A change to the key order
-clears native undo for the list, so undo cannot apply an old index to a different item.
+BUI stores list rows and grid tiles by index. A selection, rename, or activation keeps its native
+index at the time of input. For keyed views, the binding keeps the old lookup until it delivers all
+queued messages. It validates the new keys, labels, and model selection before it writes new
+items. A retained selection key moves to its new index without sending an event. A change to the key
+order clears the view's native undo, so an old index cannot select a different item.
 
-A grid selection or activation records the tile index at the time of input. If several keys change
-or activate the selection in one native batch, each message keeps its own tile value.
+`Widget.keyed_grid_view` also updates color previews and icon choices. BUI v0.6.0 does not adjust a
+grid's scroll position when its contents shrink. The binding returns to the top instead of
+recalculating BUI's layout. Enter with no selection does not queue an activation.
 
 A tree event for selection, rename, or expansion records an item lookup index, not its visible row.
 That lookup stays fixed throughout message delivery. An expansion event also records the open state
@@ -324,9 +325,9 @@ full C kit. The C stubs, native handles, and property names are not part of the 
 - BUI can fall back to software rendering if a window requests a GPU. `Offscreen` always draws on
   the CPU.
 - Multiple windows, arbitrary widget replacement, and accessibility extensions are outside 1.0.
-  Each session has one root. Keyed layouts can add, remove, or move children. Keyed list and tree
-  views can update their items without replacing the widget. Other containers keep their declared
-  structure. A scroll view clips its child and keeps it mounted.
+  Each session has one root. Keyed layouts can add, remove, or move children. Keyed list, grid, and
+  tree views can update their items without replacing the widget. Other containers keep their
+  declared structure. A scroll view clips its child and keeps it mounted.
 - GIF decoding is disabled with BUI v0.6.0. The [image decoder](widgets.md#images) reports
   `Image.Unsupported_format "GIF"` for that format.
 - [Curve insertion](widgets.md#curves) near the visible curve can place a point at a different

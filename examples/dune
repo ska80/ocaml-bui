@@ -1,4 +1,4 @@
 (executables
- (names hello capture_shortcut timed_counter text_alignment order_total dashboard capacity form notes edit_selection scroll_list tasks cards preferences quick_settings radio_theme inspector keyframes palette gradient curve_mapping color_curves lighting tonal_distribution catalog live_list card_strip outliner live_outliner tree_flags image_preview image_file background_image select_files)
+ (names hello capture_shortcut timed_counter text_alignment order_total dashboard capacity form notes edit_selection scroll_list tasks cards preferences quick_settings radio_theme inspector keyframes palette gradient curve_mapping color_curves lighting tonal_distribution catalog live_list live_grid card_strip outliner live_outliner tree_flags image_preview image_file background_image select_files)
  (libraries bui)
  (modes exe byte))

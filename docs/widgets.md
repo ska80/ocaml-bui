@@ -50,6 +50,7 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | `list_view` | Fixed rows with optional icons, a selected value, handlers for selection and rename, and an optional row count | `list` |
 | `keyed_list_view` | Model-controlled rows, labels, icons, and selection, with stable row keys | `list` |
 | `grid_view` | Fixed tiles, optional color or icon previews, a selected value, and handlers for selection and activation | `gridview` |
+| `keyed_grid_view` | Model-controlled tiles, labels, previews, and selection, with stable tile keys | `gridview` |
 | `tree_view` | Fixed tree items, typed text and toggle columns, model-controlled labels, selection, and handlers for rename and expansion | `tree` |
 | `keyed_tree_view` | A model-dependent forest with stable item keys and the same columns and handlers as `tree_view` | `tree` |
 | `progress` | A fraction between `0.` and `1.` | `progress` |
@@ -647,6 +648,24 @@ tile rows and defaults to two. BUI chooses the column count from the available w
 send a message or move the grid's scroll position. `on_activate` receives the value when you
 double-click a tile or press Enter over the grid. A double-click on a different tile selects it
 before it sends the activation.
+
+### Keyed grid tiles
+
+Use `Widget.keyed_grid_view` if the set or order of tiles changes. `items` reads the current
+`(value, label, color option)` entries from the model. The grid can be empty. `key` gives each tile
+a distinct, stable string. Labels are nonempty, single-line UTF-8 and can repeat. The binding also
+reads `icon_of` for the current values if you supply it. An absent or transparent color uses the
+icon.
+
+`selected` uses `None` for no selection. A model selection must match a key in the new grid. A
+constant sets only the initial selection. A native selection follows its key when tiles move and
+clears if that key disappears. A model selection does not scroll the grid. The grid returns to the
+top if it loses tiles, so it cannot stay scrolled past the last row.
+
+`on_change` receives `Some item` for a selection or `None` if native undo clears it. Enter sends no
+activation when nothing is selected. Queued messages use the tile values at the time of input. A
+change to the key order clears the grid's native selection undo. Try the [live grid
+example](examples.md#update-a-live-grid).
 
 ## Tree views
 

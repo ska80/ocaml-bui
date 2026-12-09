@@ -117,8 +117,8 @@ code and bytecode. The exported package does not include uncommitted source chan
 The consumer source comes from [`test/installed_consumer.ml`](../test/installed_consumer.ml) in the
 selected commit. It exercises derived values, styled labels, histogram updates, disabled input,
 persistent popover edits, typed color-curve snapshots, tree toggles, keyed tree item lifetimes,
-typed key capture, multiline text selection, clipboard availability, and keyed list rows. The
-consumer builds outside the checkout and finds `bui` only in the installation prefix. Older
+typed key capture, multiline text selection, clipboard availability, and keyed list and grid items.
+The consumer builds outside the checkout and finds `bui` only in the installation prefix. Older
 revisions without this fixture use
 [`test/installed_consumer_legacy.ml`](../test/installed_consumer_legacy.ml) from the current
 checkout.  That fallback keeps the original button-only check. Both fixtures are ordinary OCaml
@@ -215,10 +215,12 @@ tree-toggle check clicks different rows in one native turn and checks the ordere
 without changing selection.  The keyed-tree check renames an item, reorders and inserts rows, then
 removes and recreates its key. It checks native-state retention, current callback identities, and
 fresh state after removal. The keyed-list check reorders a list during a rename. It checks that the
-draft cannot submit and the next rename targets the retained key in its new row. The native timer
-checks cover one-shot and repeating delivery, pause/resume, cancellation, rearming, the 16-timer
-limit, and teardown after Quit or an update exception.  They also check that timer callbacks coexist
-with resize and focus messages.
+draft cannot submit and the next rename targets the retained key in its new row. The keyed-grid
+check activates a tile, moves it, then activates the current value for the same key. It also makes
+sure that Enter sends no activation after the grid is cleared. The native timer checks cover
+one-shot and repeating delivery, pause/resume, cancellation, rearming, and the 16-timer limit.  They
+check teardown after Quit or an update exception and timer delivery during resize and focus
+messages.
 
 The full suite starts a separate X11 client to read text from the BUI window and supply text back to
 it. This tests desktop clipboard transfer, not only BUI's in-process fallback. The tests cover UTF-8

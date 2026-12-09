@@ -690,6 +690,67 @@ let test_keyed_list_input helper =
     ~update ~on_ready view;
   assert !finished
 
+let test_keyed_grid_input helper =
+  let title = Printf.sprintf "BUI keyed grid test %d" (Unix.getpid ()) in
+  let first = ("a", 0) and second = ("b", 0) and updated = ("b", 1) in
+  let saved = ref None and finished = ref false in
+  let post message = assert (Inbox.post (Option.get !saved) message) in
+  let on_ready inbox =
+    saved := Some inbox;
+    post `Begin
+  in
+  let key symbol = send_window_event ~args:[ symbol; "0" ] helper "key" title in
+  let update ((tiles, selected, seen) as model) = function
+    | `Begin ->
+        send_window_event ~args:[ "55"; "30" ] helper "click" title;
+        key "Right";
+        key "Return";
+        App.Continue model
+    | `Select selected -> App.Continue (tiles, selected, seen)
+    | `Activate item ->
+        (match seen with
+        | [] ->
+            assert (item = second && selected = Some second);
+            post `Reorder
+        | [ previous ] ->
+            assert (previous = second && item = updated);
+            post `Clear
+        | _ -> failwith "Unexpected keyed grid activation");
+        App.Continue (tiles, selected, item :: seen)
+    | `Reorder ->
+        post `Enter;
+        App.Continue
+          ( [ (updated, "New beta", None); (first, "Alpha", None) ],
+            selected,
+            seen )
+    | `Enter ->
+        key "Return";
+        App.Continue model
+    | `Clear ->
+        post `Enter_empty;
+        App.Continue ([], None, seen)
+    | `Enter_empty ->
+        key "Return";
+        post `Check;
+        App.Continue model
+    | `Check ->
+        assert (tiles = [] && selected = None && seen = [ updated; second ]);
+        finished := true;
+        App.Quit
+  in
+  let view =
+    Widget.keyed_grid_view ~rows:2 ~key:fst
+      ~items:(fun (tiles, _, _) -> tiles)
+      ~selected:(Value.from_model (fun (_, selected, _) -> selected))
+      ~on_change:(fun item -> `Select item)
+      ~on_activate:(fun item -> `Activate item)
+      ()
+  in
+  App.run ~gpu:false ~title ~width:200 ~height:180
+    ~init:([ (first, "Alpha", None); (second, "Beta", None) ], Some first, [])
+    ~update ~on_ready view;
+  assert !finished
+
 let test_native_timers () =
   let finished = ref false and ready = ref false in
   let enabled =
@@ -1259,6 +1320,7 @@ let () =
     test_tree_toggle_input helper;
     test_keyed_tree_input helper;
     test_keyed_list_input helper;
+    test_keyed_grid_input helper;
     test_native_timers ();
     test_key_capture_input helper;
     test_text_selection_input helper;

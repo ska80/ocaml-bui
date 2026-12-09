@@ -45,9 +45,10 @@ Keyed layouts can nest. A move keeps the widget in the same parent. The root and
 containers keep their declared structure. This contract does not yet cover arbitrary replacement of
 a widget with a different type.
 
-## Keys for list rows
+## Keys for list rows and grid tiles
 
-`Widget.keyed_list_view` keys identify data within one widget, not separate child
-widgets. Reordering those keys keeps a surviving selection. It does not keep an unfinished rename or
-native selection undo. See [keyed list rows](widgets.md#keyed-list-rows) for the model and input
-rules.
+`Widget.keyed_list_view` and `Widget.keyed_grid_view` use keys for data within one widget. The keys
+do not identify separate child widgets. Reordering keeps a surviving selection, but clears native
+selection undo. It also cancels an unfinished list rename. See [keyed list
+rows](widgets.md#keyed-list-rows) and [keyed grid tiles](widgets.md#keyed-grid-tiles) for the model
+and input rules.

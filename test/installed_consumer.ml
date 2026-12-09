@@ -215,6 +215,35 @@ let test_keyed_list () =
       Offscreen.keys t [ F2; End; Text "!"; Enter ];
       assert (snd (Offscreen.model t) = [ ("alpha", "New label!") ]))
 
+let test_keyed_grid () =
+  let first = ("a", 0) and updated = ("a", 1) and second = ("b", 0) in
+  let view =
+    W.keyed_grid_view ~rows:2 ~items:fst ~key:fst
+      ~selected:(V.const (Some first))
+      ~on_change:(fun _ -> failwith "A grid reorder sent a selection message")
+      ~on_activate:(fun item -> `Activate item)
+      ()
+  in
+  let update (tiles, seen) = function
+    | `Set tiles -> App.Continue (tiles, seen)
+    | `Activate item -> App.Continue (tiles, item :: seen)
+  in
+  Offscreen.with_view ~width:200 ~height:180
+    ~init:([ (first, "Alpha", None); (second, "Beta", None) ], [])
+    ~update view
+    (fun t ->
+      let tiles =
+        [
+          (second, "Beta", None);
+          (updated, "New alpha", Some (Color.rgb ~r:1. ~g:0. ~b:0.));
+        ]
+      in
+      assert (App.Inbox.post (Offscreen.inbox t) (`Set tiles));
+      Offscreen.flush t;
+      Offscreen.move_pointer t ~x:55 ~y:30;
+      Offscreen.keys t [ Enter ];
+      assert (snd (Offscreen.model t) = [ updated ]))
+
 let () =
   assert (version () = "0.6.0");
   assert (Clipboard.get_text () = Error Clipboard.Unavailable);
@@ -227,4 +256,5 @@ let () =
   test_key_capture ();
   test_text_selection ();
   test_keyed_list ();
+  test_keyed_grid ();
   print_endline "Installed BUI consumer passed"

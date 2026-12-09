@@ -575,8 +575,14 @@ static void read_rgba(value color, float rgba[4]) {
 
 CAMLprim value ocaml_bui_grid_colors(value node, value previews) {
     const mlsize_t count = Wosize_val(previews);
-    if (count == 0 || count > INT_MAX || count > SIZE_MAX / sizeof(float[4])) {
+    if (count > INT_MAX || count > SIZE_MAX / sizeof(float[4])) {
         caml_invalid_argument("Bui: Invalid number of grid preview colors.");
+    }
+    if (count == 0) {
+        /* The kit uses memcpy even for zero colors. Pass a valid address. */
+        const float empty[1][4] = {{0}};
+        BK_gridview_set_colors(Node_val(node), empty, 0);
+        return Val_unit;
     }
 
     float(*colors)[4] = calloc(count, sizeof(*colors));
@@ -1140,16 +1146,18 @@ static void cancel_row_rename(BKNode* n) {
     }
 }
 
-CAMLprim value ocaml_bui_set_list_items(value node, value labels, value reordered) {
-    BKNode* n = Node_val(node);
+CAMLprim value ocaml_bui_set_view_items(value node, value labels, value reordered) {
+    BKNode*    n         = Node_val(node);
+    const bool list      = strcmp(BK_node_type(n), "list") == 0;
+    const int  old_count = BK_strs_count(n, "items");
     if (Bool_val(reordered)) {
         /* Disabling a node forgets its input state and undo entries in BUI.
-           An old row index must not select or rename a different item. */
+           An old index must not select or rename a different item. */
         if (BK_node_context(n) && BK_get_num(n, "enabled") != 0) {
             BK_set_num(n, "enabled", 0);
             BK_set_num(n, "enabled", 1);
         }
-    } else if (BK_get_num(n, "editing") != 0) {
+    } else if (list && BK_get_num(n, "editing") != 0) {
         const int row = (int)BK_get_num(n, "rename_row");
         if (row >= 0 && (mlsize_t)row < Wosize_val(labels) &&
             strcmp(BK_strs_get(n, "items", row), String_val(Field(labels, row))) != 0) {
@@ -1161,9 +1169,15 @@ CAMLprim value ocaml_bui_set_list_items(value node, value labels, value reordere
     if (Bool_val(reordered)) {
         const int count = BK_strs_count(n, "items");
         BK_set_num(n, "max", (double)(count - 1));
-        const int visible    = (int)BK_get_num(n, "yvisible");
-        const int max_scroll = count > visible ? count - visible : 0;
-        if (BK_get_num(n, "scroll") > max_scroll) BK_set_num(n, "scroll", max_scroll);
+        if (list) {
+            const int visible    = (int)BK_get_num(n, "yvisible");
+            const int max_scroll = count > visible ? count - visible : 0;
+            if (BK_get_num(n, "scroll") > max_scroll) BK_set_num(n, "scroll", max_scroll);
+        } else if (count < old_count && BK_get_num(n, "scroll") != 0) {
+            /* BUI v0.6.0 does not clamp a grid's offset after a shrink or
+               expose its calculated tile-row count. Start at the top. */
+            BK_set_num(n, "scroll", 0);
+        }
     }
     return Val_unit;
 }
@@ -1848,6 +1862,10 @@ static void emit(void* data, BKNode* node, int kind, void* ref, double a, double
         event.tag = EVENT_CLICKED;
         event.id  = l->ids[ON_CLICK];
     } else if (kind == BK_EV_ACTIVATE) {
+        if (l->ids[ON_GRID_ACTIVATE] < 0 || !(a >= 0 && a < BK_strs_count(node, "items")) ||
+            a != (int)a) {
+            return; /* Enter can arrive with no selected tile. */
+        }
         event.tag            = EVENT_NUMBER;
         event.id             = l->ids[ON_GRID_ACTIVATE];
         event.payload.number = a;

@@ -636,6 +636,21 @@ Each entry in `items` holds a preset, its label, and an optional preview color. 
 uses `None` for its color preview, so BUI draws `reset_icon` instead. The other tiles use `Some
 color`. See [Grid views](widgets.md#grid-views) for navigation and size.
 
+## Update a live grid
+
+Run [`examples/live_grid.ml`](../examples/live_grid.ml). Select a tile and click Reverse order.  The
+highlight follows the tile. Click Toggle preview to switch between its color and its icon.
+Double-click a tile or press Enter over the grid to show its ID. Use Add tile or Remove selected to
+change the contents.
+
+```sh
+BUI_WINDOW_BACKEND=x11 dune exec ./examples/live_grid.exe
+```
+
+The model stores tile IDs, labels, and preview colors. `on_change` sets the selected ID, and
+`on_activate` records the last activated tile. See [keyed grid tiles](widgets.md#keyed-grid-tiles)
+for the selection and scroll rules.
+
 ## Edit a gradient
 
 Run [`examples/gradient.ml`](../examples/gradient.ml). Drag a stop to move it. Use Ctrl+click to add
