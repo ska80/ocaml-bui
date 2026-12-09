@@ -118,8 +118,8 @@ The consumer source comes from [`test/installed_consumer.ml`](../test/installed_
 selected commit. It exercises derived values, styled labels, histogram updates, disabled input,
 persistent popover edits, typed color-curve snapshots, tree toggles, keyed tree item lifetimes,
 typed key capture, multiline text selection, clipboard availability, keyed list and grid items, and
-model-controlled tree expansion. The consumer finds `bui` only in the installation prefix. Older
-revisions without this fixture use
+model-controlled tree expansion and icons. The consumer finds `bui` only in the installation
+prefix. Older revisions without this fixture use
 [`test/installed_consumer_legacy.ml`](../test/installed_consumer_legacy.ml) from the current
 checkout.  That fallback keeps the original button-only check. Both fixtures are ordinary OCaml
 files, so source formatting applies to them too.
@@ -209,8 +209,8 @@ dispatch. The multiline check selects a UTF-8 character with Shift+Right and rep
 sure that the text edit arrives before the updated caret. The popover check edits a field, closes
 the popup, and reopens it to make sure that the text remains. The helper selects the client window
 rather than its window-manager frame and waits until the client is viewable.  The tree-column check
-updates a cell while a rename is active, then replaces a label from the model.  It checks that cell
-updates preserve the draft and label replacement cancels it without a rename message.  The
+updates a cell and icon while a rename is active, then replaces a label from the model. The cell and
+icon updates preserve the draft. The label replacement cancels it without a rename message.  The
 tree-toggle check clicks different rows in one native turn and checks the ordered boolean snapshots
 without changing selection.  The keyed-tree check renames an item, reorders and inserts rows, then
 removes and recreates its key. It checks native-state retention, current callback identities, and

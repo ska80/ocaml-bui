@@ -499,6 +499,7 @@ let test_tree_columns_input helper =
         ~format:string_of_int ();
     ]
   in
+  let icon = Icon.of_name "OUTLINER_OB_MESH" in
   let view =
     Widget.column
       [
@@ -506,6 +507,7 @@ let test_tree_columns_input helper =
           ~roots:[ Tree.item ~label:"Cube" 0 [] ]
           ~columns
           ~label_of:(fun (name, _, _) _ -> name)
+          ~icon_of:(fun (_, count, _) _ -> if count = 0 then None else icon)
           ~selected:(Value.const (Some 0))
           ~on_change:(fun _ -> `Selected)
           ~on_rename:(fun _ name -> `Rename name)

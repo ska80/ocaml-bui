@@ -861,13 +861,17 @@ index.
 dune exec ./examples/live_outliner.exe
 ```
 
-The model stores object IDs, names, order, selection, and whether Objects is open. Its `roots`
-function builds the hierarchy. The binding reuses items whose keys remain and updates their native
-parent links.
+The model stores object IDs, names, order, selection, and whether Objects is open. It also stores
+whether to show row icons. The `roots` function builds the hierarchy. The binding reuses items whose
+keys remain and updates their native parent links.
 
 ```ocaml
 Widget.keyed_tree_view ~key:Fun.id ~roots ~columns ~label_header:"Object"
-  ~label_of:name ~selected:(Value.from_model (fun m -> m.selected))
+  ~label_of:name
+  ~icon_of:(fun m id ->
+    if not m.show_icons then None
+    else if id = "objects" then collection_icon else object_icon)
+  ~selected:(Value.from_model (fun m -> m.selected))
   ~on_change:(fun id -> Select id)
   ~on_rename:(fun id text -> Rename (id, text))
   ~expanded_of:(fun m id -> id = "objects" && m.expanded)
@@ -875,9 +879,9 @@ Widget.keyed_tree_view ~key:Fun.id ~roots ~columns ~label_header:"Object"
 ```
 
 Click Close group, then add an object. The branch stays closed until you click Open group or its
-arrow. Both actions update the same model state. Removing the selected object clears the model
-selection. See [keyed tree items](widgets.md#keyed-tree-items) and [model-controlled
-expansion](widgets.md#model-controlled-expansion).
+arrow. Both actions update the same model state. Clear Show row icons to hide the icons without
+changing the selection. Removing the selected object clears the model selection. See [keyed tree
+items](widgets.md#keyed-tree-items) for the row label, icon, and expansion rules.
 
 ## Change tree flags
 

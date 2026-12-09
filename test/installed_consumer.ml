@@ -114,12 +114,15 @@ let test_tree_toggle () =
       assert (not (Offscreen.model t)))
 
 let test_keyed_tree () =
+  let icon = Icon.of_name "FILE_FOLDER" in
   let view =
     W.keyed_tree_view ~rows:4 ~key:Fun.id
       ~roots:(fun (order, _) ->
         List.map
           (fun id -> Tree.item ~label:(String.uppercase_ascii id) id [])
           order)
+      ~icon_of:(fun (order, _) id ->
+        if id = "a" && List.length order = 3 then icon else None)
       ~selected:(V.const (Some "a"))
       ~on_change:(fun _ -> `Noop)
       ~on_rename:(fun id text -> `Rename (id, text))

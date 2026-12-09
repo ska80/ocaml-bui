@@ -1226,6 +1226,27 @@ CAMLprim value ocaml_bui_set_tree_label(value node, value selection, value text)
     return Val_unit;
 }
 
+CAMLprim value ocaml_bui_set_tree_icons(value node, value icons) {
+    BKNode*                n        = Node_val(node);
+    const struct listener* listener = BK_node_ref(n);
+    const mlsize_t         count    = Wosize_val(icons);
+    if (!listener || !listener->tree || count != (mlsize_t)listener->tree->count) {
+        caml_failwith("Bui: Invalid number of tree row icons.");
+    }
+
+    bool changed = false;
+    for (mlsize_t i = 0; i < count; ++i) {
+        BKTreeItem* item = listener->tree->entries[i].item;
+        const int   icon = Int_val(Field(icons, i));
+        if (BK_tree_item_get(item, "icon") != icon) {
+            BK_tree_item_set(item, "icon", icon);
+            changed = true;
+        }
+    }
+    if (changed) BK_node_invalidate(n);
+    return Val_unit;
+}
+
 CAMLprim value ocaml_bui_reconcile_tree(value node, value descriptions) {
     BKNode*            n         = Node_val(node);
     struct listener*   listener  = get_listener(n);

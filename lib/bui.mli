@@ -907,6 +907,7 @@ module Widget : sig
     ?toggles:('model, 'item, 'msg) Tree.Toggle.t list ->
     ?label_header:string ->
     ?label_of:('model -> 'item -> string) ->
+    ?icon_of:('model -> 'item -> Icon.t option) ->
     ?on_rename:('item -> string -> 'msg) ->
     ?expanded_of:('model -> 'item -> bool) ->
     ?on_expansion_change:('item -> bool -> 'msg) ->
@@ -944,7 +945,12 @@ module Widget : sig
       booleans without changing selection. Each change retains its item, column,
       and boolean across later input. BUI v0.6.0 does not reserve toggle width
       when drawing text-column headers, so combined views can have misaligned
-      headings. Item structure and row icons remain fixed. *)
+      headings. Item structure remains fixed.
+
+      [icon_of] is a pure projection that reads each row icon at mount and after
+      message batches, including for collapsed items. [None] removes the icon.
+      Changes send no messages and do not affect selection or a rename. Without
+      [icon_of], the icon comes from the item's description. *)
 
   val keyed_tree_view :
     ?enabled:('model, bool) Value.t ->
@@ -953,6 +959,7 @@ module Widget : sig
     ?toggles:('model, 'item, 'msg) Tree.Toggle.t list ->
     ?label_header:string ->
     ?label_of:('model -> 'item -> string) ->
+    ?icon_of:('model -> 'item -> Icon.t option) ->
     ?on_rename:('item -> string -> 'msg) ->
     ?expanded_of:('model -> 'item -> bool) ->
     ?on_expansion_change:('item -> bool -> 'msg) ->
@@ -964,9 +971,9 @@ module Widget : sig
     ('model, 'msg) element
   (** Read a forest at mount and after message batches. Keys are unique across
       the forest and identify native items through insertion, reordering, and
-      reparenting. Descriptions initialize new keys only. Retained keys keep
-      their row icons and any labels, flags, or expansion state that the model
-      does not control. [expanded_of] and [on_expansion_change] work as in
+      reparenting. Descriptions initialize new keys only. Retained keys keep any
+      icons, labels, flags, or expansion state that the model does not control.
+      [icon_of], [expanded_of], and [on_expansion_change] work as in
       [tree_view]. Use [label_of], columns, and toggles for other
       model-controlled contents. Structural changes cancel an active rename
       without submitting it. Removing a key discards its native state; returning

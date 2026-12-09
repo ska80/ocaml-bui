@@ -260,6 +260,10 @@ text and does not rebuild the tree. A native rename records its new label before
 so the model can accept or reject it. Replacing the label of an item being renamed cancels that
 draft. Other label and cell updates leave the editor intact.
 
+An optional icon projection uses the same item lookup. The stubs update the icon on the native item,
+including under a closed branch. Only a changed icon needs a redraw. This does not change focus,
+selection, or the active rename. It does not affect toggle columns.
+
 A tree toggle event records the item lookup index, column index, and boolean at input time.  The
 stubs distinguish these events from branch expansion. The binding routes the event to the column's
 typed handler after native input returns. Accepting the model value skips a native write.  Rejecting

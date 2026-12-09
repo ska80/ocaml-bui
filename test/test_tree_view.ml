@@ -304,6 +304,59 @@ module Controlled = struct
           ())
 end
 
+let test_model_row_icons () =
+  let mesh = Option.get (Icon.of_name "OUTLINER_OB_MESH") in
+  let folder = Option.get (Icon.of_name "FILE_FOLDER") in
+  let widget ?icon_of roots =
+    W.tree_view ~rows:4 ~key ~roots ?icon_of ~selected:(V.const (Some Blue))
+      ~expanded_of:(fun (_, open_, _) item -> item = Root && open_)
+      ~on_expansion_change:(fun _ _ ->
+        failwith "A model write changed expansion")
+      ~on_change:(fun item -> `Select item)
+      ~on_rename:(fun item text -> `Rename (item, text))
+      ()
+  in
+  let update (icon, open_, seen) = function
+    | `Icon icon -> App.Continue (icon, open_, seen)
+    | `Open open_ -> App.Continue (icon, open_, seen)
+    | (`Select _ | `Rename _) as event ->
+        App.Continue (icon, open_, event :: seen)
+  in
+  let snapshot roots =
+    with_view (None, true, []) update (widget roots) Offscreen.rgb
+  in
+  let seeded = describe_roots ~blue_icon:mesh () in
+  let plain = snapshot roots and mesh_frame = snapshot seeded in
+  let folder_frame = snapshot (describe_roots ~blue_icon:folder ()) in
+  assert (not (Bytes.equal plain mesh_frame));
+  assert (not (Bytes.equal mesh_frame folder_frame));
+  let controlled =
+    widget seeded ~icon_of:(fun (icon, _, _) item ->
+        if item = Blue then icon else None)
+  in
+  let set t message =
+    assert (App.Inbox.post (Offscreen.inbox t) message);
+    Offscreen.flush t
+  in
+  with_view (None, true, []) update controlled (fun t ->
+      assert (Bytes.equal (Offscreen.rgb t) plain);
+      set t (`Icon (Some mesh));
+      assert (Bytes.equal (Offscreen.rgb t) mesh_frame);
+      set t (`Open false);
+      let closed = Offscreen.rgb t in
+      set t (`Icon (Some folder));
+      assert (Bytes.equal (Offscreen.rgb t) closed);
+      set t (`Open true);
+      assert (Bytes.equal (Offscreen.rgb t) folder_frame);
+      set t (`Icon None);
+      assert (Bytes.equal (Offscreen.rgb t) plain);
+      assert (Offscreen.model t = (None, true, []));
+      Offscreen.move_pointer t ~x:70 ~y:52;
+      Offscreen.keys t [ F2; Text "Draft" ];
+      set t (`Icon (Some mesh));
+      Offscreen.keys t [ Text "!"; Enter ];
+      assert (Offscreen.model t = (Some mesh, true, [ `Rename (Blue, "Draft!") ])))
+
 let () =
   test_identity_across_collapse ();
   test_expansion_snapshots ();
@@ -316,4 +369,5 @@ let () =
   Controlled.test_rejection ();
   Controlled.test_model_writes_end_draft ();
   Controlled.test_required_handler ();
+  test_model_row_icons ();
   print_endline "BUI tree view tests passed"

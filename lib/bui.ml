@@ -143,6 +143,9 @@ module Native = struct
   external set_tree_label : node -> int -> string -> unit
     = "ocaml_bui_set_tree_label"
 
+  external set_tree_icons : node -> int array -> unit
+    = "ocaml_bui_set_tree_icons"
+
   external set_tree_expansion : node -> bool array -> unit
     = "ocaml_bui_set_tree_expansion"
 
@@ -1821,8 +1824,11 @@ module Widget = struct
       Native.watch_tree_expansion m.runtime.native n id
     else listen m n Native.Tree_expansion to_message
 
+  let tree_icon_ids project model items =
+    Array.map (fun item -> Icon.optional_id (project model item)) items
+
   let tree_view ?(enabled = Value.const true) ?(rows = 8) ?(columns = [])
-      ?(toggles = []) ?label_header ?label_of ?on_rename ?expanded_of
+      ?(toggles = []) ?label_header ?label_of ?icon_of ?on_rename ?expanded_of
       ?on_expansion_change ~key ~roots ~selected ~on_change () =
     let headers, columns, toggles =
       tree_configuration ~rows ~columns ~toggles ~label_header ~label_of
@@ -1894,6 +1900,12 @@ module Widget = struct
                   toggles)
               items
         in
+        Option.iter
+          (fun project ->
+            property m
+              (Value.from_model (fun model -> tree_icon_ids project model items))
+              (Native.set_tree_icons n))
+          icon_of;
         if Array.length toggles > 0 then
           listen m n Native.Tree_toggle (fun (i, column, state) ->
               if column < 0 || column >= Array.length toggles then
@@ -1938,7 +1950,7 @@ module Widget = struct
   }
 
   let keyed_tree_view ?(enabled = Value.const true) ?(rows = 8) ?(columns = [])
-      ?(toggles = []) ?label_header ?label_of ?on_rename ?expanded_of
+      ?(toggles = []) ?label_header ?label_of ?icon_of ?on_rename ?expanded_of
       ?on_expansion_change ~key ~roots ~selected ~on_change () =
     let headers, columns, toggles =
       tree_configuration ~rows ~columns ~toggles ~label_header ~label_of
@@ -2022,6 +2034,11 @@ module Widget = struct
                 (label, cells, flags))
               values
           in
+          let icons =
+            Option.map
+              (fun project -> tree_icon_ids project model values)
+              icon_of
+          in
           let expansion =
             Option.map
               (fun project -> Array.map (project model) values)
@@ -2083,6 +2100,7 @@ module Widget = struct
                     row.tree_flags.(column) <- state))
                 flags)
             next;
+          Option.iter (Native.set_tree_icons n) icons;
           Option.iter (Native.set_tree_expansion n) expansion;
           (match !selection_key with
           | Some key when not (Hashtbl.mem next_indexes key) ->

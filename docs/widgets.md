@@ -732,6 +732,17 @@ If you omit `~label_of`, labels keep native renames as before, even when extra c
 options do not change tree structure, icons, or expansion control. Adding and removing native tree
 items is supported by `Widget.keyed_tree_view`.
 
+### Model-controlled row icons
+
+Pass `~icon_of:(fun model item -> ...)` to choose the icon beside each item's label. Return `Some
+icon` to show it, or `None` to remove it. The pure projection reads all items at mount and after
+message batches, including items under closed branches. Without this option, the row icon comes from
+`Tree.item`.
+
+Changing an icon does not send a message, change selection, or end a rename. Row icons are separate
+from the icons in toggle columns. Use Show row icons in the [live outliner
+example](examples.md#change-a-live-scene-tree) to try a model update.
+
 ### Keyed tree items
 
 Use `Widget.keyed_tree_view ~roots:(fun model -> ...)` when the hierarchy can change.  The function
@@ -740,9 +751,9 @@ unique across the entire forest, not only among siblings.  The native tree widge
 mounted. Retained keys reuse native items through insertion, removal, reordering, and reparenting.
 
 Descriptions give new keys their initial labels, icons, and expansion state. Retained keys keep
-those values unless the model controls them. Use `~expanded_of`, `~label_of`, text columns, and
-toggle projections for model-controlled data. Callbacks receive the latest declared value for the
-key. If a key disappears and later returns, it gets fresh native state.
+those values unless the model controls them. Use `~expanded_of`, `~label_of`, `~icon_of`, text
+columns, and toggle projections for model-controlled data. Callbacks receive the latest declared
+value for the key. If a key disappears and later returns, it gets fresh native state.
 
 Changing the hierarchy ends an active rename without submitting its draft. If the hierarchy stays
 the same, the label and expansion rules still apply.  A `Value.from_model` selection must be `None`

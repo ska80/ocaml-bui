@@ -6,8 +6,8 @@ type item = { id : string; stamp : int }
 
 let value ?(stamp = 0) id = { id; stamp }
 
-let node ?label ?(stamp = 0) ?(expanded = true) id children =
-  Tree.item
+let node ?label ?icon ?(stamp = 0) ?(expanded = true) id children =
+  Tree.item ?icon
     ~label:(Option.value label ~default:(String.uppercase_ascii id))
     ~expanded (value ~stamp id) children
 
@@ -27,6 +27,7 @@ type model = {
   events : event list;
   hidden : string list;
   names : (string * string) list;
+  icons : (string * Icon.t) list;
   visible : bool;
   reject : bool;
 }
@@ -38,6 +39,7 @@ let init forest selected =
     events = [];
     hidden = [];
     names = [];
+    icons = [];
     visible = true;
     reject = false;
   }
@@ -46,6 +48,7 @@ let update model = function
   | `Noop -> App.Continue model
   | `Replace (forest, selected) -> App.Continue { model with forest; selected }
   | `Visible visible -> App.Continue { model with visible }
+  | `Icons icons -> App.Continue { model with icons }
   | `Event event ->
       let model =
         match event with
@@ -69,11 +72,12 @@ let update model = function
       in
       App.Continue { model with events = event :: model.events }
 
-let view ?(columns = []) ?(toggles = []) ?label_of ?expanded_of ?selected () =
+let view ?(columns = []) ?(toggles = []) ?label_of ?icon_of ?expanded_of
+    ?selected () =
   W.keyed_tree_view ~rows:6
     ~key:(fun item -> item.id)
     ~roots:(fun model -> model.forest)
-    ~columns ~toggles ?label_of ?expanded_of
+    ~columns ~toggles ?label_of ?icon_of ?expanded_of
     ~selected:
       (Option.value selected ~default:(V.from_model (fun m -> m.selected)))
     ~on_change:(fun item -> `Event (Select item))
@@ -339,6 +343,48 @@ let test_controlled_expansion_lifetime () =
         (Offscreen.model t).events
         = Expand (value ~stamp:2 "branch", true) :: before_removal))
 
+let test_model_icons_follow_keys () =
+  let folder = Option.get (Icon.of_name "FILE_FOLDER") in
+  let mesh = Option.get (Icon.of_name "OUTLINER_OB_MESH") in
+  let oracle =
+    with_view
+      (init [ node ~icon:folder "b" []; node "a" [] ] (Some a))
+      (view ()) Offscreen.rgb
+  in
+  let plain =
+    with_view
+      (init [ node "b" []; node "a" [] ] (Some a))
+      (view ()) Offscreen.rgb
+  in
+  assert (not (Bytes.equal oracle plain));
+  let initial =
+    {
+      (init [ node ~icon:folder "a" []; node ~icon:mesh "b" [] ] (Some a)) with
+      icons = [ ("a", mesh) ];
+    }
+  in
+  let set_icons t icons =
+    assert (App.Inbox.post (Offscreen.inbox t) (`Icons icons))
+  in
+  with_view initial
+    (view ~icon_of:(fun model item -> List.assoc_opt item.id model.icons) ())
+    (fun t ->
+      set_icons t [ ("b", folder) ];
+      replace t [ node ~icon:mesh "b" []; node ~icon:mesh "a" [] ] (Some a);
+      assert ((Offscreen.model t).events = []);
+      assert (Bytes.equal (Offscreen.rgb t) oracle);
+      Offscreen.move_pointer t ~x:55 ~y:30;
+      Offscreen.keys t [ F2; Text "Draft" ];
+      set_icons t [ ("a", mesh) ];
+      Offscreen.flush t;
+      Offscreen.keys t [ Text "!"; Enter ];
+      assert ((Offscreen.model t).events = [ Rename (a, "Draft!") ]);
+      replace t [] None;
+      set_icons t [];
+      replace t [ node ~icon:folder "b" []; node ~icon:mesh "a" [] ] (Some a);
+      Offscreen.move_pointer t ~x:0 ~y:215;
+      assert (Bytes.equal (Offscreen.rgb t) plain))
+
 let () =
   test_reorder_reparent_and_return ();
   test_promote_descendants ();
@@ -353,4 +399,5 @@ let () =
   test_controlled_labels ();
   test_constant_selection ();
   test_controlled_expansion_lifetime ();
+  test_model_icons_follow_keys ();
   print_endline "BUI keyed tree tests passed"
