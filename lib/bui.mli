@@ -304,6 +304,23 @@ module Shortcut : sig
   (** The display text for a shortcut, such as ["Ctrl+R"]. *)
 end
 
+module Timer : sig
+  type 'model t
+  (** A native-window timer description with no live handle. *)
+
+  val after :
+    ?enabled:('model, bool) Value.t -> milliseconds:int -> unit -> 'model t
+  (** Send one message after the delay. Enabled defaults to true. A
+      false-to-true transition arms a new one-shot timer. Staying true after
+      firing does not rearm it. Delays are from 1 to 2147483647 milliseconds. *)
+
+  val every :
+    ?enabled:('model, bool) Value.t -> milliseconds:int -> unit -> 'model t
+  (** Repeat while enabled. Changing enabled to false cancels future callbacks.
+      A message already queued can still be delivered. The next delay starts at
+      the native callback, with no catch-up for missed intervals. *)
+end
+
 module Menu : sig
   type 'msg t
 
@@ -989,6 +1006,7 @@ module App : sig
     ?gpu:bool ->
     ?theme:('model, Theme.t) Value.t ->
     ?shortcuts:(Shortcut.t * 'msg) list ->
+    ?timers:('model Timer.t * 'msg) list ->
     ?on_ready:('msg Inbox.t -> unit) ->
     ?on_resize:(width:int -> height:int -> 'msg) ->
     ?on_close_request:'msg ->
@@ -1009,16 +1027,19 @@ module App : sig
       explicit theme applies only to this session. At most 64 distinct
       [shortcuts] send typed messages after BUI gives editors, popups, and
       widgets priority. Duplicate or excess shortcuts raise [Invalid_argument].
-      A missing window host raises [Failure]. An exception from user code leaves
-      the loop and frees the window. [on_ready] receives the session inbox on
-      the UI thread after the window opens. Return promptly from this function
-      so the loop can run. [on_resize] sends a message for the initial window
-      size and for later changes. It receives the size reported by the native
-      host, in pixels on X11. Intermediate sizes within one native turn can be
-      skipped. If you set [on_close_request], a native close request sends that
-      message instead of closing the window. Return [Quit] from [update] to
-      close it. [on_focus_change] receives [true] when the native window gains
-      keyboard focus and [false] when it loses focus. It reports only native
+      Up to 16 [timers] queue typed messages after native input returns. Enabled
+      timers start after the window opens, before [on_ready]. All timers end
+      with the session. Offscreen views do not run window timers. A missing
+      window host raises [Failure]. An exception from user code leaves the loop
+      and frees the window. [on_ready] receives the session inbox on the UI
+      thread after the window opens. Return promptly from this function so the
+      loop can run. [on_resize] sends a message for the initial window size and
+      for later changes. It receives the size reported by the native host, in
+      pixels on X11. Intermediate sizes within one native turn can be skipped.
+      If you set [on_close_request], a native close request sends that message
+      instead of closing the window. Return [Quit] from [update] to close it.
+      [on_focus_change] receives [true] when the native window gains keyboard
+      focus and [false] when it loses focus. It reports only native
       notifications and skips repeats. *)
 end
 

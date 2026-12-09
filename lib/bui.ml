@@ -166,6 +166,12 @@ module Native = struct
   external watch_window_focus : session -> int -> unit
     = "ocaml_bui_watch_window_focus"
 
+  external bind_timers : session -> (int * bool * int) array -> unit
+    = "ocaml_bui_bind_timers"
+
+  external timer_enabled : session -> int -> bool -> unit
+    = "ocaml_bui_timer_enabled"
+
   external window_open : session -> bool = "ocaml_bui_window_open"
 
   external wait : session -> unit = "ocaml_bui_wait"
@@ -358,6 +364,23 @@ module Shortcut = struct
       | key -> key
     in
     prefix 1 "Ctrl+" ^ prefix 2 "Shift+" ^ prefix 4 "Alt+" ^ key
+end
+
+module Timer = struct
+  type 'model t = {
+    milliseconds : int;
+    repeat : bool;
+    enabled : ('model, bool) Value.t;
+  }
+
+  let make repeat ?(enabled = Value.const true) ~milliseconds () =
+    if milliseconds < 1 || Int64.of_int milliseconds > 2_147_483_647L then
+      invalid "Timer delays must be in 1 to 2147483647 milliseconds.";
+    { milliseconds; repeat; enabled }
+
+  let after ?enabled ~milliseconds () = make false ?enabled ~milliseconds ()
+
+  let every ?enabled ~milliseconds () = make true ?enabled ~milliseconds ()
 end
 
 module Color = struct
@@ -2169,13 +2192,33 @@ let check_shortcuts shortcuts =
     shortcuts
 
 let mount session ?theme ?on_resize ?on_close_request ?on_focus_change
-    ~shortcuts initial update view =
+    ?(timers = []) ~shortcuts initial update view =
   check_shortcuts shortcuts;
+  if List.length timers > 16 then
+    invalid "A session supports at most 16 application timers.";
   let runtime =
     { native = session; listeners = Hashtbl.create 16; next_id = 0 }
   in
   let root = mount_scope ?theme runtime initial None (spec view) in
   Native.context session;
+  let timer_scope =
+    { runtime; initial; refresh = []; listener_ids = []; forget_children = [] }
+  in
+  if timers <> [] then (
+    Native.bind_timers session
+      (Array.of_list
+         (List.map
+            (fun (timer, message) ->
+              let id =
+                register runtime (Listen (Native.Click, fun () -> message))
+              in
+              (timer.Timer.milliseconds, timer.repeat, id))
+            timers));
+    List.iteri
+      (fun i (timer, _) ->
+        property timer_scope timer.Timer.enabled
+          (Native.timer_enabled session i))
+      timers);
   (if shortcuts <> [] then
      let bindings =
        List.map
@@ -2207,7 +2250,7 @@ let mount session ?theme ?on_resize ?on_close_request ?on_focus_change
   {
     session;
     update;
-    refresh = root.refreshes;
+    refresh = List.rev timer_scope.refresh @ root.refreshes;
     listeners = runtime.listeners;
     model = initial;
     stopped = false;
@@ -2355,14 +2398,15 @@ module App = struct
 
   type nonrec 'model action = 'model action = Continue of 'model | Quit
 
-  let run ?gpu ?theme ?(shortcuts = []) ?on_ready ?on_resize ?on_close_request
-      ?on_focus_change ~title ~width ~height ~init ~update view =
+  let run ?gpu ?theme ?(shortcuts = []) ?(timers = []) ?on_ready ?on_resize
+      ?on_close_request ?on_focus_change ~title ~width ~height ~init ~update
+      view =
     dimensions width height;
     utf8_text title;
     with_session (fun session ->
         let state =
           mount session ?theme ?on_resize ?on_close_request ?on_focus_change
-            ~shortcuts init update view
+            ~timers ~shortcuts init update view
         in
         Native.open_window session title width height gpu;
         let rec loop inbox =

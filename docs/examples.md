@@ -140,6 +140,30 @@ Pass the same pairs to `Offscreen.with_view` for a test. Use `Offscreen.keys` wi
 a key with modifiers. Native editors and popups still get priority. See [Keyboard
 shortcuts](design.md#keyboard-shortcuts) for the rules.
 
+## Drive a counter with native timers
+
+Run [`examples/timed_counter.ml`](../examples/timed_counter.ml) to deliver a Tick message every 250
+milliseconds.  Clear Run the repeating timer to pause it. Select it again to start a new interval.
+A separate one-shot timer changes the notice after three seconds, even while the counter is paused.
+
+```sh
+dune exec ./examples/timed_counter.exe
+```
+
+The enabled projection reads the model after each message batch. Timer callbacks do not run the
+OCaml update function from inside BUI.
+
+```ocaml
+let timers =
+  [ (Timer.every ~milliseconds:250
+       ~enabled:(Value.from_model (fun m -> m.running)) (), Tick);
+    (Timer.after ~milliseconds:3000 (), Notice) ]
+```
+
+Pass the list as `App.run ~timers`. Closing the session cancels all native timers.  The counter
+counts delivered messages, not elapsed wall-clock time.  See [Native timer
+messages](design.md#native-timer-messages) for cancellation, rearming, and timing limits.
+
 ## Group actions in a menu
 
 In the dashboard menu bar, open Actions. It offers Add one and Reset, plus a Slider submenu. The

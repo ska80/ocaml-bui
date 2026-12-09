@@ -179,8 +179,7 @@ xvfb-run -a dune build --force @runtest-x11
 Xvfb provides an X11 display without a physical screen. If you already have a display without a
 window manager, omit `xvfb-run -a`.
 
-To run only the shortcut-key, popover, ramp, curve, and tree input checks on an existing display,
-use:
+To run the focused native timer and widget input checks on an existing display, use:
 
 ```sh
 BUI_X11_INPUT_ONLY=1 dune build --force @runtest-x11
@@ -189,7 +188,7 @@ BUI_X11_INPUT_ONLY=1 dune build --force @runtest-x11
 This mode avoids resize requests and can run with a window manager that preserves requested client
 sizes.  It skips window sizes, tooltips, the radio-batch regression, focus reports, and inbox
 shutdown. Leave `BUI_X11_INPUT_ONLY` unset, or set it to `0`, to run the full X11 suite. Both modes
-run native code and bytecode.
+run native code and bytecode. Set `BUI_X11_INPUT_ONLY=timers` to run only the native timer checks.
 
 The tests compile a C helper to resize a window and send keyboard, pointer, close, and focus
 events. They make sure that clicks on different radio buttons keep their order in one native
@@ -209,7 +208,9 @@ updates preserve the draft and label replacement cancels it without a rename mes
 tree-toggle check clicks different rows in one native turn and checks the ordered boolean snapshots
 without changing selection.  The keyed-tree check renames an item, reorders and inserts rows, then
 removes and recreates its key.  It checks native-state retention, current callback identities, and
-fresh state after removal.
+fresh state after removal.  The native timer checks cover one-shot and repeating delivery,
+pause/resume, cancellation, rearming, the 16-timer limit, and teardown after Quit or an update
+exception.  They also check that timer callbacks coexist with resize and focus messages.
 
 The initial size and later changes arrive before posted messages. Several changes in one turn report
 only the final size. A layout change or a repeated size does not send another message. The tests

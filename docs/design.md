@@ -59,6 +59,23 @@ exception, the view becomes unusable. Invalid input arguments that fail before d
 the session. `Quit` stops input, but the function can still read the model and draw the view.  An
 exception exits `App.run` after it frees the window and tree.
 
+## Native timer messages
+
+Pass `(Timer.after ~milliseconds (), message)` or `(Timer.every ~milliseconds (), message)` pairs as
+`App.run ~timers`. A session accepts up to 16 application timers. Delays are fixed for the session
+and range from 1 to 2147483647 milliseconds.  Enabled timers arm after the window opens, before
+`on_ready`. The native callback queues a listener index. OCaml applies the typed message only after
+BUI returns. No OCaml code runs inside the timer callback.
+
+Use `~enabled:(Value.from_model ...)` to pause or cancel a timer. A false-to-true transition starts
+a full new delay. A one-shot timer that stays enabled after firing does not fire again.  A repeating
+timer schedules its next delay from the native callback. It does not replay missed intervals.
+Callbacks depend on the window event loop and are not real-time deadlines.
+
+Disabling cancels future callbacks, not messages already queued in the current batch.  `Quit`, a
+native close, or an exception destroys the window and its timers. Timer messages do not cross into a
+later session. Offscreen views do not run native window timers.
+
 ## Background messages
 
 An inbox is a queue of messages for one session. `App.run ~on_ready` gives the caller its inbox

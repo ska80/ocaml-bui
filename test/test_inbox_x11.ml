@@ -633,6 +633,125 @@ let test_keyed_tree_input helper =
     ~update ~on_ready view;
   assert !finished
 
+let test_native_timers () =
+  let finished = ref false and ready = ref false in
+  let enabled =
+    Value.from_model (fun (_, phase, _, _) -> phase = 0 || phase = 2)
+  in
+  let paused = Value.from_model (fun (_, phase, _, _) -> phase = 1) in
+  let stopped = Value.from_model (fun (_, phase, _, _) -> phase = 3) in
+  let not_cancelled =
+    Value.from_model (fun (_, _, cancelled, _) -> not cancelled)
+  in
+  let timers =
+    [
+      (Timer.every ~milliseconds:10 ~enabled (), `Tick);
+      (Timer.after ~milliseconds:40 ~enabled:paused (), `Resume);
+      (Timer.after ~milliseconds:40 ~enabled:stopped (), `Finish);
+      (Timer.after ~milliseconds:25 ~enabled:not_cancelled (), `Cancelled);
+      (Timer.after ~milliseconds:5 (), `Once);
+    ]
+  in
+  let update (ticks, phase, cancelled, once) message =
+    assert !ready;
+    match message with
+    | `Focus _ -> App.Continue (ticks, phase, cancelled, once)
+    | `Resize (width, height) ->
+        assert (width > 0 && height > 0);
+        App.Continue (ticks, phase, cancelled, once)
+    | `Tick ->
+        assert (phase = 0 || phase = 2);
+        let ticks = ticks + 1 in
+        let phase = if ticks = 3 then 1 else if ticks = 5 then 3 else phase in
+        App.Continue (ticks, phase, cancelled, once)
+    | `Resume ->
+        assert (ticks = 3 && phase = 1);
+        App.Continue (ticks, 2, cancelled, once)
+    | `Cancel -> App.Continue (ticks, phase, true, once)
+    | `Cancelled ->
+        (* A firing already queued before cancellation is permitted. *)
+        assert (not cancelled);
+        App.Continue (ticks, phase, cancelled, once)
+    | `Once -> App.Continue (ticks, phase, cancelled, once + 1)
+    | `Finish ->
+        assert (ticks = 5 && phase = 3 && cancelled && once = 1);
+        finished := true;
+        App.Quit
+  in
+  let on_ready inbox =
+    ready := true;
+    assert (Inbox.post inbox `Cancel)
+  in
+  App.run ~gpu:false ~timers
+    ~on_focus_change:(fun focused -> `Focus focused)
+    ~on_resize:(fun ~width ~height -> `Resize (width, height))
+    ~title:"BUI native timers test" ~width:320 ~height:100
+    ~init:(0, 0, false, 0) ~update ~on_ready
+    (Widget.label (Value.const "Native timers"));
+  assert !finished;
+  (* Pending repeating timers end with Quit and cannot reach a new session. *)
+  let timer = Timer.every ~milliseconds:1 () in
+  App.run ~gpu:false
+    ~timers:[ (timer, ()) ]
+    ~title:"BUI timer quit test" ~width:160 ~height:80 ~init:()
+    ~update:(fun () () -> App.Quit)
+    (Widget.column []);
+  (match
+     App.run ~gpu:false
+       ~timers:[ (timer, ()) ]
+       ~title:"BUI timer exception test" ~width:160 ~height:80 ~init:()
+       ~update:(fun () () -> raise Update_failed)
+       (Widget.column [])
+   with
+  | exception Update_failed -> ()
+  | _ -> failwith "Expected a timer update exception");
+  let done_ = ref false in
+  App.run ~gpu:false
+    ~timers:[ (Timer.after ~milliseconds:5 (), ()) ]
+    ~title:"BUI timer next session" ~width:160 ~height:80 ~init:()
+    ~update:(fun () () ->
+      done_ := true;
+      App.Quit)
+    (Widget.column []);
+  assert !done_;
+  let seen_all = ref false in
+  let timers = List.init 16 (fun i -> (Timer.after ~milliseconds:5 (), i)) in
+  App.run ~gpu:false ~timers ~title:"BUI timer capacity test" ~width:160
+    ~height:80 ~init:[]
+    ~update:(fun seen i ->
+      let seen = i :: seen in
+      if List.length seen = 16 then (
+        assert (List.sort_uniq Int.compare seen = List.init 16 Fun.id);
+        seen_all := true;
+        App.Quit)
+      else App.Continue seen)
+    (Widget.column []);
+  assert !seen_all;
+  let rearmed = ref false in
+  let active = Value.from_model (fun (active, _, _) -> active) in
+  let between = Value.from_model (fun (_, phase, _) -> phase = 1) in
+  let timers =
+    [
+      (Timer.after ~milliseconds:5 ~enabled:active (), `Fire);
+      (Timer.after ~milliseconds:5 ~enabled:between (), `Arm);
+    ]
+  in
+  App.run ~gpu:false ~timers ~title:"BUI timer rearm test" ~width:160 ~height:80
+    ~init:(true, 0, 0)
+    ~update:(fun (active, phase, fired) -> function
+      | `Fire ->
+          assert active;
+          if fired = 0 then App.Continue (false, 1, 1)
+          else (
+            assert (phase = 2 && fired = 1);
+            rearmed := true;
+            App.Quit)
+      | `Arm ->
+          assert ((not active) && phase = 1 && fired = 1);
+          App.Continue (true, 2, fired))
+    (Widget.column []);
+  assert !rearmed
+
 let test_shortcut_keys helper =
   let title = Printf.sprintf "BUI shortcut keys test %d" (Unix.getpid ()) in
   let cases =
@@ -894,10 +1013,14 @@ let () =
     test_tree_columns_input helper;
     test_tree_toggle_input helper;
     test_keyed_tree_input helper;
+    test_native_timers ();
     test_shortcut_keys helper;
     test_popover_input helper
   in
-  if Sys.getenv_opt "BUI_X11_INPUT_ONLY" = Some "1" then (
+  if Sys.getenv_opt "BUI_X11_INPUT_ONLY" = Some "timers" then (
+    test_native_timers ();
+    print_endline "BUI native timer tests passed")
+  else if Sys.getenv_opt "BUI_X11_INPUT_ONLY" = Some "1" then (
     input_checks ();
     print_endline "BUI X11 widget input tests passed")
   else (

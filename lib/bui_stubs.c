@@ -177,6 +177,12 @@ struct event {
     } payload;
 };
 
+struct app_timer {
+    int    delay, native_id;
+    intnat id;
+    bool   repeat, enabled;
+};
+
 struct session {
     BKNode*    root;
     BKContext* context;
@@ -188,8 +194,11 @@ struct session {
     float      previous_scale;
     char*      previous_theme;
 
-    intnat* shortcut_ids;
-    size_t  shortcut_count;
+    intnat*           shortcut_ids;
+    size_t            shortcut_count;
+    struct app_timer* timers;
+    size_t            timer_count;
+    bool              timer_error;
 
     struct event* events;
     size_t        capacity, count, read;
@@ -364,6 +373,7 @@ CAMLprim value ocaml_bui_destroy(value handle) {
     }
 
     free(s->shortcut_ids);
+    free(s->timers);
     free(s->events);
     free(s->event_text);
     free(s);
@@ -1657,6 +1667,7 @@ CAMLprim value ocaml_bui_next_event(value handle) {
     if (s->event_oom) {
         caml_raise_out_of_memory();
     }
+    if (s->timer_error) caml_failwith("Bui: The native window could not schedule a timer.");
     if (!s->count) {
         return Val_int(0);
     }
@@ -1783,6 +1794,65 @@ CAMLprim value ocaml_bui_watch_window_focus(value handle, value id) {
     return Val_unit;
 }
 
+static void start_app_timer(struct session* s, struct app_timer* timer) {
+    timer->native_id = BK_window_timer(s->window, timer->delay);
+    if (timer->native_id < 0) s->timer_error = true;
+}
+
+CAMLprim value ocaml_bui_bind_timers(value handle, value descriptions) {
+    struct session* s     = Session_val(handle);
+    const mlsize_t  count = Wosize_val(descriptions);
+    if (s->window || s->timers || count < 1 || count > 16)
+        caml_invalid_argument("Bui: Invalid application timer configuration.");
+    for (mlsize_t i = 0; i < count; ++i) {
+        const intnat delay = Long_val(Field(Field(descriptions, i), 0));
+        if (delay < 1 || delay > INT_MAX) caml_invalid_argument("Bui: Invalid timer delay.");
+    }
+    s->timers = calloc(count, sizeof(*s->timers));
+    if (!s->timers) caml_raise_out_of_memory();
+    s->timer_count = count;
+    for (mlsize_t i = 0; i < count; ++i) {
+        const value d = Field(descriptions, i);
+        s->timers[i]  = (struct app_timer){.delay     = Int_val(Field(d, 0)),
+                                           .native_id = -1,
+                                           .id        = Long_val(Field(d, 2)),
+                                           .repeat    = Bool_val(Field(d, 1))};
+    }
+    return Val_unit;
+}
+
+CAMLprim value ocaml_bui_timer_enabled(value handle, value index, value enabled) {
+    struct session* s = Session_val(handle);
+    const intnat    i = Long_val(index);
+    if (i < 0 || (size_t)i >= s->timer_count) caml_invalid_argument("Bui: Invalid timer index.");
+    struct app_timer* timer  = &s->timers[i];
+    const bool        active = Bool_val(enabled);
+    if (active == timer->enabled) return Val_unit;
+    timer->enabled = active;
+    if (s->window) {
+        if (timer->native_id >= 0) BK_window_cancel_timer(s->window, timer->native_id);
+        timer->native_id = -1;
+        if (active) start_app_timer(s, timer);
+    }
+    if (s->timer_error) caml_failwith("Bui: The native window could not schedule a timer.");
+    return Val_unit;
+}
+
+/* Runs within BUI's timer loop. Queue an index only; never call OCaml here. */
+static void emit_app_timer(void* data, BKWindow* window, int native_id) {
+    (void)window;
+    struct session* s = data;
+    for (size_t i = 0; i < s->timer_count; ++i) {
+        struct app_timer* timer = &s->timers[i];
+        if (timer->native_id != native_id || !timer->enabled) continue;
+        timer->native_id = -1;
+        if (timer->repeat) start_app_timer(s, timer);
+        if (!s->event_oom)
+            push_event(s, (struct event){.id = timer->id, .tag = EVENT_CLICKED}, NULL);
+        break;
+    }
+}
+
 static void emit_window_focus(void* data, BKWindow* window, int active) {
     (void)window;
     struct session* s       = data;
@@ -1842,9 +1912,10 @@ CAMLprim value ocaml_bui_open_window(value handle, value title, value width, val
     if (Is_block(gpu)) {
         BK_window_set_gpu(s->window, Bool_val(Field(gpu, 0)));
     }
-    if (s->close_id >= 0 || s->focus_id >= 0) {
+    if (s->close_id >= 0 || s->focus_id >= 0 || s->timer_count > 0) {
         const BKWindowCallbacks callbacks = {
             .data     = s,
+            .on_timer = s->timer_count ? emit_app_timer : NULL,
             .on_close = s->close_id >= 0 ? emit_close_request : NULL,
             .on_focus = s->focus_id >= 0 ? emit_window_focus : NULL,
         };
@@ -1852,6 +1923,9 @@ CAMLprim value ocaml_bui_open_window(value handle, value title, value width, val
     }
 
     BK_window_show(s->window);
+    for (size_t i = 0; i < s->timer_count; ++i)
+        if (s->timers[i].enabled) start_app_timer(s, &s->timers[i]);
+    if (s->timer_error) caml_failwith("Bui: The native window could not schedule a timer.");
     report_window_size(s);
     return Val_unit;
 }
@@ -1887,7 +1961,7 @@ static struct session* waiting;
 
 static int pending(void) {
     report_window_size(waiting);
-    return waiting->count != 0 || waiting->event_oom ||
+    return waiting->count != 0 || waiting->event_oom || waiting->timer_error ||
            atomic_load_explicit(&waiting->posted, memory_order_acquire);
 }
 
