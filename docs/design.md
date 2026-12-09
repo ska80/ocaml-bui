@@ -168,7 +168,18 @@ posted messages. They describe the final native text in that batch, not intermed
 
 The binding applies model text before model selection. After all model writes, the stubs remember
 the current selection without sending a message. This also covers a model change that clears focus
-and collapses a selection. A widget with neither option keeps its existing behavior.
+and collapses a selection. A widget with neither selection option keeps its existing behavior.
+
+## Multiline text styles
+
+`Text_span` describes foreground and background colors over UTF-8 byte ranges. The binding checks
+that each range fits the current text before BUI copies the spans into the widget. BUI draws them
+and adjusts its copy during native editing. The OCaml descriptions do not change.
+
+Model-controlled spans refresh after text, so their offsets match the final displayed value. A
+native edit or a model text write marks the old span data stale. The binding reapplies the projected
+spans after the batch, even if the list is unchanged. It skips writes when neither changed. Style
+updates do not send messages, change the selection, or replace the editor.
 
 ## Clipboard text
 

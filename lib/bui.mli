@@ -368,6 +368,31 @@ module Text_selection : sig
       [first] must not exceed [last]. *)
 end
 
+module Text_span : sig
+  type t
+  (** A foreground color, background color, or both over a byte range in a
+      multiline UTF-8 document. *)
+
+  val make :
+    ?foreground:Color.t ->
+    ?background:Color.t ->
+    first:int ->
+    last:int ->
+    unit ->
+    t
+  (** The range includes [first] and excludes [last]. Give at least one color
+      and offsets in 0 to 2147483647, with [first < last]. Invalid input raises
+      [Invalid_argument]. The text area checks the range against its text. *)
+
+  val range : t -> int * int
+
+  val foreground : t -> Color.t option
+
+  val background : t -> Color.t option
+
+  val equal : t -> t -> bool
+end
+
 module Clipboard : sig
   (** Text on the active window's clipboard. Use these functions on the UI
       thread, for example in [update] or [on_ready]. A call from another thread
@@ -707,6 +732,7 @@ module Widget : sig
   val text_area :
     ?enabled:('model, bool) Value.t ->
     ?rows:int ->
+    ?spans:('model, Text_span.t list) Value.t ->
     ?selection:('model, Text_selection.t) Value.t ->
     ?on_selection_change:(Text_selection.t -> 'msg) ->
     value:('model, string) Value.t ->
@@ -728,7 +754,19 @@ module Widget : sig
       [on_selection_change] receives at most one changed selection per native
       turn or offscreen input call. Its offsets refer to the final native text
       in that batch. Text edit messages arrive first. Mounting the widget and
-      applying model changes do not send selection messages. *)
+      applying model changes do not send selection messages.
+
+      [spans] can contain up to 4096 spans. Offsets must fall at UTF-8 character
+      boundaries in the text, including its end, or the binding raises
+      [Invalid_argument]. BUI paints backgrounds in list order. The last
+      foreground color at a position wins. An empty list clears styling.
+
+      A constant sets the starting spans. BUI shifts them as the user edits and
+      clears them when it replaces the whole text, including on native undo. A
+      model projection is pure and controls the spans after each message batch.
+      The binding reapplies them after text changes, even if the span list is
+      unchanged. Style writes do not send messages or move the caret.
+      [on_change] still receives only text. *)
 
   val dropdown :
     ?enabled:('model, bool) Value.t ->

@@ -83,6 +83,11 @@ module Native = struct
   external set_text_value : session -> node -> string -> unit
     = "ocaml_bui_set_text_value"
 
+  type text_span = int * int * Float.Array.t option * Float.Array.t option
+
+  external set_text_spans : node -> text_span array -> unit
+    = "ocaml_bui_set_text_spans"
+
   external set_items : node -> string array -> unit = "ocaml_bui_set_items"
 
   external set_view_items : node -> string array -> reordered:bool -> unit
@@ -644,15 +649,15 @@ let text_line text =
   if String.contains text '\n' || String.contains text '\r' then
     invalid "Text must not contain line breaks."
 
+let valid_text_offset offset =
+  offset >= 0 && Int64.of_int offset <= 2_147_483_647L
+
 module Text_selection = struct
   type t = { anchor : int; caret : int }
 
   let make ~anchor ~caret =
-    if
-      anchor < 0 || caret < 0
-      || Int64.of_int anchor > 2_147_483_647L
-      || Int64.of_int caret > 2_147_483_647L
-    then invalid "Text offsets must be nonnegative signed 32-bit byte offsets.";
+    if not (valid_text_offset anchor && valid_text_offset caret) then
+      invalid "Text offsets must be nonnegative signed 32-bit byte offsets.";
     { anchor; caret }
 
   let cursor caret = make ~anchor:caret ~caret
@@ -691,6 +696,25 @@ module Text_selection = struct
   let delete ~text ~first ~last =
     if first > last then invalid "A deletion range must be ordered.";
     replace ~text ~selection:(make ~anchor:first ~caret:last) ""
+end
+
+module Text_span = struct
+  type t = Native.text_span
+
+  let make ?foreground ?background ~first ~last () =
+    if first >= last || not (valid_text_offset first && valid_text_offset last)
+    then invalid "A text span requires 0 <= first < last <= 2147483647.";
+    if Option.is_none foreground && Option.is_none background then
+      invalid "A text span needs a foreground or background color.";
+    (first, last, foreground, background)
+
+  let range (first, last, _, _) = (first, last)
+
+  let foreground (_, _, color, _) = color
+
+  let background (_, _, _, color) = color
+
+  let equal (left : t) (right : t) = left = right
 end
 
 module Menu = struct
@@ -1331,15 +1355,17 @@ module Widget = struct
     number_input ~enabled ~label ~min ~max ~step:(float_of_int step)
       ~precision:0 ~integer:true ~encode ~decode ~value ~on_change
 
-  let bind_text m n validate value on_change =
+  let bind_text ?(text_changed = ignore) m n validate value on_change =
     let native = m.runtime.native in
     let edited =
       bind m value (fun text ->
           validate text;
-          Native.set_text_value native n text)
+          Native.set_text_value native n text;
+          text_changed ())
     in
     listen m n Native.Text_change (fun text ->
         edited text;
+        text_changed ();
         on_change text)
 
   let line_input kind ?(enabled = Value.const true) ?placeholder ?on_submit
@@ -1377,7 +1403,34 @@ module Widget = struct
   let search_input ?enabled ?placeholder ?on_submit ~value ~on_change () =
     line_input "search" ?enabled ?placeholder ?on_submit ~value ~on_change ()
 
-  let text_area ?(enabled = Value.const true) ?(rows = 8) ?selection
+  let bind_text_with_spans m n spans value on_change =
+    let write spans =
+      if List.compare_length_with spans 4096 > 0 then
+        invalid "A text area supports at most 4096 text spans.";
+      Native.set_text_spans n (Array.of_list spans)
+    in
+    match spans with
+    | None -> bind_text m n utf8_text value on_change
+    | Some (Value.Const spans) ->
+        bind_text m n utf8_text value on_change;
+        write spans
+    | Some (Value.From_model project) ->
+        let dirty = ref true and last = ref [] in
+        let refresh model =
+          let spans = project model in
+          if !dirty || not (List.equal Text_span.equal spans !last) then (
+            write spans;
+            last := spans;
+            dirty := false)
+        in
+        (* BUI shifts spans on edits and clears them on whole-text writes. *)
+        bind_text
+          ~text_changed:(fun () -> dirty := true)
+          m n utf8_text value on_change;
+        refresh m.initial;
+        m.refresh <- refresh :: m.refresh
+
+  let text_area ?(enabled = Value.const true) ?(rows = 8) ?spans ?selection
       ?on_selection_change ~value ~on_change () =
     (match (selection, on_selection_change) with
     | Some (Value.From_model _), None ->
@@ -1390,7 +1443,7 @@ module Widget = struct
     leaf "textarea" (fun m n ->
         Native.set_number n "rows" (float_of_int rows);
         property m enabled (set_bool n "enabled");
-        bind_text m n utf8_text value on_change;
+        bind_text_with_spans m n spans value on_change;
         let write selection =
           Native.set_text_selection n
             (Text_selection.anchor selection)

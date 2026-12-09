@@ -578,6 +578,52 @@ static void read_rgba(value color, float rgba[4]) {
     }
 }
 
+static bool text_boundary(const char* text, size_t length, intnat offset) {
+    return offset >= 0 && offset <= INT_MAX && (uintnat)offset <= length &&
+           ((uintnat)offset == length || ((unsigned char)text[offset] & 0xc0) != 0x80);
+}
+
+CAMLprim value ocaml_bui_set_text_spans(value node, value spans) {
+    BKNode*        n     = Node_val(node);
+    const mlsize_t count = Wosize_val(spans);
+    if (count > INT_MAX || count > SIZE_MAX / sizeof(BKTextSpan)) {
+        caml_invalid_argument("Bui: Invalid number of text spans.");
+    }
+    if (count == 0) {
+        /* The kit calls memcpy even for an empty array. */
+        const BKTextSpan empty = {0};
+        BK_textarea_set_spans(n, &empty, 0);
+        return Val_unit;
+    }
+    const char*  text   = BK_get_str(n, "value");
+    const size_t length = strlen(text ? text : "");
+    for (mlsize_t i = 0; i < count; ++i) {
+        const value  span  = Field(spans, i);
+        const intnat first = Long_val(Field(span, 0)), last = Long_val(Field(span, 1));
+        if (first >= last || !text_boundary(text, length, first) ||
+            !text_boundary(text, length, last)) {
+            caml_invalid_argument(
+                "Bui: Text spans must be within the document at UTF-8 boundaries.");
+        }
+    }
+
+    BKTextSpan* native = calloc(count, sizeof(*native));
+    if (!native) caml_raise_out_of_memory();
+    for (mlsize_t i = 0; i < count; ++i) {
+        const value span       = Field(spans, i);
+        const value foreground = Field(span, 2), background = Field(span, 3);
+        native[i].start  = Int_val(Field(span, 0));
+        native[i].end    = Int_val(Field(span, 1));
+        native[i].has_fg = Is_block(foreground);
+        native[i].has_bg = Is_block(background);
+        if (native[i].has_fg) read_rgba(Field(foreground, 0), native[i].fg);
+        if (native[i].has_bg) read_rgba(Field(background, 0), native[i].bg);
+    }
+    BK_textarea_set_spans(n, native, (int)count);
+    free(native);
+    return Val_unit;
+}
+
 CAMLprim value ocaml_bui_grid_colors(value node, value previews) {
     const mlsize_t count = Wosize_val(previews);
     if (count > INT_MAX || count > SIZE_MAX / sizeof(float[4])) {
@@ -1417,9 +1463,7 @@ CAMLprim value ocaml_bui_set_text_selection(value node, value anchor, value care
 
     const char*  text   = BK_get_str(n, "value");
     const size_t length = strlen(text ? text : "");
-    if (a < 0 || c < 0 || a > INT_MAX || c > INT_MAX || (uintnat)a > length ||
-        (uintnat)c > length || ((uintnat)a < length && ((unsigned char)text[a] & 0xc0) == 0x80) ||
-        ((uintnat)c < length && ((unsigned char)text[c] & 0xc0) == 0x80))
+    if (!text_boundary(text, length, a) || !text_boundary(text, length, c))
         caml_invalid_argument("Bui: Text offsets must be within the document at UTF-8 boundaries.");
     if (a == c)
         BK_textarea_set_caret(n, (int)c);

@@ -313,6 +313,10 @@ to copy the selection. Press F8 to paste clipboard text over the selection.
 BUI_WINDOW_BACKEND=x11 dune exec ./examples/edit_selection.exe
 ```
 
+The first line has a different text and background color. Edit it or press Enter to split it. The
+highlight follows the first line of the new model text. The example uses `Text_span.make` and reads
+its end offset from that text. See [text color spans](widgets.md#text-color-spans).
+
 The model holds both the text and the selection. Each shortcut posts a command for the next batch.
 This lets the text edits and the final selection reach the model before the command uses them.
 `Text_selection.replace` returns the updated text and caret together. The app reports clipboard

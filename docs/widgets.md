@@ -43,7 +43,7 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | `key_capture` | Optional `Shortcut.t` value, capture handler, and optional enabled state | `custom` with BUI's button painter |
 | `text_input` | Text value and edit handler, plus optional placeholder, submit handler, and enabled state | `text` |
 | `search_input` | Query value and edit handler, with the same options as `text_input` | `search` |
-| `text_area` | Multiline text and edit handler, with optional caret and selection state, row count, and enabled state | `textarea` |
+| `text_area` | Multiline text and edit handler, with optional color spans, caret and selection, row count, and enabled state | `textarea` |
 | `dropdown` | Label, fixed choices, equality function, selected value, change message, and optional enabled state | `dropdown` |
 | `segmented` | Label, fixed choices, equality function, selected value, change handler, and optional orientation and enabled state | `enum` |
 | `radio_group` | Fixed choices, equality function, selected value, change handler, and optional orientation and enabled state | `radio` in a `column` or `row` |
@@ -545,6 +545,22 @@ The model can accept or reject native text and selection together.
 Use `Text_selection.replace`, `insert`, and `delete` in `update` to edit the model. They return the
 new text and a cursor at the end of the insertion or at the start of the deleted range. They do not
 write directly to the widget. Try the [text selection example](examples.md#edit-a-text-selection).
+
+### Text color spans
+
+A span colors a byte range of the text. Use `Text_span.make ~first ~last` with a foreground color,
+a background color, or both. The range includes `first` but excludes `last`. It cannot be empty.
+Both offsets must fall between UTF-8 characters or at either end of the text. Use at most 4096 spans.
+
+BUI paints backgrounds in list order. If foreground colors overlap, the last color wins. An opaque
+background can cover the selection highlight. Use a background with alpha below `1.` to keep the
+highlight visible.
+
+Pass `~spans:(Value.const spans)` for initial styles. BUI moves these spans as text is edited. A
+whole-text replacement, including native undo, clears them. Use `Value.from_model` for styles that
+the model controls. The binding applies them to the final text after a batch and restores them
+after text changes, even if the span values stay the same. Use an empty list to clear all styles.
+Style changes do not move the caret or send messages.
 
 ### Copy and paste commands
 

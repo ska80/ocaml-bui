@@ -22,6 +22,22 @@ let initial =
 
 let status model clipboard_status = App.Continue { model with clipboard_status }
 
+let first_line_end text =
+  Option.value (String.index_opt text '\n') ~default:(String.length text)
+
+let heading_color = Color.rgb ~r:0.72 ~g:0.94 ~b:1.
+
+let heading_background = Color.rgba ~r:0.11 ~g:0.28 ~b:0.36 ~a:0.65
+
+let spans model =
+  let last = first_line_end model.text in
+  if last = 0 then []
+  else
+    [
+      Text_span.make ~foreground:heading_color ~background:heading_background
+        ~first:0 ~last ();
+    ]
+
 let update post model = function
   | Text text -> App.Continue { model with text }
   | Selection selection -> App.Continue { model with selection }
@@ -30,12 +46,11 @@ let update post model = function
       post (Apply edit);
       App.Continue model
   | Apply Select_first_line ->
-      let last =
-        Option.value
-          (String.index_opt model.text '\n')
-          ~default:(String.length model.text)
-      in
-      App.Continue { model with selection = S.make ~anchor:0 ~caret:last }
+      App.Continue
+        {
+          model with
+          selection = S.make ~anchor:0 ~caret:(first_line_end model.text);
+        }
   | Apply Replace_selection ->
       let text, selection =
         S.replace ~text:model.text ~selection:model.selection "✓"
@@ -69,6 +84,7 @@ let view =
       W.label (V.const "F7: copy the selection. F8: paste clipboard text.");
       W.text_area ~rows:6
         ~value:(V.from_model (fun m -> m.text))
+        ~spans:(V.from_model spans)
         ~on_change:(fun text -> Text text)
         ~selection:(V.from_model (fun m -> m.selection))
         ~on_selection_change:(fun selection -> Selection selection)

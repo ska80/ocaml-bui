@@ -1014,9 +1014,15 @@ let test_text_selection_input helper =
         App.Quit
     | _ -> failwith "Unexpected native text or selection message"
   in
+  let background = Color.rgba ~r:0.1 ~g:0.4 ~b:0.7 ~a:0.4 in
   let view =
     Widget.text_area ~rows:3
       ~value:(Value.from_model (fun (text, _, _) -> text))
+      ~spans:
+        (Value.from_model (fun (text, _, _) ->
+             [
+               Text_span.make ~background ~first:0 ~last:(String.length text) ();
+             ]))
       ~selection:(Value.from_model (fun (_, selection, _) -> selection))
       ~on_change:(fun text -> `Text text)
       ~on_selection_change:(fun selection -> `Selection selection)
