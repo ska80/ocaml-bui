@@ -3,9 +3,9 @@ module S = Text_selection
 module V = Value
 module W = Widget
 
-type model = { text : string; selection : S.t }
+type model = { text : string; selection : S.t; clipboard_status : string }
 
-type edit = Select_first_line | Replace_selection
+type edit = Select_first_line | Replace_selection | Copy | Paste
 
 type message =
   | Text of string
@@ -17,7 +17,10 @@ let initial =
   {
     text = "Café notes\nSelect text with the mouse or Shift and an arrow key.\n";
     selection = S.cursor 0;
+    clipboard_status = "";
   }
+
+let status model clipboard_status = App.Continue { model with clipboard_status }
 
 let update post model = function
   | Text text -> App.Continue { model with text }
@@ -37,13 +40,33 @@ let update post model = function
       let text, selection =
         S.replace ~text:model.text ~selection:model.selection "✓"
       in
-      App.Continue { text; selection }
+      App.Continue { model with text; selection }
+  | Apply Copy -> (
+      let first, last = S.range model.selection in
+      if first = last then status model "Select text before copying."
+      else
+        match
+          Clipboard.set_text (String.sub model.text first (last - first))
+        with
+        | Ok () -> status model "Copy requested."
+        | Error error -> status model (Clipboard.error_message error))
+  | Apply Paste -> (
+      match Clipboard.get_text () with
+      | Ok "" -> status model "The clipboard returned no text."
+      | Ok paste ->
+          let text, selection =
+            S.replace ~text:model.text ~selection:model.selection paste
+          in
+          App.Continue
+            { text; selection; clipboard_status = "Pasted clipboard text." }
+      | Error error -> status model (Clipboard.error_message error))
 
 let view =
   W.column ~padding:12 ~spacing:8
     [
       W.label
         (V.const "F5: select first line. F6: replace the selection with ✓.");
+      W.label (V.const "F7: copy the selection. F8: paste clipboard text.");
       W.text_area ~rows:6
         ~value:(V.from_model (fun m -> m.text))
         ~on_change:(fun text -> Text text)
@@ -54,6 +77,7 @@ let view =
         (V.from_model (fun m ->
              Printf.sprintf "Anchor: %d bytes. Caret: %d bytes."
                (S.anchor m.selection) (S.caret m.selection)));
+      W.label (V.from_model (fun m -> m.clipboard_status));
     ]
 
 let () =
@@ -66,7 +90,9 @@ let () =
     [
       (Shortcut.make (Function 5), Request Select_first_line);
       (Shortcut.make (Function 6), Request Replace_selection);
+      (Shortcut.make (Function 7), Request Copy);
+      (Shortcut.make (Function 8), Request Paste);
     ]
   in
-  App.run ~title:"BUI text selection" ~width:460 ~height:210 ~init:initial
+  App.run ~title:"BUI text selection" ~width:460 ~height:280 ~init:initial
     ~shortcuts ~on_ready ~update:(update post) view

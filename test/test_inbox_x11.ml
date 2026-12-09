@@ -869,6 +869,89 @@ let test_text_selection_input helper =
     ~update ~on_ready view;
   assert !finished
 
+let test_clipboard helper =
+  let module C = Clipboard in
+  let unavailable () =
+    assert (C.get_text () = Error C.Unavailable);
+    assert (C.set_text "No window" = Error C.Unavailable)
+  in
+  unavailable ();
+  let title = Printf.sprintf "BUI clipboard test %d" (Unix.getpid ()) in
+  let prefix = "Café 🙂\n" and fallback = "BUI retained text" in
+  let longest =
+    prefix ^ String.make (C.max_write_bytes - String.length prefix) 'x'
+  in
+  let other = "Text from an X11 peer: 日本語\n" in
+  let exchanges =
+    [
+      (longest, other, Ok other);
+      ("Valid text", "\255", Error C.Invalid_text);
+      (fallback, "", Ok "");
+    ]
+  in
+  let workers = ref [] and inbox = ref None and finished = ref false in
+  let post message = assert (Inbox.post (Option.get !inbox) message) in
+  let on_ready i =
+    inbox := Some i;
+    assert (C.set_text "" = Ok ());
+    assert (C.get_text () = Ok "");
+    post `Exchange
+  in
+  let update exchanges = function
+    | `Exchange ->
+        let outgoing, incoming, _ = List.hd exchanges in
+        assert (C.set_text outgoing = Ok ());
+        assert (C.set_text "a\000b" = Error C.Invalid_text);
+        assert (C.set_text "\255" = Error C.Invalid_text);
+        assert (C.set_text (longest ^ "x") = Error C.Text_too_large);
+        assert (C.get_text () = Ok outgoing);
+        let i = Option.get !inbox in
+        let worker =
+          Domain.spawn (fun () ->
+              match
+                send_window_event ~args:[ outgoing; incoming ] helper
+                  "clipboard-exchange" title
+              with
+              | () -> ()
+              | exception exn -> ignore (Inbox.post i (`Peer_error exn)))
+        in
+        workers := worker :: !workers;
+        App.Continue exchanges
+    | `Read -> (
+        match exchanges with
+        | (_, _, expected) :: remaining ->
+            assert (C.get_text () = expected);
+            if remaining = [] then (
+              finished := true;
+              App.Quit)
+            else (
+              post `Exchange;
+              App.Continue remaining)
+        | [] -> failwith "Unexpected clipboard read")
+    | `Peer_error exn -> raise exn
+  in
+  let view () = Widget.label (Value.const "Clipboard test") in
+  Fun.protect
+    ~finally:(fun () -> List.iter Domain.join !workers)
+    (fun () ->
+      App.run ~gpu:false ~title ~width:320 ~height:100 ~init:exchanges
+        ~shortcuts:[ (Shortcut.make (Function 5), `Read) ]
+        ~on_ready ~update (view ()));
+  assert !finished;
+  unavailable ();
+  let on_ready i =
+    assert (C.get_text () = Ok fallback);
+    assert (Inbox.post i ())
+  in
+  (match
+     App.run ~gpu:false ~title ~width:320 ~height:100 ~init:() ~on_ready
+       ~update:(fun () () -> raise Update_failed)
+       (view ())
+   with
+  | exception Update_failed -> ()
+  | () -> failwith "Expected the clipboard session update to raise");
+  unavailable ()
+
 let test_shortcut_keys helper =
   let title = Printf.sprintf "BUI shortcut keys test %d" (Unix.getpid ()) in
   let cases =
@@ -1146,6 +1229,7 @@ let () =
     test_window_size helper;
     test_radio_batch helper;
     input_checks ();
+    test_clipboard helper;
     test_tooltip helper;
     test_window_close helper;
     test_window_focus helper;

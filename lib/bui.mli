@@ -368,6 +368,34 @@ module Text_selection : sig
       [first] must not exceed [last]. *)
 end
 
+module Clipboard : sig
+  (** Text on the active window's clipboard. Use these functions on the UI
+      thread, for example in [update] or [on_ready]. A call from another thread
+      raises [Invalid_argument]. Offscreen views do not use this API. *)
+
+  type error = Unavailable | Invalid_text | Text_too_large | Read_failed
+
+  val max_write_bytes : int
+  (** The maximum write size is 16360 bytes. The limit fits one X11 clipboard
+      transfer with BUI v0.6.0. *)
+
+  val get_text : unit -> (string, error) result
+  (** Read the UTF-8 text that BUI returns. The request is synchronous. If a
+      desktop read fails, BUI can return its in-process copy or an empty string.
+      The API cannot distinguish that fallback from desktop text. [Read_failed]
+      means BUI returned no string. Malformed UTF-8 gives [Invalid_text].
+      Without an open window, return [Unavailable]. *)
+
+  val set_text : string -> (unit, error) result
+  (** Give BUI valid UTF-8 text without NUL bytes. Without an open window,
+      return [Unavailable]. A string longer than [max_write_bytes] gives
+      [Text_too_large]. A malformed or NUL-containing string gives
+      [Invalid_text]. [Ok ()] means BUI accepted the call, not that the desktop
+      granted ownership or will keep the text after the window closes. *)
+
+  val error_message : error -> string
+end
+
 module Menu : sig
   type 'msg t
 

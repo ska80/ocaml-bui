@@ -193,6 +193,8 @@ let test_text_selection () =
 
 let () =
   assert (version () = "0.6.0");
+  assert (Clipboard.get_text () = Error Clipboard.Unavailable);
+  assert (Clipboard.set_text "Text" = Error Clipboard.Unavailable);
   test_values_and_native_properties ();
   test_popover ();
   test_color_curves ();

@@ -544,6 +544,21 @@ Use `Text_selection.replace`, `insert`, and `delete` in `update` to edit the mod
 new text and a cursor at the end of the insertion or at the start of the deleted range. They do not
 write directly to the widget. Try the [text selection example](examples.md#edit-a-text-selection).
 
+### Copy and paste commands
+
+Use `Clipboard.set_text` to copy an explicit string. For a selection, use `Text_selection.range` to
+find the bytes to copy from the model. Writes allow up to `Clipboard.max_write_bytes` bytes of valid
+UTF-8 with no NUL bytes. The limit keeps a write within one X11 request with BUI v0.6.0.
+
+Use `Clipboard.get_text` to read text when the user asks to paste. The call waits for BUI to return.
+BUI can fall back to its in-process text or an empty string. The call does not guarantee that the
+text came from the desktop. If it returns an empty string, decide whether to leave the model as it
+is. `Text_selection.replace` can apply nonempty text to the current selection.
+
+The functions return `Error Clipboard.Unavailable` if no native window is open. They do not change
+the native editor's Ctrl+C and Ctrl+V behavior. See [clipboard ownership](design.md#clipboard-text)
+for the lifetime rules.
+
 ## Dropdowns
 
 A dropdown shows a menu of choices. Pass `~choices` as a nonempty list of `(value, label)` pairs.

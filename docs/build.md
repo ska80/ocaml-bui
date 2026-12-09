@@ -117,9 +117,9 @@ code and bytecode. The exported package does not include uncommitted source chan
 The consumer source comes from [`test/installed_consumer.ml`](../test/installed_consumer.ml) in the
 selected commit. It exercises derived values, styled labels, histogram updates, disabled input,
 persistent popover edits, typed color-curve snapshots, tree toggles, keyed tree item lifetimes,
-typed key capture, and multiline text selection. The consumer builds outside the checkout and finds
-`bui` only in the installation prefix. Older revisions without this fixture use
-[`test/installed_consumer_legacy.ml`](../test/installed_consumer_legacy.ml) from the current
+typed key capture, multiline text selection, and clipboard availability. The consumer builds outside
+the checkout and finds `bui` only in the installation prefix. Older revisions without this fixture
+use [`test/installed_consumer_legacy.ml`](../test/installed_consumer_legacy.ml) from the current
 checkout.  That fallback keeps the original button-only check. Both fixtures are ordinary OCaml
 files, so source formatting applies to them too.
 
@@ -187,8 +187,10 @@ BUI_X11_INPUT_ONLY=1 dune build --force @runtest-x11
 
 This mode avoids resize requests and can run with a window manager that preserves requested client
 sizes.  It skips window sizes, tooltips, the radio-batch regression, focus reports, and inbox
-shutdown. Leave `BUI_X11_INPUT_ONLY` unset, or set it to `0`, to run the full X11 suite. Both modes
-run native code and bytecode. Set `BUI_X11_INPUT_ONLY=timers` to run only the native timer checks.
+shutdown. It also skips clipboard tests so it does not change the desktop clipboard. Leave
+`BUI_X11_INPUT_ONLY` unset, or set it to `0`, to run the full X11 suite on a test display. Both
+modes run native code and bytecode. Set `BUI_X11_INPUT_ONLY=timers` to run only the native timer
+checks.
 
 The tests compile a C helper to resize a window and send keyboard, pointer, close, and focus
 events. They make sure that clicks on different radio buttons keep their order in one native
@@ -214,6 +216,10 @@ removes and recreates its key.  It checks native-state retention, current callba
 fresh state after removal.  The native timer checks cover one-shot and repeating delivery,
 pause/resume, cancellation, rearming, the 16-timer limit, and teardown after Quit or an update
 exception.  They also check that timer callbacks coexist with resize and focus messages.
+
+The full suite starts a separate X11 client to read text from the BUI window and supply text back to
+it. This tests desktop clipboard transfer, not only BUI's in-process fallback. The tests cover UTF-8
+and empty text, invalid input, the write size limit, and availability after window teardown.
 
 The initial size and later changes arrive before posted messages. Several changes in one turn report
 only the final size. A layout change or a repeated size does not send another message. The tests

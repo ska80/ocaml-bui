@@ -228,7 +228,19 @@ let test_invalid_inputs () =
   expect_invalid (fun () -> with_view () keep (area "line\n\000") ignore);
   with_view () keep (area "one\ntwo") (fun t -> assert (Offscreen.render t > 0))
 
+let test_headless_clipboard () =
+  assert (Clipboard.get_text () = Error Clipboard.Unavailable);
+  let view = Widget.label (Value.const "No native clipboard") in
+  with_view () keep view (fun _ ->
+      assert (Clipboard.get_text () = Error Clipboard.Unavailable);
+      assert (Clipboard.set_text "Text" = Error Clipboard.Unavailable));
+  Domain.join
+    (Domain.spawn (fun () ->
+         expect_invalid Clipboard.get_text;
+         expect_invalid (fun () -> Clipboard.set_text "Text")))
+
 let () =
+  test_headless_clipboard ();
   test_text_messages ();
   test_text_replacement ();
   test_text_queue ();

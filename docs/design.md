@@ -170,6 +170,25 @@ The binding applies model text before model selection. After all model writes, t
 the current selection without sending a message. This also covers a model change that clears focus
 and collapses a selection. A widget with neither option keeps its existing behavior.
 
+## Clipboard text
+
+`Clipboard.get_text` and `Clipboard.set_text` use the clipboard of an open BUI window. Call them on
+the UI thread, outside native input and rendering. For example, call them from `update` after a user
+requests Copy or Paste. No clipboard operation sends a widget message by itself.
+
+The binding enables this API after opening the window. It disables the API before freeing the
+window, including on an exception. Offscreen views return `Clipboard.Unavailable`. The API does not
+change BUI's existing copy and paste keys.
+
+A desktop read waits for the clipboard owner. The UI cannot process other input while it waits.  The
+binding releases the OCaml runtime lock so background work can continue. If the owner does not
+supply text, BUI can return an empty string or its in-process copy. That copy can outlast the
+window. The API cannot tell which source supplied a string. BUI v0.6.0 does not support X11
+clipboard reads that split large text into several transfers.
+
+A write checks the UTF-8 text and length before it calls BUI. BUI does not confirm desktop ownership
+or promise that the desktop will keep the text after the window exits.
+
 ## Popover ownership
 
 A popover button owns its body for the session. The body stays mounted while closed.  When the popup

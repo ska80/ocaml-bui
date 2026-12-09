@@ -193,6 +193,10 @@ module Native = struct
 
   external window_open : session -> bool = "ocaml_bui_window_open"
 
+  external clipboard_get : session -> string option = "ocaml_bui_clipboard_get"
+
+  external clipboard_set : session -> string -> unit = "ocaml_bui_clipboard_set"
+
   external wait : session -> unit = "ocaml_bui_wait"
 
   external inbox_enable : unit -> unit = "ocaml_bui_inbox_enable"
@@ -2550,6 +2554,51 @@ let with_session f =
         ~finally:(fun () -> Native.destroy session)
         (fun () -> f session))
 
+module Clipboard = struct
+  type error = Unavailable | Invalid_text | Text_too_large | Read_failed
+
+  (* The X11 host sends the text in one ChangeProperty request. The minimum
+     supported request size is 16384 bytes, including the 24-byte header. *)
+  let max_write_bytes = 16_360
+
+  let window = ref None
+
+  let with_window session f =
+    Fun.protect
+      ~finally:(fun () -> window := None)
+      (fun () ->
+        window := Some session;
+        f ())
+
+  let access f =
+    check_thread ();
+    match !window with
+    | Some session when Native.window_open session -> f session
+    | _ -> Error Unavailable
+
+  let get_text () =
+    access (fun session ->
+        match Native.clipboard_get session with
+        | None -> Error Read_failed
+        | Some text when String.is_valid_utf_8 text -> Ok text
+        | Some _ -> Error Invalid_text)
+
+  let set_text text =
+    access (fun session ->
+        if String.length text > max_write_bytes then Error Text_too_large
+        else if String.contains text '\000' || not (String.is_valid_utf_8 text)
+        then Error Invalid_text
+        else (
+          Native.clipboard_set session text;
+          Ok ()))
+
+  let error_message = function
+    | Unavailable -> "The clipboard needs an open BUI window."
+    | Invalid_text -> "The clipboard needs valid UTF-8 text without NUL bytes."
+    | Text_too_large -> Printf.sprintf "Copy at most %d bytes." max_write_bytes
+    | Read_failed -> "BUI could not read clipboard text."
+end
+
 module App = struct
   module Inbox = Inbox
 
@@ -2572,16 +2621,17 @@ module App = struct
             dispatch ?inbox state;
             if not state.stopped then loop inbox)
         in
-        match on_ready with
-        | None -> loop None
-        | Some start ->
-            Native.inbox_enable ();
-            let inbox = Inbox.create (Inbox.Window session) in
-            Fun.protect
-              ~finally:(fun () -> Inbox.close inbox)
-              (fun () ->
-                start inbox;
-                loop (Some inbox)))
+        Clipboard.with_window session (fun () ->
+            match on_ready with
+            | None -> loop None
+            | Some start ->
+                Native.inbox_enable ();
+                let inbox = Inbox.create (Inbox.Window session) in
+                Fun.protect
+                  ~finally:(fun () -> Inbox.close inbox)
+                  (fun () ->
+                    start inbox;
+                    loop (Some inbox))))
 end
 
 module Offscreen = struct

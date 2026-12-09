@@ -306,7 +306,8 @@ returns `App.Quit`. This example does not save the notes.
 
 Run [`examples/edit_selection.ml`](../examples/edit_selection.ml). Drag across text or hold Shift
 with an arrow key to select it. The status line shows both positions as UTF-8 byte offsets. Press F5
-to select the first line from the model. Press F6 to replace the selected text with `✓`.
+to select the first line from the model. Press F6 to replace the selected text with `✓`.  Press F7
+to copy the selection. Press F8 to paste clipboard text over the selection.
 
 ```sh
 BUI_WINDOW_BACKEND=x11 dune exec ./examples/edit_selection.exe
@@ -314,8 +315,10 @@ BUI_WINDOW_BACKEND=x11 dune exec ./examples/edit_selection.exe
 
 The model holds both the text and the selection. Each shortcut posts a command for the next batch.
 This lets the text edits and the final selection reach the model before the command uses them.
-`Text_selection.replace` returns the updated text and caret together. See the [selection
-rules](widgets.md#caret-and-selection).
+`Text_selection.replace` returns the updated text and caret together. The app reports clipboard
+errors on the last line. If the clipboard returns no text, Paste leaves the document unchanged.  See
+the [selection rules](widgets.md#caret-and-selection) and [clipboard
+commands](widgets.md#copy-and-paste-commands).
 
 ## Scroll a list
 

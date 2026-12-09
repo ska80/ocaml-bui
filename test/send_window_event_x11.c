@@ -1,4 +1,4 @@
-/* Resize a named X11 test window or send it input and window events. */
+/* Send input to a named X11 test window or act as its clipboard peer. */
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
 #include <poll.h>
@@ -119,6 +119,76 @@ static int send_key(Display* display, Window window, KeySym symbol, unsigned int
     return XSendEvent(display, window, False, KeyReleaseMask, &event);
 }
 
+static int wait_for_selection(Display* display, Window window, int type, XEvent* event) {
+    for (int attempt = 0; attempt < 1000; ++attempt) {
+        if (XCheckTypedWindowEvent(display, window, type, event)) return 1;
+        poll(NULL, 0, 2);
+    }
+    fprintf(stderr, "The X11 clipboard peer did not receive event %d.\n", type);
+    return 0;
+}
+
+static int read_clipboard(Display* display, Window peer, Atom clipboard, Atom utf8,
+                          const char* expected) {
+    const Atom property = XInternAtom(display, "BUI_TEST_CLIPBOARD", False);
+    XConvertSelection(display, clipboard, utf8, property, peer, CurrentTime);
+    XFlush(display);
+    XEvent event;
+    if (!wait_for_selection(display, peer, SelectionNotify, &event) ||
+        event.xselection.property != property)
+        return 0;
+
+    const size_t   length = strlen(expected);
+    Atom           actual_type;
+    int            format;
+    unsigned long  count, remainder;
+    unsigned char* bytes = NULL;
+    const int status  = XGetWindowProperty(display, peer, property, 0, (long)(length / 4 + 1), True,
+                                           utf8, &actual_type, &format, &count, &remainder, &bytes);
+    const int matches = status == Success && actual_type == utf8 && format == 8 &&
+                        count == length && remainder == 0 &&
+                        (length == 0 || (bytes && memcmp(bytes, expected, length) == 0));
+    if (bytes) XFree(bytes);
+    return matches;
+}
+
+static int exchange_clipboard(Display* display, Window window, const char* expected,
+                              const char* offer) {
+    const Atom   clipboard = XInternAtom(display, "CLIPBOARD", False);
+    const Atom   utf8      = XInternAtom(display, "UTF8_STRING", False);
+    const Window peer =
+        XCreateSimpleWindow(display, DefaultRootWindow(display), 0, 0, 1, 1, 0, 0, 0);
+    if (XGetSelectionOwner(display, clipboard) != window ||
+        !read_clipboard(display, peer, clipboard, utf8, expected)) {
+        fprintf(stderr, "The X11 clipboard peer did not receive the expected text.\n");
+        return 0;
+    }
+
+    XSetSelectionOwner(display, clipboard, peer, CurrentTime);
+    if (XGetSelectionOwner(display, clipboard) != peer ||
+        !send_key(display, window, XStringToKeysym("F5"), 0))
+        return 0;
+    XFlush(display);
+    XEvent event;
+    if (!wait_for_selection(display, peer, SelectionRequest, &event)) return 0;
+    const XSelectionRequestEvent* request = &event.xselectionrequest;
+    if (request->requestor != window || request->selection != clipboard ||
+        request->target != utf8 || request->property == None)
+        return 0;
+
+    XChangeProperty(display, window, request->property, utf8, 8, PropModeReplace,
+                    (const unsigned char*)offer, (int)strlen(offer));
+    XEvent reply               = {0};
+    reply.xselection.type      = SelectionNotify;
+    reply.xselection.display   = display;
+    reply.xselection.requestor = window;
+    reply.xselection.selection = clipboard;
+    reply.xselection.target    = utf8;
+    reply.xselection.property  = request->property;
+    reply.xselection.time      = request->time;
+    return XSendEvent(display, window, False, NoEventMask, &reply);
+}
+
 static int send_move(Display* display, Window window, int x, int y) {
     XEvent event              = {0};
     event.xmotion.type        = MotionNotify;
@@ -200,9 +270,12 @@ int main(int argc, char** argv) {
     const int    click         = ctrl_click || strcmp(argv[1], "click") == 0;
     const int    tooltip       = strcmp(argv[1], "tooltip-cycle") == 0;
     const int    key           = strcmp(argv[1], "key") == 0;
+    const int    clipboard     = strcmp(argv[1], "clipboard-exchange") == 0;
     KeySym       symbol        = NoSymbol;
     unsigned int first = 0, second = 0;
-    if (key) {
+    if (clipboard) {
+        if (argc != 5) return 2;
+    } else if (key) {
         if (argc != 5 || (symbol = XStringToKeysym(argv[3])) == NoSymbol ||
             !parse_number(argv[4], 0, &first) || first > 7) {
             return 2;
@@ -230,7 +303,7 @@ int main(int argc, char** argv) {
         return 4;
     }
 
-    if ((key || click) && !wait_until_viewable(display, window)) {
+    if ((key || click || clipboard) && !wait_until_viewable(display, window)) {
         XCloseDisplay(display);
         return 5;
     }
@@ -242,6 +315,8 @@ int main(int argc, char** argv) {
         sent = send_click(display, window, first, second, ctrl_click ? ControlMask : 0);
     } else if (key) {
         sent = send_key(display, window, symbol, first);
+    } else if (clipboard) {
+        sent = exchange_clipboard(display, window, argv[3], argv[4]);
     } else if (tooltip) {
         sent = check_tooltip(display, window);
     } else {

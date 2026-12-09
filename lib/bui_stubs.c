@@ -2264,6 +2264,54 @@ CAMLprim value ocaml_bui_window_open(value handle) {
     return Val_bool(BK_window_is_open(Session_val(handle)->window));
 }
 
+struct clipboard_buffer {
+    char* text;
+};
+
+#define Clipboard_buffer_val(v) (*(struct clipboard_buffer**)Data_custom_val(v))
+
+static void free_clipboard_buffer(value guard) {
+    struct clipboard_buffer* buffer = Clipboard_buffer_val(guard);
+    if (buffer) {
+        free(buffer->text);
+        free(buffer);
+        Clipboard_buffer_val(guard) = NULL;
+    }
+}
+
+static struct custom_operations clipboard_ops = {.identifier = "ocaml_bui.clipboard_buffer",
+                                                 .finalize   = free_clipboard_buffer};
+
+CAMLprim value ocaml_bui_clipboard_get(value handle) {
+    CAMLparam1(handle);
+    CAMLlocal3(guard, text, result);
+    BKContext* ctx = Session_val(handle)->context;
+    guard          = caml_alloc_custom(&clipboard_ops, sizeof(struct clipboard_buffer*), 0, 1);
+    struct clipboard_buffer* buffer = calloc(1, sizeof(*buffer));
+    Clipboard_buffer_val(guard)     = buffer;
+    if (!buffer) caml_raise_out_of_memory();
+
+    /* The host may wait for another application. The guard owns only malloc
+       memory, including if reacquiring the runtime or copying text raises. */
+    caml_enter_blocking_section();
+    buffer->text = BK_clipboard_get(ctx);
+    caml_leave_blocking_section();
+    if (!buffer->text) {
+        free_clipboard_buffer(guard);
+        CAMLreturn(Val_int(0));
+    }
+    text = caml_copy_string(buffer->text);
+    free_clipboard_buffer(guard);
+    result           = caml_alloc_small(1, 0);
+    Field(result, 0) = text;
+    CAMLreturn(result);
+}
+
+CAMLprim value ocaml_bui_clipboard_set(value handle, value text) {
+    BK_clipboard_set(Session_val(handle)->context, String_val(text));
+    return Val_unit;
+}
+
 CAMLprim value ocaml_bui_inbox_enable(value unit) {
     (void)unit;
     if (!BK_window_wake_init(NULL)) {
