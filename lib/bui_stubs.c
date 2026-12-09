@@ -59,7 +59,8 @@ enum event_tag {
     EVENT_RAMP_CHANGED,
     EVENT_CURVE_CHANGED,
     EVENT_TREE_TOGGLED,
-    EVENT_KEY_CAPTURED
+    EVENT_KEY_CAPTURED,
+    EVENT_SELECTION_CHANGED
 };
 
 enum { MAX_RAMP_STOPS = 32, RAMP_FIELDS = 5, MAX_CURVE_POINTS = 64 };
@@ -152,11 +153,22 @@ struct menu_actions {
     intnat               ids[];
 };
 
+/* BUI has no caret-change event. Track only subscribed text areas. A listener
+   owns its watch and unlinks it before freeing the native node. */
+struct selection_watch {
+    struct selection_watch*  next;
+    struct selection_watch** link;
+    BKNode*                  node;
+    intnat                   id;
+    int                      anchor, caret;
+};
+
 struct listener {
-    intnat               ids[SUBSCRIPTION_COUNT];
-    int                  tab_page;
-    struct tree_items*   tree;
-    struct menu_actions* menu;
+    intnat                  ids[SUBSCRIPTION_COUNT];
+    int                     tab_page;
+    struct tree_items*      tree;
+    struct menu_actions*    menu;
+    struct selection_watch* selection;
 };
 
 struct event {
@@ -174,6 +186,9 @@ struct event {
         struct {
             int width, height;
         } size;
+        struct {
+            int anchor, caret;
+        } selection;
         struct {
             size_t offset, length;
         } text;
@@ -203,6 +218,8 @@ struct session {
     struct app_timer* timers;
     size_t            timer_count;
     bool              timer_error;
+
+    struct selection_watch* selections;
 
     struct event* events;
     size_t        capacity, count, read;
@@ -329,6 +346,12 @@ static void clear_listeners(BKNode* node, struct menu_actions** menus) {
         if (listener->menu) {
             listener->menu->next = *menus;
             *menus               = listener->menu;
+        }
+        struct selection_watch* watch = listener->selection;
+        if (watch) {
+            *watch->link = watch->next;
+            if (watch->next) watch->next->link = watch->link;
+            free(watch);
         }
         BK_node_set_ref(node, NULL);
         free(listener);
@@ -923,9 +946,10 @@ static struct listener* get_listener(BKNode* n) {
         for (int i = 0; i < SUBSCRIPTION_COUNT; ++i) {
             l->ids[i] = -1;
         }
-        l->tab_page = -1;
-        l->tree     = NULL;
-        l->menu     = NULL;
+        l->tab_page  = -1;
+        l->tree      = NULL;
+        l->menu      = NULL;
+        l->selection = NULL;
         BK_node_set_ref(n, l);
     }
     return l;
@@ -1281,6 +1305,57 @@ CAMLprim value ocaml_bui_set_tree_toggle(value node, value selection, value colu
     return Val_unit;
 }
 
+static void text_selection(BKNode* node, int* anchor, int* caret) {
+    int first, last;
+    *caret  = BK_textarea_caret(node);
+    *anchor = *caret;
+    /* BUI returns the range in order, not in anchor-to-caret order. */
+    if (BK_textarea_selection(node, &first, &last)) *anchor = *caret == first ? last : first;
+}
+
+CAMLprim value ocaml_bui_set_text_selection(value node, value anchor, value caret) {
+    BKNode*      n = Node_val(node);
+    const intnat a = Long_val(anchor), c = Long_val(caret);
+    int          current_anchor, current_caret;
+    text_selection(n, &current_anchor, &current_caret);
+    if (a == current_anchor && c == current_caret) return Val_unit;
+
+    const char*  text   = BK_get_str(n, "value");
+    const size_t length = strlen(text ? text : "");
+    if (a < 0 || c < 0 || a > INT_MAX || c > INT_MAX || (uintnat)a > length ||
+        (uintnat)c > length || ((uintnat)a < length && ((unsigned char)text[a] & 0xc0) == 0x80) ||
+        ((uintnat)c < length && ((unsigned char)text[c] & 0xc0) == 0x80))
+        caml_invalid_argument("Bui: Text offsets must be within the document at UTF-8 boundaries.");
+    if (a == c)
+        BK_textarea_set_caret(n, (int)c);
+    else
+        BK_textarea_set_selection(n, (int)a, (int)c);
+    BK_textarea_see(n, (int)c);
+    return Val_unit;
+}
+
+CAMLprim value ocaml_bui_watch_text_selection(value handle, value node, value id) {
+    BKNode*          n        = Node_val(node);
+    struct listener* listener = get_listener(n);
+    if (listener->selection) {
+        caml_failwith("Bui: A widget already listens for this event.");
+    }
+
+    struct session*         s     = Session_val(handle);
+    struct selection_watch* watch = malloc(sizeof(*watch));
+    if (!watch) caml_raise_out_of_memory();
+
+    watch->node = n;
+    watch->id   = Long_val(id);
+    text_selection(n, &watch->anchor, &watch->caret);
+    watch->next = s->selections;
+    watch->link = &s->selections;
+    if (watch->next) watch->next->link = &watch->next;
+    s->selections       = watch;
+    listener->selection = watch;
+    return Val_unit;
+}
+
 CAMLprim value ocaml_bui_listen(value node, value event_kind, value id) {
     BKNode*   n    = Node_val(node);
     const int slot = Int_val(event_kind);
@@ -1568,6 +1643,31 @@ CAMLprim value ocaml_bui_set_key_capture(value node, value keysym, value modifie
     capture->modifiers = (int)mask;
     capture_caption(capture);
     BK_node_invalidate(n);
+    return Val_unit;
+}
+
+/* Take one snapshot per native turn, after any text events. After model
+   refresh, update the baseline silently, including a selection cleared by blur. */
+static void sample_text_selections(struct session* s, bool notify) {
+    for (struct selection_watch* watch = s->selections; watch && !s->event_oom;
+         watch                         = watch->next) {
+        int anchor, caret;
+        text_selection(watch->node, &anchor, &caret);
+        if (notify && (anchor != watch->anchor || caret != watch->caret)) {
+            const struct event event = {
+                .id                = watch->id,
+                .tag               = EVENT_SELECTION_CHANGED,
+                .payload.selection = {anchor, caret}
+            };
+            push_event(s, event, NULL);
+        }
+        watch->anchor = anchor;
+        watch->caret  = caret;
+    }
+}
+
+CAMLprim value ocaml_bui_sample_text_selections(value handle, value notify) {
+    sample_text_selections(Session_val(handle), Bool_val(notify));
     return Val_unit;
 }
 
@@ -1888,6 +1988,10 @@ CAMLprim value ocaml_bui_next_event(value handle) {
     } else if (event.tag == EVENT_INDEX) {
         block           = caml_alloc_small(2, EVENT_INDEX);
         Field(block, 1) = Val_int(event.row);
+    } else if (event.tag == EVENT_SELECTION_CHANGED) {
+        block           = caml_alloc_small(3, EVENT_SELECTION_CHANGED);
+        Field(block, 1) = Val_int(event.payload.selection.anchor);
+        Field(block, 2) = Val_int(event.payload.selection.caret);
     } else if (event.tag == EVENT_KEY_CAPTURED) {
         payload         = caml_alloc_initialized_string(event.payload.text.length,
                                                         s->event_text + event.payload.text.offset);
@@ -2187,6 +2291,7 @@ static struct session* waiting;
 
 static int pending(void) {
     report_window_size(waiting);
+    sample_text_selections(waiting, true);
     return waiting->count != 0 || waiting->event_oom || waiting->timer_error ||
            atomic_load_explicit(&waiting->posted, memory_order_acquire);
 }
@@ -2198,6 +2303,7 @@ CAMLprim value ocaml_bui_wait(value handle) {
         caml_enter_blocking_section();
         BK_window_pump();
         report_window_size(s);
+        sample_text_selections(s, true);
         caml_leave_blocking_section();
     } else if (!s->count && !s->event_oom) {
         caml_enter_blocking_section();

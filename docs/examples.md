@@ -302,6 +302,21 @@ Both the toolbar Close button and `App.run ~on_close_request:Close` send the sam
 are edits, Notes asks whether to discard them. Keep editing leaves the draft in place.  Discard
 returns `App.Quit`. This example does not save the notes.
 
+## Edit a text selection
+
+Run [`examples/edit_selection.ml`](../examples/edit_selection.ml). Drag across text or hold Shift
+with an arrow key to select it. The status line shows both positions as UTF-8 byte offsets. Press F5
+to select the first line from the model. Press F6 to replace the selected text with `✓`.
+
+```sh
+BUI_WINDOW_BACKEND=x11 dune exec ./examples/edit_selection.exe
+```
+
+The model holds both the text and the selection. Each shortcut posts a command for the next batch.
+This lets the text edits and the final selection reach the model before the command uses them.
+`Text_selection.replace` returns the updated text and caret together. See the [selection
+rules](widgets.md#caret-and-selection).
+
 ## Scroll a list
 
 Run [`examples/scroll_list.ml`](../examples/scroll_list.ml). The app shows 30 buttons in a scroll

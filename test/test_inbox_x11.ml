@@ -822,6 +822,53 @@ let test_key_capture_input helper =
     ~title ~width:320 ~height:100 ~init:(None, 0, 0) ~update ~on_ready view;
   assert !finished
 
+let test_text_selection_input helper =
+  let module S = Text_selection in
+  let title = Printf.sprintf "BUI text selection test %d" (Unix.getpid ()) in
+  let initial = "é🙂\nEnd" in
+  let saved = ref None and finished = ref false in
+  let post message = assert (Inbox.post (Option.get !saved) message) in
+  let on_ready inbox =
+    saved := Some inbox;
+    post `Begin
+  in
+  let key symbol modifiers =
+    send_window_event ~args:[ symbol; modifiers ] helper "key" title
+  in
+  let update ((text, selection, step) as model) = function
+    | `Begin ->
+        send_window_event ~args:[ "3"; "10" ] helper "click" title;
+        key "Right" "2";
+        App.Continue model
+    | `Selection selection when step = 0 ->
+        assert (S.equal selection (S.make ~anchor:0 ~caret:2));
+        key "a" "0";
+        App.Continue (text, selection, 1)
+    | `Text text when step = 1 ->
+        assert (text = "a🙂\nEnd");
+        App.Continue (text, selection, 2)
+    | `Selection selection when step = 2 ->
+        assert (S.equal selection (S.cursor 1));
+        post `Check;
+        App.Continue (text, selection, 3)
+    | `Check when step = 3 ->
+        finished := true;
+        App.Quit
+    | _ -> failwith "Unexpected native text or selection message"
+  in
+  let view =
+    Widget.text_area ~rows:3
+      ~value:(Value.from_model (fun (text, _, _) -> text))
+      ~selection:(Value.from_model (fun (_, selection, _) -> selection))
+      ~on_change:(fun text -> `Text text)
+      ~on_selection_change:(fun selection -> `Selection selection)
+      ()
+  in
+  App.run ~gpu:false ~title ~width:320 ~height:100
+    ~init:(initial, S.cursor 0, 0)
+    ~update ~on_ready view;
+  assert !finished
+
 let test_shortcut_keys helper =
   let title = Printf.sprintf "BUI shortcut keys test %d" (Unix.getpid ()) in
   let cases =
@@ -1085,6 +1132,7 @@ let () =
     test_keyed_tree_input helper;
     test_native_timers ();
     test_key_capture_input helper;
+    test_text_selection_input helper;
     test_shortcut_keys helper;
     test_popover_input helper
   in

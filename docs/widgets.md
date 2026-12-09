@@ -43,7 +43,7 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | `key_capture` | Optional `Shortcut.t` value, capture handler, and optional enabled state | `custom` with BUI's button painter |
 | `text_input` | Text value and edit handler, plus optional placeholder, submit handler, and enabled state | `text` |
 | `search_input` | Query value and edit handler, with the same options as `text_input` | `search` |
-| `text_area` | Multiline text value and edit handler, plus optional row count and enabled state | `textarea` |
+| `text_area` | Multiline text and edit handler, with optional caret and selection state, row count, and enabled state | `textarea` |
 | `dropdown` | Label, fixed choices, equality function, selected value, change message, and optional enabled state | `dropdown` |
 | `segmented` | Label, fixed choices, equality function, selected value, change handler, and optional orientation and enabled state | `enum` |
 | `radio_group` | Fixed choices, equality function, selected value, change handler, and optional orientation and enabled state | `radio` in a `column` or `row` |
@@ -519,8 +519,30 @@ on its own. Use the query in the model to decide which rows to show.
 to 4096 and defaults to eight.
 
 Enter inserts a line break. Tab inserts four spaces. Each edit sends the entire text to
-`on_change`. The area does not send a submit message. If the model replaces the text during an edit,
-the caret moves to the end of the document.
+`on_change`. The area does not send a submit message. Without a model-controlled selection, a model
+text replacement during an edit moves the caret to the end of the document.
+
+### Caret and selection
+
+A `Text_selection.t` holds an anchor and a caret. The anchor stays fixed as the selection extends.
+The caret is the end that moves. Both positions are byte offsets from the start of the UTF-8 text.
+Use `Text_selection.cursor` when no text is selected. `Text_selection.range` gives the start and end
+of the selected range in order, even if the selection extends backward.
+
+Pass `~selection:(Value.const selection)` to set the initial selection. Pass `Value.from_model` to
+control it after each message batch. A selection from the model also needs
+`~on_selection_change`. Both offsets must fall between UTF-8 characters or at either end of the
+text. Invalid offsets raise `Invalid_argument`. If the text changes, update the selection to match
+it.
+
+Use `~on_selection_change` with or without `~selection` to report mouse or keyboard changes. It
+receives at most one changed selection per native turn or offscreen input call. Text edits arrive
+first, so the offsets match the last edit in that batch. Model changes send no selection message.
+The model can accept or reject native text and selection together.
+
+Use `Text_selection.replace`, `insert`, and `delete` in `update` to edit the model. They return the
+new text and a cursor at the end of the insertion or at the start of the deleted range. They do not
+write directly to the widget. Try the [text selection example](examples.md#edit-a-text-selection).
 
 ## Dropdowns
 

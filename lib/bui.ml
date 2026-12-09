@@ -36,6 +36,7 @@ module Native = struct
     | Curve_change : (int * Float.Array.t) event_kind
     | Tree_toggle : (int * int * bool) event_kind
     | Key_capture : (string * int) event_kind
+    | Text_selection : (int * int) event_kind
     | Window_resize : (int * int) event_kind
     | Window_focus : bool event_kind
 
@@ -56,6 +57,7 @@ module Native = struct
     | Curve_changed of int * int * Float.Array.t
     | Tree_toggled of int * int * int * bool
     | Key_captured of int * string * int
+    | Selection_changed of int * int * int
   [@@warning "-37"]
 
   external version : unit -> string = "ocaml_bui_version"
@@ -179,6 +181,15 @@ module Native = struct
 
   external set_key_capture : node -> string -> int -> unit
     = "ocaml_bui_set_key_capture"
+
+  external set_text_selection : node -> int -> int -> unit
+    = "ocaml_bui_set_text_selection"
+
+  external watch_text_selection : session -> node -> int -> unit
+    = "ocaml_bui_watch_text_selection"
+
+  external sample_text_selections : session -> notify:bool -> unit
+    = "ocaml_bui_sample_text_selections"
 
   external window_open : session -> bool = "ocaml_bui_window_open"
 
@@ -616,6 +627,55 @@ let text_line text =
   utf8_text text;
   if String.contains text '\n' || String.contains text '\r' then
     invalid "Text must not contain line breaks."
+
+module Text_selection = struct
+  type t = { anchor : int; caret : int }
+
+  let make ~anchor ~caret =
+    if
+      anchor < 0 || caret < 0
+      || Int64.of_int anchor > 2_147_483_647L
+      || Int64.of_int caret > 2_147_483_647L
+    then invalid "Text offsets must be nonnegative signed 32-bit byte offsets.";
+    { anchor; caret }
+
+  let cursor caret = make ~anchor:caret ~caret
+
+  let anchor selection = selection.anchor
+
+  let caret selection = selection.caret
+
+  let range selection =
+    (min selection.anchor selection.caret, max selection.anchor selection.caret)
+
+  let equal left right = left = right
+
+  let validate text selection =
+    utf8_text text;
+    let length = String.length text in
+    let boundary offset =
+      offset <= length
+      && (offset = length || Char.code text.[offset] land 0xc0 <> 0x80)
+    in
+    if not (boundary selection.anchor && boundary selection.caret) then
+      invalid "Text offsets must be within the document at UTF-8 boundaries."
+
+  let replace ~text ~selection replacement =
+    validate text selection;
+    utf8_text replacement;
+    let first, last = range selection in
+    let selection = cursor (first + String.length replacement) in
+    let prefix = String.sub text 0 first in
+    let suffix = String.sub text last (String.length text - last) in
+    (String.concat "" [ prefix; replacement; suffix ], selection)
+
+  let insert ~text ~at insertion =
+    replace ~text ~selection:(cursor at) insertion
+
+  let delete ~text ~first ~last =
+    if first > last then invalid "A deletion range must be ordered.";
+    replace ~text ~selection:(make ~anchor:first ~caret:last) ""
+end
 
 module Menu = struct
   type 'msg t =
@@ -1301,13 +1361,42 @@ module Widget = struct
   let search_input ?enabled ?placeholder ?on_submit ~value ~on_change () =
     line_input "search" ?enabled ?placeholder ?on_submit ~value ~on_change ()
 
-  let text_area ?(enabled = Value.const true) ?(rows = 8) ~value ~on_change () =
+  let text_area ?(enabled = Value.const true) ?(rows = 8) ?selection
+      ?on_selection_change ~value ~on_change () =
+    (match (selection, on_selection_change) with
+    | Some (Value.From_model _), None ->
+        invalid
+          "Model-controlled text selection requires an on_selection_change \
+           handler."
+    | _ -> ());
     if rows < 1 || rows > max_dimension then
       invalid "Text area rows must be in 1 to 4096.";
     leaf "textarea" (fun m n ->
         Native.set_number n "rows" (float_of_int rows);
         property m enabled (set_bool n "enabled");
-        bind_text m n utf8_text value on_change)
+        bind_text m n utf8_text value on_change;
+        let write selection =
+          Native.set_text_selection n
+            (Text_selection.anchor selection)
+            (Text_selection.caret selection)
+        in
+        (* A text write can reset selection even if its model value did not change. *)
+        Option.iter
+          (function
+            | Value.Const selection -> write selection
+            | Value.From_model project ->
+                let refresh model = write (project model) in
+                refresh m.initial;
+                m.refresh <- refresh :: m.refresh)
+          selection;
+        Option.iter
+          (fun changed ->
+            let id =
+              register_mounted m Native.Text_selection (fun (anchor, caret) ->
+                  changed (Text_selection.make ~anchor ~caret))
+            in
+            Native.watch_text_selection m.runtime.native n id)
+          on_selection_change)
 
   let check_choices ?(distinct_labels = true) ~name ~equal ~allow_dash entries =
     let choices = Array.of_list entries in
@@ -2343,6 +2432,8 @@ let to_message : type msg. msg listener -> Native.event -> msg =
       f (channel, data)
   | Native.Key_capture, Native.Key_captured (_, key, modifiers) ->
       f (key, modifiers)
+  | Native.Text_selection, Native.Selection_changed (_, anchor, caret) ->
+      f (anchor, caret)
   | Native.Window_resize, Native.Resized (_, width, height) -> f (width, height)
   | Native.Window_focus, Native.Focused (_, focused) -> f focused
   | _ -> failwith "Bui: The C kit returned an unexpected event payload."
@@ -2407,7 +2498,11 @@ let dispatch ?inbox state =
         state.model <- model;
         true
   in
-  let finish changed = if changed then refresh_all state.model state.refresh in
+  let finish changed =
+    if changed then (
+      refresh_all state.model state.refresh;
+      Native.sample_text_selections state.session ~notify:false)
+  in
   let rec drain_posted batch changed =
     if Queue.is_empty batch then finish changed
     else if apply (Queue.take batch) then drain_posted batch true
@@ -2431,7 +2526,8 @@ let dispatch ?inbox state =
       | Native.Ramp_changed (id, _, _)
       | Native.Curve_changed (id, _, _)
       | Native.Tree_toggled (id, _, _, _)
-      | Native.Key_captured (id, _, _) ) as event -> (
+      | Native.Key_captured (id, _, _)
+      | Native.Selection_changed (id, _, _) ) as event -> (
         match Hashtbl.find state.listeners id with
         | exception Not_found -> drain_native changed
         | listener ->
@@ -2563,6 +2659,7 @@ module Offscreen = struct
         prepare ();
         try
           send t.state.session;
+          Native.sample_text_selections t.state.session ~notify:true;
           dispatch ?inbox:t.inbox t.state
         with exn ->
           t.live <- false;

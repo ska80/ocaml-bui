@@ -162,6 +162,35 @@ let test_key_capture () =
       Offscreen.keys t [ Chord expected ];
       assert (snd (Offscreen.model t) = 1))
 
+let test_text_selection () =
+  let module S = Text_selection in
+  let view =
+    W.text_area ~rows:3 ~value:(V.from_model fst) ~selection:(V.from_model snd)
+      ~on_change:(fun text -> `Text text)
+      ~on_selection_change:(fun selection -> `Selection selection)
+      ()
+  in
+  let update (text, selection) = function
+    | `Text text -> App.Continue (text, selection)
+    | `Selection selection -> App.Continue (text, selection)
+    | `Replace -> App.Continue (S.replace ~text ~selection "é")
+  in
+  Offscreen.with_view ~width:200 ~height:100
+    ~init:("🙂!", S.cursor 0)
+    ~update view
+    (fun t ->
+      Offscreen.click t ~x:3 ~y:10;
+      Offscreen.keys t [ Chord (Shortcut.make ~shift:true Right) ];
+      let _, selection = Offscreen.model t in
+      assert (S.range selection = (0, 4));
+      assert (App.Inbox.post (Offscreen.inbox t) `Replace);
+      Offscreen.flush t;
+      let text, selection = Offscreen.model t in
+      assert (text = "é!" && S.equal selection (S.cursor 2));
+      Offscreen.keys t [ Text "x" ];
+      let text, selection = Offscreen.model t in
+      assert (text = "éx!" && S.equal selection (S.cursor 3)))
+
 let () =
   assert (version () = "0.6.0");
   test_values_and_native_properties ();
@@ -170,4 +199,5 @@ let () =
   test_tree_toggle ();
   test_keyed_tree ();
   test_key_capture ();
+  test_text_selection ();
   print_endline "Installed BUI consumer passed"

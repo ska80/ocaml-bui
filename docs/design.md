@@ -156,6 +156,20 @@ The custom-node focus contract keeps input independent of pointer position, incl
 popovers.  Captured combinations are data, not live shortcut registrations. Session shortcut lists
 remain fixed.
 
+## Multiline text selection
+
+`Widget.text_area` can report a typed selection. BUI v0.6.0 does not send an event for caret
+movement. The stubs sample only the text areas that subscribe to selection changes. A subscription
+belongs to the node's listener and ends before the node is freed, including an open popover body.
+
+The stubs append at most one changed selection per subscribed text area after a native turn.
+Offscreen input samples once per input call. These messages follow native text edits and precede
+posted messages. They describe the final native text in that batch, not intermediate edits.
+
+The binding applies model text before model selection. After all model writes, the stubs remember
+the current selection without sending a message. This also covers a model change that clears focus
+and collapses a selection. A widget with neither option keeps its existing behavior.
+
 ## Popover ownership
 
 A popover button owns its body for the session. The body stays mounted while closed.  When the popup

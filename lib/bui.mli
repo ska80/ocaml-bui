@@ -328,6 +328,46 @@ module Timer : sig
       the native callback, with no catch-up for missed intervals. *)
 end
 
+module Text_selection : sig
+  type t
+  (** A selection in a multiline UTF-8 document. The anchor is the fixed end.
+      The caret is the movable end. It marks the insertion point when no text is
+      selected. Both positions count bytes from the start of the document. *)
+
+  val make : anchor:int -> caret:int -> t
+  (** Keep both positions, even if the caret comes before the anchor. Each
+      offset must be in 0 to 2147483647. Otherwise raise [Invalid_argument]. *)
+
+  val cursor : int -> t
+  (** Put both positions at the given offset, with no text selected. *)
+
+  val anchor : t -> int
+
+  val caret : t -> int
+
+  val range : t -> int * int
+  (** The ordered half-open byte range, from its first byte to just past its
+      last byte. *)
+
+  val equal : t -> t -> bool
+  (** Compare both positions, including the selection direction. *)
+
+  val replace : text:string -> selection:t -> string -> string * t
+  (** Replace the selected range and return the new text and a cursor after the
+      insertion. This does not change a widget. Text and replacement must be
+      valid UTF-8 without NUL bytes. Both offsets must be in the text at UTF-8
+      character boundaries. The end of the text counts as a boundary. Invalid
+      input or a cursor that exceeds the offset limit raises [Invalid_argument].
+  *)
+
+  val insert : text:string -> at:int -> string -> string * t
+  (** Replace an empty selection at [at]. The same rules as {!replace} apply. *)
+
+  val delete : text:string -> first:int -> last:int -> string * t
+  (** Replace the range with empty text. The same rules as {!replace} apply, and
+      [first] must not exceed [last]. *)
+end
+
 module Menu : sig
   type 'msg t
 
@@ -639,6 +679,8 @@ module Widget : sig
   val text_area :
     ?enabled:('model, bool) Value.t ->
     ?rows:int ->
+    ?selection:('model, Text_selection.t) Value.t ->
+    ?on_selection_change:(Text_selection.t -> 'msg) ->
     value:('model, string) Value.t ->
     on_change:(string -> 'msg) ->
     unit ->
@@ -646,8 +688,19 @@ module Widget : sig
   (** A multiline input. [rows] sets the natural height and defaults to 8. It
       must be in 1 to 4096. Use UTF-8 without NUL bytes, with ['\n'] for line
       breaks. [on_change] receives the full text. Enter inserts a line break
-      instead of submitting. A model replacement during an edit moves the caret
-      to the end of the text. *)
+      instead of submitting. Without a model-controlled selection, a model text
+      replacement during an edit moves the caret to the end of the text.
+
+      A constant [selection] sets the initial selection only. A selection from
+      the model requires [on_selection_change]. It applies after the text, so
+      each offset must be a UTF-8 boundary in the resulting text, including its
+      end. Invalid offsets raise [Invalid_argument]. Keep the model text and
+      selection consistent when accepting or rejecting edits.
+
+      [on_selection_change] receives at most one changed selection per native
+      turn or offscreen input call. Its offsets refer to the final native text
+      in that batch. Text edit messages arrive first. Mounting the widget and
+      applying model changes do not send selection messages. *)
 
   val dropdown :
     ?enabled:('model, bool) Value.t ->
