@@ -191,6 +191,30 @@ let test_text_selection () =
       let text, selection = Offscreen.model t in
       assert (text = "éx!" && S.equal selection (S.cursor 3)))
 
+let test_keyed_list () =
+  let view =
+    W.keyed_list_view ~rows:3 ~items:fst ~key:Fun.id
+      ~selected:(V.const (Some "alpha"))
+      ~on_change:(fun _ -> failwith "A model reorder sent a selection message")
+      ~on_rename:(fun item text -> `Rename (item, text))
+      ()
+  in
+  let update (rows, seen) = function
+    | `Set next -> App.Continue (next, seen)
+    | `Rename event -> App.Continue (rows, event :: seen)
+  in
+  Offscreen.with_view ~width:200 ~height:80
+    ~init:([ ("alpha", "Alpha"); ("beta", "Beta") ], [])
+    ~update view
+    (fun t ->
+      assert (
+        App.Inbox.post (Offscreen.inbox t)
+          (`Set [ ("beta", "Beta"); ("alpha", "New label") ]));
+      Offscreen.flush t;
+      Offscreen.move_pointer t ~x:20 ~y:12;
+      Offscreen.keys t [ F2; End; Text "!"; Enter ];
+      assert (snd (Offscreen.model t) = [ ("alpha", "New label!") ]))
+
 let () =
   assert (version () = "0.6.0");
   assert (Clipboard.get_text () = Error Clipboard.Unavailable);
@@ -202,4 +226,5 @@ let () =
   test_keyed_tree ();
   test_key_capture ();
   test_text_selection ();
+  test_keyed_list ();
   print_endline "Installed BUI consumer passed"

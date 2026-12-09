@@ -645,6 +645,51 @@ let test_keyed_tree_input helper =
     ~update ~on_ready view;
   assert !finished
 
+let test_keyed_list_input helper =
+  let title = Printf.sprintf "BUI keyed list test %d" (Unix.getpid ()) in
+  let first = ("a", 0) and updated = ("a", 1) and second = ("b", 0) in
+  let saved = ref None and finished = ref false in
+  let post message = assert (Inbox.post (Option.get !saved) message) in
+  let on_ready inbox =
+    saved := Some inbox;
+    post `Begin
+  in
+  let key symbol = send_window_event ~args:[ symbol; "0" ] helper "key" title in
+  let update rows = function
+    | `Begin ->
+        send_window_event ~args:[ "12"; "12" ] helper "click" title;
+        key "F2";
+        key "d";
+        post `Reorder;
+        App.Continue rows
+    | `Reorder ->
+        post `Finish;
+        App.Continue [ (second, "Beta"); (updated, "New alpha") ]
+    | `Finish ->
+        key "Return";
+        key "F2";
+        key "End";
+        key "x";
+        key "Return";
+        App.Continue rows
+    | `Select _ -> failwith "A model reorder sent a list selection message"
+    | `Rename (item, text) ->
+        assert (item = updated && text = "New alphax");
+        finished := true;
+        App.Quit
+  in
+  let view =
+    Widget.keyed_list_view ~rows:4 ~key:fst ~items:Fun.id
+      ~selected:(Value.const (Some first))
+      ~on_change:(fun item -> `Select item)
+      ~on_rename:(fun item text -> `Rename (item, text))
+      ()
+  in
+  App.run ~gpu:false ~title ~width:320 ~height:140
+    ~init:[ (first, "Alpha"); (second, "Beta") ]
+    ~update ~on_ready view;
+  assert !finished
+
 let test_native_timers () =
   let finished = ref false and ready = ref false in
   let enabled =
@@ -1213,6 +1258,7 @@ let () =
     test_tree_columns_input helper;
     test_tree_toggle_input helper;
     test_keyed_tree_input helper;
+    test_keyed_list_input helper;
     test_native_timers ();
     test_key_capture_input helper;
     test_text_selection_input helper;

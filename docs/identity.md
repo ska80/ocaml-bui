@@ -44,3 +44,10 @@ moved. Each listed child stays mounted even if a scroll view hides it.
 Keyed layouts can nest. A move keeps the widget in the same parent. The root and all ordinary
 containers keep their declared structure. This contract does not yet cover arbitrary replacement of
 a widget with a different type.
+
+## Keys for list rows
+
+`Widget.keyed_list_view` keys identify data within one widget, not separate child
+widgets. Reordering those keys keeps a surviving selection. It does not keep an unfinished rename or
+native selection undo. See [keyed list rows](widgets.md#keyed-list-rows) for the model and input
+rules.

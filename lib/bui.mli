@@ -821,6 +821,35 @@ module Widget : sig
       in BUI. [on_rename] gets that row's value and new label. Renaming does not
       change its value. *)
 
+  val keyed_list_view :
+    ?enabled:('model, bool) Value.t ->
+    ?rows:int ->
+    ?icon_of:('item -> Icon.t option) ->
+    key:('item -> string) ->
+    items:('model -> ('item * string) list) ->
+    selected:('model, 'item option) Value.t ->
+    on_change:('item option -> 'msg) ->
+    on_rename:('item -> string -> 'msg) ->
+    unit ->
+    ('model, 'msg) element
+  (** A native list whose contents come from the model. [items] can be empty.
+      Each item must have a distinct stable [key] and a nonempty single-line
+      UTF-8 label. [items], [key], and [icon_of] must be pure. The binding reads
+      them at mount and after message batches. [rows] is the requested height in
+      rows (1 to 4096, default 5).
+
+      A selection from the model must be [None] or match a key in the new list.
+      A constant selection is initial-only. Native selection follows a retained
+      key and clears when the key leaves. The binding sends selection and rename
+      messages for the values at input time. Model changes send no message. A
+      newly selected model key scrolls into view.
+
+      To accept a native rename, update the model label. Leaving the old label
+      rejects the rename. Replacing the edited label cancels the draft.
+      Inserting, removing, or moving rows cancels an unfinished rename and
+      clears the list's native selection undo history. Other label changes leave
+      the draft intact. *)
+
   val grid_view :
     ?rows:int ->
     ?icon_of:('item -> Icon.t option) ->

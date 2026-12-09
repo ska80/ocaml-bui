@@ -769,6 +769,20 @@ Widget.list_view ~rows:6 ~equal:( = ) ~items
   ~on_rename:(fun item title -> Rename (item, title)) ()
 ```
 
+## Update a live list
+
+Run [`examples/live_list.ml`](../examples/live_list.ml). Select a sample and click Reverse order.
+The selection keeps its sample ID as the row moves. Press F2 over the list to rename the selected
+sample. Click Remove selected to clear that selection, or Add sample to create a new row.
+
+```sh
+BUI_WINDOW_BACKEND=x11 dune exec ./examples/live_list.exe
+```
+
+The model stores sample IDs, labels, and the selected ID. The same ID identifies a sample even when
+its name or position changes. `on_rename` updates the label in the model. See [keyed list
+rows](widgets.md#keyed-list-rows) for the rules on selection and edits.
+
 ## Expand a scene tree
 
 Run [`examples/outliner.ml`](../examples/outliner.ml). Open Collection to see Cube and Sphere.  The

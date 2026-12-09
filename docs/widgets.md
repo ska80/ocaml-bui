@@ -48,6 +48,7 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | `segmented` | Label, fixed choices, equality function, selected value, change handler, and optional orientation and enabled state | `enum` |
 | `radio_group` | Fixed choices, equality function, selected value, change handler, and optional orientation and enabled state | `radio` in a `column` or `row` |
 | `list_view` | Fixed rows with optional icons, a selected value, handlers for selection and rename, and an optional row count | `list` |
+| `keyed_list_view` | Model-controlled rows, labels, icons, and selection, with stable row keys | `list` |
 | `grid_view` | Fixed tiles, optional color or icon previews, a selected value, and handlers for selection and activation | `gridview` |
 | `tree_view` | Fixed tree items, typed text and toggle columns, model-controlled labels, selection, and handlers for rename and expansion | `tree` |
 | `keyed_tree_view` | A model-dependent forest with stable item keys and the same columns and handlers as `tree_view` | `tree` |
@@ -611,6 +612,25 @@ into view without sending a message. A user change sends the row's value to `on_
 Double-click a row or press F2 to edit its label. Press Enter to keep the label, or Escape to cancel
 the edit. BUI keeps the renamed label in the list. If you set `on_rename`, it receives the row's
 value and new label. The value and icon do not change. `~items` supplies only the initial labels.
+
+### Keyed list rows
+
+Use `Widget.keyed_list_view` if rows come and go. `items` reads the current `(value, label)` pairs
+from the model. The list can be empty. `key` gives each value a distinct, stable string. Do not use
+a row number as a key. Labels are nonempty, single-line UTF-8 and can repeat. The binding also reads
+`icon_of` for the current values if you supply it.
+
+`selected` uses `None` for no selection. A model selection must match a key in the new list. If you
+use a constant, it sets only the initial selection. That native selection follows its key when it
+moves and clears if the key disappears. A returning key does not restore the selection. Changes from
+the model do not send messages. `on_change` receives `Some item` for a selection or `None` if native
+undo clears it.
+
+A rename sends the current item value and proposed label to `on_rename`. To accept it, update the
+label in the model. Updating a different label leaves an unfinished edit in place. Changing the
+edited label cancels the draft. Adding, removing, or moving rows cancels the draft and clears native
+selection undo for the list. Input already queued still uses the row order at the time of input.
+Try the [live list example](examples.md#update-a-live-list).
 
 ## Grid views
 

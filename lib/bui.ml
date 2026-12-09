@@ -85,6 +85,9 @@ module Native = struct
 
   external set_items : node -> string array -> unit = "ocaml_bui_set_items"
 
+  external set_list_items : node -> string array -> reordered:bool -> unit
+    = "ocaml_bui_set_list_items"
+
   external set_icons : node -> string array -> unit = "ocaml_bui_set_icons"
 
   external file_filters : node -> string array -> unit
@@ -1568,6 +1571,107 @@ module Widget = struct
             listen m n Native.Row_rename (fun (row, title) ->
                 rename (fst choices.(row)) title))
           on_rename)
+
+  type 'item live_list_row = {
+    list_key : string;
+    list_value : 'item;
+    mutable list_label : string;
+    list_icon : string;
+  }
+
+  let keyed_list_view ?(enabled = Value.const true) ?(rows = 5) ?icon_of ~key
+      ~items ~selected ~on_change ~on_rename () =
+    if rows < 1 || rows > max_dimension then
+      invalid "List rows must be in 1 to 4096.";
+    leaf "list" (fun m n ->
+        Native.set_number n "rows" (float_of_int rows);
+        Native.set_number n "min" (-1.);
+        property m enabled (set_bool n "enabled");
+        let live = ref [||] and selection = ref (-1) and started = ref false in
+        let selected_key () =
+          if !selection < 0 then None else Some !live.(!selection).list_key
+        in
+        let refresh model =
+          let next = Array.of_list (items model) in
+          let indexes = Hashtbl.create (Array.length next) in
+          let next =
+            Array.mapi
+              (fun index (item, label) ->
+                let item_key = key item in
+                if Hashtbl.mem indexes item_key then
+                  invalid (Printf.sprintf "Duplicate list row key %S." item_key);
+                Hashtbl.add indexes item_key index;
+                text_line label;
+                if label = "" then invalid "List row labels must not be empty.";
+                let icon = Option.bind icon_of (fun project -> project item) in
+                {
+                  list_key = item_key;
+                  list_value = item;
+                  list_label = label;
+                  list_icon = Icon.optional_name icon;
+                })
+              next
+          in
+          let previous_key = selected_key () in
+          let next_key =
+            match selected with
+            | Value.Const item when not !started -> Option.map key item
+            | Value.Const _ -> (
+                match previous_key with
+                | Some k when Hashtbl.mem indexes k -> previous_key
+                | _ -> None)
+            | Value.From_model project -> Option.map key (project model)
+          in
+          let target =
+            match next_key with
+            | None -> -1
+            | Some item_key -> (
+                match Hashtbl.find_opt indexes item_key with
+                | Some i -> i
+                | None -> invalid "List selection must match a live row key.")
+          in
+          let same field =
+            Array.length !live = Array.length next
+            && Array.for_all2
+                 (fun left right -> String.equal (field left) (field right))
+                 !live next
+          in
+          let reordered =
+            (not !started) || not (same (fun row -> row.list_key))
+          in
+          (* The old lookup remains valid until the native batch has drained. *)
+          if reordered || not (same (fun row -> row.list_label)) then
+            Native.set_list_items n
+              (Array.map (fun row -> row.list_label) next)
+              ~reordered;
+          if
+            Option.is_some icon_of
+            && (reordered || not (same (fun row -> row.list_icon)))
+          then Native.set_icons n (Array.map (fun row -> row.list_icon) next);
+          if reordered || target <> !selection then
+            if target >= 0 && previous_key <> next_key then
+              Native.select_list_row n target
+            else Native.set_number n "value" (float_of_int target);
+          live := next;
+          selection := target;
+          started := true
+        in
+        refresh m.initial;
+        m.refresh <- refresh :: m.refresh;
+        listen m n Native.Number_change (fun i ->
+            if
+              not
+                (-1. <= i
+                && i < float_of_int (Array.length !live)
+                && Float.is_integer i)
+            then failwith "Bui: The C kit returned an invalid list selection.";
+            let i = int_of_float i in
+            selection := i;
+            on_change (if i < 0 then None else Some !live.(i).list_value));
+        listen m n Native.Row_rename (fun (i, label) ->
+            let row = !live.(i) in
+            row.list_label <- label;
+            on_rename row.list_value label))
 
   let grid_view ?(rows = 2) ?icon_of ?on_activate ~equal ~items ~value
       ~on_change () =

@@ -527,12 +527,12 @@ CAMLprim value ocaml_bui_set_text_value(value handle, value node, value text) {
 
 static value set_strings(value node, const char* key, value strings) {
     const mlsize_t count = Wosize_val(strings);
-    if (count == 0 || count > INT_MAX || count > SIZE_MAX / sizeof(const char*)) {
+    if (count > INT_MAX || count > SIZE_MAX / sizeof(const char*)) {
         caml_invalid_argument("Bui: Invalid number of entries in a native string list.");
     }
 
-    const char** items = malloc(count * sizeof(*items));
-    if (!items) {
+    const char** items = count ? malloc(count * sizeof(*items)) : NULL;
+    if (count && !items) {
         caml_raise_out_of_memory();
     }
     for (mlsize_t i = 0; i < count; ++i) {
@@ -1127,10 +1127,10 @@ static BKTreeItem* registered_tree_item(BKNode* node, value selection) {
     return listener->tree->entries[index].item;
 }
 
-static void cancel_tree_rename(BKNode* n) {
+static void cancel_row_rename(BKNode* n) {
     BKContext* ctx = BK_node_context(n);
     if (ctx && BK_focus(ctx) == n && BK_get_num(n, "editing") != 0) {
-        /* End composition first so Escape reaches the tree's editor. */
+        /* End composition first so Escape reaches the row editor. */
         if (BK_ime_composing(ctx)) {
             const BKImeEvent empty = {"", "", -1, -1, -1};
             BK_ime_event(ctx, BK_IME_COMPOSITION_END, &empty);
@@ -1140,13 +1140,41 @@ static void cancel_tree_rename(BKNode* n) {
     }
 }
 
+CAMLprim value ocaml_bui_set_list_items(value node, value labels, value reordered) {
+    BKNode* n = Node_val(node);
+    if (Bool_val(reordered)) {
+        /* Disabling a node forgets its input state and undo entries in BUI.
+           An old row index must not select or rename a different item. */
+        if (BK_node_context(n) && BK_get_num(n, "enabled") != 0) {
+            BK_set_num(n, "enabled", 0);
+            BK_set_num(n, "enabled", 1);
+        }
+    } else if (BK_get_num(n, "editing") != 0) {
+        const int row = (int)BK_get_num(n, "rename_row");
+        if (row >= 0 && (mlsize_t)row < Wosize_val(labels) &&
+            strcmp(BK_strs_get(n, "items", row), String_val(Field(labels, row))) != 0) {
+            cancel_row_rename(n);
+        }
+    }
+
+    set_strings(node, "items", labels);
+    if (Bool_val(reordered)) {
+        const int count = BK_strs_count(n, "items");
+        BK_set_num(n, "max", (double)(count - 1));
+        const int visible    = (int)BK_get_num(n, "yvisible");
+        const int max_scroll = count > visible ? count - visible : 0;
+        if (BK_get_num(n, "scroll") > max_scroll) BK_set_num(n, "scroll", max_scroll);
+    }
+    return Val_unit;
+}
+
 CAMLprim value ocaml_bui_set_tree_label(value node, value selection, value text) {
     BKNode*     n    = Node_val(node);
     BKTreeItem* item = registered_tree_item(n, selection);
     BKContext*  ctx  = BK_node_context(n);
     if (ctx && BK_focus(ctx) == n && BK_get_num(n, "editing") != 0 &&
         BK_tree_row(n, (int)BK_get_num(n, "rename_row")) == item) {
-        cancel_tree_rename(n);
+        cancel_row_rename(n);
     }
     BK_tree_item_set_label(item, String_val(text));
     BK_node_invalidate(n);
@@ -1241,7 +1269,7 @@ CAMLprim value ocaml_bui_reconcile_tree(value node, value descriptions) {
     if (added) qsort(tree_refs, tree_ref_count, sizeof(*tree_refs), compare_tree_refs);
     BKTreeItem* selected      = BK_tree_selected(n);
     bool        selected_kept = false;
-    cancel_tree_rename(n);
+    cancel_row_rename(n);
     /* Detach all links before building the new hierarchy. Retained item
        objects keep expansion, labels, values and flags. */
     BK_tree_set_roots(n, roots, 0);
