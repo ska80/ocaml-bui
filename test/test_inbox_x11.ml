@@ -983,7 +983,11 @@ let test_key_capture_input helper =
 let test_text_selection_input helper =
   let module S = Text_selection in
   let title = Printf.sprintf "BUI text selection test %d" (Unix.getpid ()) in
-  let initial = "é🙂\nEnd" in
+  let tail =
+    String.concat ""
+      (List.init 12 (fun i -> Printf.sprintf "\nLine %d" (i + 1)))
+  in
+  let initial = "é🙂" ^ tail in
   let saved = ref None and finished = ref false in
   let post message = assert (Inbox.post (Option.get !saved) message) in
   let on_ready inbox =
@@ -1003,7 +1007,7 @@ let test_text_selection_input helper =
         key "a" "0";
         App.Continue (text, selection, 1)
     | `Text text when step = 1 ->
-        assert (text = "a🙂\nEnd");
+        assert (text = "a🙂" ^ tail);
         App.Continue (text, selection, 2)
     | `Selection selection when step = 2 ->
         assert (S.equal selection (S.cursor 1));
@@ -1024,6 +1028,10 @@ let test_text_selection_input helper =
                Text_span.make ~background ~first:0 ~last:(String.length text) ();
              ]))
       ~selection:(Value.from_model (fun (_, selection, _) -> selection))
+      ~reveal:
+        (Value.from_model (fun (text, _, step) ->
+             if step = 1 then Some (Text_reveal.at (String.length text))
+             else None))
       ~on_change:(fun text -> `Text text)
       ~on_selection_change:(fun selection -> `Selection selection)
       ()

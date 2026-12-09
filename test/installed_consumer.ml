@@ -170,6 +170,9 @@ let test_text_selection () =
   let ink = Color.rgb ~r:0.3 ~g:0.7 ~b:1. in
   let view =
     W.text_area ~rows:3 ~value:(V.from_model fst) ~selection:(V.from_model snd)
+      ~reveal:
+        (V.from_model (fun (text, _) ->
+             Some (Text_reveal.at (String.length text))))
       ~spans:
         (V.from_model (fun (text, _) ->
              [

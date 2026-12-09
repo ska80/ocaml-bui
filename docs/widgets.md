@@ -43,7 +43,7 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | `key_capture` | Optional `Shortcut.t` value, capture handler, and optional enabled state | `custom` with BUI's button painter |
 | `text_input` | Text value and edit handler, plus optional placeholder, submit handler, and enabled state | `text` |
 | `search_input` | Query value and edit handler, with the same options as `text_input` | `search` |
-| `text_area` | Multiline text and edit handler, with optional color spans, caret and selection, row count, and enabled state | `textarea` |
+| `text_area` | Multiline text and edit handler, with optional color spans, caret and selection, and reveal requests | `textarea` |
 | `dropdown` | Label, fixed choices, equality function, selected value, change message, and optional enabled state | `dropdown` |
 | `segmented` | Label, fixed choices, equality function, selected value, change handler, and optional orientation and enabled state | `enum` |
 | `radio_group` | Fixed choices, equality function, selected value, change handler, and optional orientation and enabled state | `radio` in a `column` or `row` |
@@ -561,6 +561,25 @@ whole-text replacement, including native undo, clears them. Use `Value.from_mode
 the model controls. The binding applies them to the final text after a batch and restores them
 after text changes, even if the span values stay the same. Use an empty list to clear all styles.
 Style changes do not move the caret or send messages.
+
+### Reveal a text position
+
+Pass `~reveal:(Value.from_model (fun model -> model.reveal))` to scroll inside the text area. Store
+`Some (Text_reveal.at offset)` in the model to bring that line into view. The offset counts bytes.
+It must be a UTF-8 boundary in the final text of the batch. Use `String.length text` to show the
+end.
+
+The request changes only the text area's own scroll position. It does not move the caret, change the
+selection, or send a message. It does not scroll an outer container or open a hidden widget.  Pass
+`Value.const (Some request)` if you only need an initial reveal. BUI uses its current layout.  If
+the same batch changes the widget size, the request can use the previous size. Before the first
+layout, BUI can put the requested line at the top.
+
+The binding applies the request after text, styles, and selection. Leaving it in the model does not
+repeat it. User scrolling and resizing do not replay it. To repeat the same offset, change
+`~revision` in `Text_reveal.at`. You can also set the model to `None` in one batch and request the
+same offset in a later batch. Use Show last line in the [Edit Selection
+example](examples.md#edit-a-text-selection) to try it.
 
 ### Copy and paste commands
 

@@ -181,6 +181,17 @@ native edit or a model text write marks the old span data stale. The binding rea
 spans after the batch, even if the list is unchanged. It skips writes when neither changed. Style
 updates do not send messages, change the selection, or replace the editor.
 
+## Text reveal requests
+
+`Text_reveal` asks BUI to bring the line at a byte offset into the text area's viewport. The stubs
+validate the offset against the current native text and call BUI's scroll operation. They do not
+move the caret or focus, send input, or force a layout. The operation uses the current native
+geometry. It runs after the binding applies text, spans, and selection for that widget.
+
+The binding compares the request's offset and revision with the previous model value. An equal value
+does not scroll again, even after the user scrolls or the window resizes. Mounting a new widget
+applies its initial request. No native reveal state is stored outside the widget.
+
 ## Clipboard text
 
 `Clipboard.get_text` and `Clipboard.set_text` use the clipboard of an open BUI window. Call them on

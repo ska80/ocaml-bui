@@ -393,6 +393,21 @@ module Text_span : sig
   val equal : t -> t -> bool
 end
 
+module Text_reveal : sig
+  type t
+  (** A one-shot request to bring a text area line into view. *)
+
+  val at : ?revision:int -> int -> t
+  (** Give a byte offset in 0 to 2147483647. Otherwise raise [Invalid_argument].
+      The text area checks the offset against its text. [revision] defaults to
+      zero. Change it to repeat a request at the same offset. *)
+
+  val offset : t -> int
+
+  val equal : t -> t -> bool
+  (** Compare the byte offset and revision. *)
+end
+
 module Clipboard : sig
   (** Text on the active window's clipboard. Use these functions on the UI
       thread, for example in [update] or [on_ready]. A call from another thread
@@ -735,6 +750,7 @@ module Widget : sig
     ?spans:('model, Text_span.t list) Value.t ->
     ?selection:('model, Text_selection.t) Value.t ->
     ?on_selection_change:(Text_selection.t -> 'msg) ->
+    ?reveal:('model, Text_reveal.t option) Value.t ->
     value:('model, string) Value.t ->
     on_change:(string -> 'msg) ->
     unit ->
@@ -766,7 +782,16 @@ module Widget : sig
       model projection is pure and controls the spans after each message batch.
       The binding reapplies them after text changes, even if the span list is
       unchanged. Style writes do not send messages or move the caret.
-      [on_change] still receives only text. *)
+      [on_change] still receives only text.
+
+      [reveal] scrolls the text area's own viewport, without changing focus,
+      selection, or the caret. It sends no messages. The binding applies a new
+      request after text, spans, and selection. The offset must be a UTF-8
+      boundary in the current text, including its end. An invalid offset raises
+      [Invalid_argument]. Use [None] for no request. A retained equal request
+      does not scroll again. An earlier request does not repeat on resize. BUI
+      uses its current layout, so an initial reveal can put the line at the top
+      before the widget has its final size. *)
 
   val dropdown :
     ?enabled:('model, bool) Value.t ->

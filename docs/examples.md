@@ -307,7 +307,8 @@ returns `App.Quit`. This example does not save the notes.
 Run [`examples/edit_selection.ml`](../examples/edit_selection.ml). Drag across text or hold Shift
 with an arrow key to select it. The status line shows both positions as UTF-8 byte offsets. Press F5
 to select the first line from the model. Press F6 to replace the selected text with `✓`.  Press F7
-to copy the selection. Press F8 to paste clipboard text over the selection.
+to copy the selection. Press F8 to paste clipboard text over the selection. Click Show last line to
+scroll to the end without moving the caret. F9 does the same when the editor does not have focus.
 
 ```sh
 BUI_WINDOW_BACKEND=x11 dune exec ./examples/edit_selection.exe
@@ -323,6 +324,10 @@ This lets the text edits and the final selection reach the model before the comm
 errors on the last line. If the clipboard returns no text, Paste leaves the document unchanged.  See
 the [selection rules](widgets.md#caret-and-selection) and [clipboard
 commands](widgets.md#copy-and-paste-commands).
+
+Show last line stores a `Text_reveal` request at the end of the current text. Scroll back up and
+click it again. The app changes the request revision so the same offset can scroll again.  See
+[reveal a text position](widgets.md#reveal-a-text-position).
 
 ## Scroll a list
 

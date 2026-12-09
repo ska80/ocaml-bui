@@ -3,9 +3,15 @@ module S = Text_selection
 module V = Value
 module W = Widget
 
-type model = { text : string; selection : S.t; clipboard_status : string }
+type model = {
+  text : string;
+  selection : S.t;
+  clipboard_status : string;
+  reveal : Text_reveal.t option;
+  reveal_revision : int;
+}
 
-type edit = Select_first_line | Replace_selection | Copy | Paste
+type edit = Select_first_line | Replace_selection | Copy | Paste | Reveal_end
 
 type message =
   | Text of string
@@ -15,9 +21,26 @@ type message =
 
 let initial =
   {
-    text = "Café notes\nSelect text with the mouse or Shift and an arrow key.\n";
+    text =
+      String.concat "\n"
+        [
+          "Café notes";
+          "Select text with the mouse or Shift and an arrow key.";
+          "";
+          "Agenda";
+          "- Check the sample list.";
+          "- Pick a date for the next meeting.";
+          "";
+          "Bring to the meeting";
+          "- Revised list.";
+          "- Questions from the last review.";
+          "";
+          "End of notes.";
+        ];
     selection = S.cursor 0;
     clipboard_status = "";
+    reveal = None;
+    reveal_revision = 0;
   }
 
 let status model clipboard_status = App.Continue { model with clipboard_status }
@@ -56,6 +79,12 @@ let update post model = function
         S.replace ~text:model.text ~selection:model.selection "✓"
       in
       App.Continue { model with text; selection }
+  | Apply Reveal_end ->
+      let reveal_revision = model.reveal_revision + 1 in
+      let reveal =
+        Text_reveal.at ~revision:reveal_revision (String.length model.text)
+      in
+      App.Continue { model with reveal = Some reveal; reveal_revision }
   | Apply Copy -> (
       let first, last = S.range model.selection in
       if first = last then status model "Select text before copying."
@@ -73,7 +102,12 @@ let update post model = function
             S.replace ~text:model.text ~selection:model.selection paste
           in
           App.Continue
-            { text; selection; clipboard_status = "Pasted clipboard text." }
+            {
+              model with
+              text;
+              selection;
+              clipboard_status = "Pasted clipboard text.";
+            }
       | Error error -> status model (Clipboard.error_message error))
 
 let view =
@@ -82,7 +116,9 @@ let view =
       W.label
         (V.const "F5: select first line. F6: replace the selection with ✓.");
       W.label (V.const "F7: copy the selection. F8: paste clipboard text.");
+      W.button ~text:"Show last line (F9)" ~on_click:(Request Reveal_end) ();
       W.text_area ~rows:6
+        ~reveal:(V.from_model (fun m -> m.reveal))
         ~value:(V.from_model (fun m -> m.text))
         ~spans:(V.from_model spans)
         ~on_change:(fun text -> Text text)
@@ -108,7 +144,8 @@ let () =
       (Shortcut.make (Function 6), Request Replace_selection);
       (Shortcut.make (Function 7), Request Copy);
       (Shortcut.make (Function 8), Request Paste);
+      (Shortcut.make (Function 9), Request Reveal_end);
     ]
   in
-  App.run ~title:"BUI text selection" ~width:460 ~height:280 ~init:initial
+  App.run ~title:"BUI text selection" ~width:460 ~height:320 ~init:initial
     ~shortcuts ~on_ready ~update:(update post) view

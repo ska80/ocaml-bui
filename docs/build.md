@@ -117,9 +117,9 @@ code and bytecode. The exported package does not include uncommitted source chan
 The consumer source comes from [`test/installed_consumer.ml`](../test/installed_consumer.ml) in the
 selected commit. It exercises derived values, styled labels, histogram updates, disabled input,
 persistent popover edits, typed color-curve snapshots, tree toggles, keyed tree item lifetimes,
-typed key capture, multiline text selection and style spans, clipboard availability, keyed list and
-grid items, and model-controlled tree expansion and icons. The consumer finds `bui` only in the
-installation prefix. Older revisions without this fixture use
+typed key capture, multiline text selection, spans and reveal requests, clipboard availability,
+keyed list and grid items, and model-controlled tree expansion and icons. The consumer finds `bui`
+only in the installation prefix. Older revisions without this fixture use
 [`test/installed_consumer_legacy.ml`](../test/installed_consumer_legacy.ml) from the current
 checkout.  That fallback keeps the original button-only check. Both fixtures are ordinary OCaml
 files, so source formatting applies to them too.
@@ -205,23 +205,24 @@ originating channel and its snapshot.
 The keyboard checks send synthetic X11 key events using the server keymap. They cover navigation and
 editing shortcuts, including Shift+Tab and Ctrl+Shift+Tab. The capture check cancels on window focus
 loss, captures Shift+1 as the reported `exclam` symbol, then checks the resulting shortcut's
-dispatch. The multiline check selects a UTF-8 character with Shift+Right and replaces it. It makes
-sure that the text edit arrives before the updated caret while the model refreshes its text
-spans. The popover check edits a field, closes the popup, and reopens it to make sure that the text
-remains. The helper selects the client window rather than its window-manager frame and waits until
-the client is viewable.  The tree-column check updates a cell and icon while a rename is active,
-then replaces a label from the model. The cell and icon updates preserve the draft. The label
-replacement cancels it without a rename message.  The tree-toggle check clicks different rows in one
-native turn and checks the ordered boolean snapshots without changing selection.  The keyed-tree
-check renames an item, reorders and inserts rows, then removes and recreates its key. It checks
-native-state retention, current callback identities, and fresh state after removal. The keyed-list
-check reorders a list during a rename. It checks that the draft cannot submit and the next rename
-targets the retained key in its new row. The keyed-grid check activates a tile, moves it, then
-activates the current value for the same key. It also makes sure that Enter sends no activation
-after the grid is cleared. The expansion check uses Shift+Right on an open branch. It reports the
-changed descendant even though the parent stays open. The native timer checks cover one-shot and
-repeating delivery, pause/resume, cancellation, rearming, and the 16-timer limit. They check
-teardown after Quit or an update exception and timer delivery during resize and focus messages.
+dispatch. The multiline check selects a UTF-8 character with Shift+Right and reveals the last line.
+The next keystroke still replaces the selected character. The text edit arrives before the updated
+caret, and the model refreshes the text spans. The popover check edits a field, closes the popup,
+and reopens it to make sure that the text remains. The helper selects the client window rather than
+its window-manager frame and waits until the client is viewable.  The tree-column check updates a
+cell and icon while a rename is active, then replaces a label from the model. The cell and icon
+updates preserve the draft. The label replacement cancels it without a rename message.  The
+tree-toggle check clicks different rows in one native turn and checks the ordered boolean snapshots
+without changing selection.  The keyed-tree check renames an item, reorders and inserts rows, then
+removes and recreates its key. It checks native-state retention, current callback identities, and
+fresh state after removal. The keyed-list check reorders a list during a rename. It checks that the
+draft cannot submit and the next rename targets the retained key in its new row. The keyed-grid
+check activates a tile, moves it, then activates the current value for the same key. It also makes
+sure that Enter sends no activation after the grid is cleared. The expansion check uses Shift+Right
+on an open branch. It reports the changed descendant even though the parent stays open. The native
+timer checks cover one-shot and repeating delivery, pause/resume, cancellation, rearming, and the
+16-timer limit. They check teardown after Quit or an update exception and timer delivery during
+resize and focus messages.
 
 The full suite starts a separate X11 client to read text from the BUI window and supply text back to
 it. This tests desktop clipboard transfer, not only BUI's in-process fallback. The tests cover UTF-8

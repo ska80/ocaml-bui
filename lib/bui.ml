@@ -202,6 +202,8 @@ module Native = struct
   external set_text_selection : node -> int -> int -> unit
     = "ocaml_bui_set_text_selection"
 
+  external reveal_text : node -> int -> unit = "ocaml_bui_reveal_text"
+
   external watch_text_selection : session -> node -> int -> unit
     = "ocaml_bui_watch_text_selection"
 
@@ -713,6 +715,19 @@ module Text_span = struct
   let foreground (_, _, color, _) = color
 
   let background (_, _, _, color) = color
+
+  let equal (left : t) (right : t) = left = right
+end
+
+module Text_reveal = struct
+  type t = { offset : int; revision : int }
+
+  let at ?(revision = 0) offset =
+    if not (valid_text_offset offset) then
+      invalid "Text offsets must be nonnegative signed 32-bit byte offsets.";
+    { offset; revision }
+
+  let offset request = request.offset
 
   let equal (left : t) (right : t) = left = right
 end
@@ -1431,7 +1446,7 @@ module Widget = struct
         m.refresh <- refresh :: m.refresh
 
   let text_area ?(enabled = Value.const true) ?(rows = 8) ?spans ?selection
-      ?on_selection_change ~value ~on_change () =
+      ?on_selection_change ?reveal ~value ~on_change () =
     (match (selection, on_selection_change) with
     | Some (Value.From_model _), None ->
         invalid
@@ -1458,6 +1473,14 @@ module Widget = struct
                 refresh m.initial;
                 m.refresh <- refresh :: m.refresh)
           selection;
+        Option.iter
+          (fun request ->
+            property
+              ~equal:(Option.equal Text_reveal.equal)
+              m request
+              (Option.iter (fun reveal ->
+                   Native.reveal_text n (Text_reveal.offset reveal))))
+          reveal;
         Option.iter
           (fun changed ->
             let id =

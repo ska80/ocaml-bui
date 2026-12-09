@@ -1473,6 +1473,19 @@ CAMLprim value ocaml_bui_set_text_selection(value node, value anchor, value care
     return Val_unit;
 }
 
+CAMLprim value ocaml_bui_reveal_text(value node, value offset) {
+    BKNode*      n        = Node_val(node);
+    const intnat position = Long_val(offset);
+    const char*  text     = BK_get_str(n, "value");
+    const size_t length   = strlen(text ? text : "");
+    if (!text_boundary(text, length, position)) {
+        caml_invalid_argument(
+            "Bui: A reveal offset must be within the document at a UTF-8 boundary.");
+    }
+    BK_textarea_see(n, (int)position);
+    return Val_unit;
+}
+
 static struct input_watch* watch_input(struct session* s, BKNode* node, intnat id,
                                        enum input_watch_kind kind) {
     struct listener* listener = get_listener(node);
