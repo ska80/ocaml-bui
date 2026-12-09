@@ -68,6 +68,8 @@ enum { MAX_RAMP_STOPS = 32, RAMP_FIELDS = 5, MAX_CURVE_POINTS = 64 };
 struct tree_entry {
     BKTreeItem* item;
     int         index;
+    /* Only the current lookup table uses this snapshot. */
+    bool        observed_expanded;
 };
 
 struct tree_items {
@@ -153,22 +155,25 @@ struct menu_actions {
     intnat               ids[];
 };
 
-/* BUI has no caret-change event. Track only subscribed text areas. A listener
-   owns its watch and unlinks it before freeing the native node. */
-struct selection_watch {
-    struct selection_watch*  next;
-    struct selection_watch** link;
-    BKNode*                  node;
-    intnat                   id;
-    int                      anchor, caret;
+enum input_watch_kind { WATCH_TEXT_SELECTION, WATCH_TREE_EXPANSION };
+
+/* A listener owns its input watch and unlinks it before freeing the node. */
+struct input_watch {
+    struct input_watch*   next;
+    struct input_watch**  link;
+    BKNode*               node;
+    struct listener*      listener;
+    intnat                id;
+    enum input_watch_kind kind;
+    int                   anchor, caret;
 };
 
 struct listener {
-    intnat                  ids[SUBSCRIPTION_COUNT];
-    int                     tab_page;
-    struct tree_items*      tree;
-    struct menu_actions*    menu;
-    struct selection_watch* selection;
+    intnat               ids[SUBSCRIPTION_COUNT];
+    int                  tab_page;
+    struct tree_items*   tree;
+    struct menu_actions* menu;
+    struct input_watch*  watch;
 };
 
 struct event {
@@ -219,7 +224,7 @@ struct session {
     size_t            timer_count;
     bool              timer_error;
 
-    struct selection_watch* selections;
+    struct input_watch* watches;
 
     struct event* events;
     size_t        capacity, count, read;
@@ -347,7 +352,7 @@ static void clear_listeners(BKNode* node, struct menu_actions** menus) {
             listener->menu->next = *menus;
             *menus               = listener->menu;
         }
-        struct selection_watch* watch = listener->selection;
+        struct input_watch* watch = listener->watch;
         if (watch) {
             *watch->link = watch->next;
             if (watch->next) watch->next->link = watch->link;
@@ -952,10 +957,10 @@ static struct listener* get_listener(BKNode* n) {
         for (int i = 0; i < SUBSCRIPTION_COUNT; ++i) {
             l->ids[i] = -1;
         }
-        l->tab_page  = -1;
-        l->tree      = NULL;
-        l->menu      = NULL;
-        l->selection = NULL;
+        l->tab_page = -1;
+        l->tree     = NULL;
+        l->menu     = NULL;
+        l->watch    = NULL;
         BK_node_set_ref(n, l);
     }
     return l;
@@ -1091,7 +1096,7 @@ CAMLprim value ocaml_bui_tree_items(value node, value descriptions) {
             caml_raise_out_of_memory();
         }
 
-        tree->entries[i] = (struct tree_entry){item, (int)i};
+        tree->entries[i] = (struct tree_entry){.item = item, .index = (int)i};
         ++tree->count;
         BK_tree_item_set_ref(item, &tree->entries[i]);
         BK_tree_item_set(item, "expanded", Bool_val(Field(d, 1)));
@@ -1182,6 +1187,32 @@ CAMLprim value ocaml_bui_set_view_items(value node, value labels, value reordere
     return Val_unit;
 }
 
+CAMLprim value ocaml_bui_set_tree_expansion(value node, value expanded) {
+    BKNode*                n        = Node_val(node);
+    const struct listener* listener = BK_node_ref(n);
+    const mlsize_t         count    = Wosize_val(expanded);
+    if (!listener || !listener->tree || count != (mlsize_t)listener->tree->count) {
+        caml_failwith("Bui: Invalid number of tree expansion values.");
+    }
+
+    bool redraw = false;
+    for (mlsize_t i = 0; i < count; ++i) {
+        struct tree_entry* entry   = &listener->tree->entries[i];
+        const bool         desired = Bool_val(Field(expanded, i));
+        if ((BK_tree_item_get(entry->item, "expanded") != 0) != desired) {
+            if (BK_tree_item_child_count(entry->item) > 0 && !redraw) {
+                /* BUI's editor still draws at its original visible row. */
+                cancel_row_rename(n);
+                redraw = true;
+            }
+            BK_tree_item_set(entry->item, "expanded", desired);
+        }
+        entry->observed_expanded = desired;
+    }
+    if (redraw) BK_node_invalidate(n);
+    return Val_unit;
+}
+
 CAMLprim value ocaml_bui_set_tree_label(value node, value selection, value text) {
     BKNode*     n    = Node_val(node);
     BKTreeItem* item = registered_tree_item(n, selection);
@@ -1247,7 +1278,8 @@ CAMLprim value ocaml_bui_reconcile_tree(value node, value descriptions) {
         const value d        = Field(descriptions, i);
         const int   previous = Int_val(Field(d, 0));
         if (previous >= 0) {
-            next->entries[i] = (struct tree_entry){old->entries[previous].item, (int)i};
+            next->entries[i] =
+                (struct tree_entry){.item = old->entries[previous].item, .index = (int)i};
             continue;
         }
         struct managed_tree_entry* entry = malloc(sizeof(*entry));
@@ -1267,7 +1299,7 @@ CAMLprim value ocaml_bui_reconcile_tree(value node, value descriptions) {
             free(kept);
             caml_raise_out_of_memory();
         }
-        entry->entry      = (struct tree_entry){item, (int)i};
+        entry->entry      = (struct tree_entry){.item = item, .index = (int)i};
         entry->references = 1; /* the binding's table owns one reference */
         fresh[i]          = entry;
         next->entries[i]  = entry->entry;
@@ -1376,25 +1408,43 @@ CAMLprim value ocaml_bui_set_text_selection(value node, value anchor, value care
     return Val_unit;
 }
 
-CAMLprim value ocaml_bui_watch_text_selection(value handle, value node, value id) {
-    BKNode*          n        = Node_val(node);
-    struct listener* listener = get_listener(n);
-    if (listener->selection) {
+static struct input_watch* watch_input(struct session* s, BKNode* node, intnat id,
+                                       enum input_watch_kind kind) {
+    struct listener* listener = get_listener(node);
+    if (listener->watch) {
         caml_failwith("Bui: A widget already listens for this event.");
     }
 
-    struct session*         s     = Session_val(handle);
-    struct selection_watch* watch = malloc(sizeof(*watch));
+    struct input_watch* watch = malloc(sizeof(*watch));
     if (!watch) caml_raise_out_of_memory();
-
-    watch->node = n;
-    watch->id   = Long_val(id);
-    text_selection(n, &watch->anchor, &watch->caret);
-    watch->next = s->selections;
-    watch->link = &s->selections;
+    *watch = (struct input_watch){.node     = node,
+                                  .listener = listener,
+                                  .id       = id,
+                                  .kind     = kind,
+                                  .next     = s->watches,
+                                  .link     = &s->watches};
     if (watch->next) watch->next->link = &watch->next;
-    s->selections       = watch;
-    listener->selection = watch;
+    s->watches      = watch;
+    listener->watch = watch;
+    return watch;
+}
+
+CAMLprim value ocaml_bui_watch_text_selection(value handle, value node, value id) {
+    struct input_watch* watch =
+        watch_input(Session_val(handle), Node_val(node), Long_val(id), WATCH_TEXT_SELECTION);
+    text_selection(watch->node, &watch->anchor, &watch->caret);
+    return Val_unit;
+}
+
+CAMLprim value ocaml_bui_watch_tree_expansion(value handle, value node, value id) {
+    struct input_watch* watch =
+        watch_input(Session_val(handle), Node_val(node), Long_val(id), WATCH_TREE_EXPANSION);
+    struct tree_items* tree = watch->listener->tree;
+    if (!tree) caml_failwith("Bui: An expansion listener needs mounted tree items.");
+    for (int i = 0; i < tree->count; ++i) {
+        struct tree_entry* entry = &tree->entries[i];
+        entry->observed_expanded = BK_tree_item_get(entry->item, "expanded") != 0;
+    }
     return Val_unit;
 }
 
@@ -1688,11 +1738,30 @@ CAMLprim value ocaml_bui_set_key_capture(value node, value keysym, value modifie
     return Val_unit;
 }
 
-/* Take one snapshot per native turn, after any text events. After model
-   refresh, update the baseline silently, including a selection cleared by blur. */
-static void sample_text_selections(struct session* s, bool notify) {
-    for (struct selection_watch* watch = s->selections; watch && !s->event_oom;
-         watch                         = watch->next) {
+static void sample_tree_expansion(struct session* s, const struct input_watch* watch) {
+    struct tree_items* tree = watch->listener->tree;
+    for (int i = 0; i < tree->count && !s->event_oom; ++i) {
+        struct tree_entry* entry = &tree->entries[i];
+        if (BK_tree_item_child_count(entry->item) == 0) continue;
+        const bool expanded = BK_tree_item_get(entry->item, "expanded") != 0;
+        if (expanded != entry->observed_expanded) {
+            entry->observed_expanded = expanded;
+            const struct event event = {
+                .id = watch->id, .tag = EVENT_EXPANDED, .row = i, .payload.expanded = expanded};
+            push_event(s, event, NULL);
+        }
+    }
+}
+
+/* Sample states without a complete native notification. The expansion setter
+   records its own baseline. After model refresh, also remember text selections
+   silently, including a selection cleared by blur. */
+static void sample_input_state(struct session* s, bool notify) {
+    for (struct input_watch* watch = s->watches; watch && !s->event_oom; watch = watch->next) {
+        if (watch->kind == WATCH_TREE_EXPANSION) {
+            if (notify) sample_tree_expansion(s, watch);
+            continue;
+        }
         int anchor, caret;
         text_selection(watch->node, &anchor, &caret);
         if (notify && (anchor != watch->anchor || caret != watch->caret)) {
@@ -1708,8 +1777,8 @@ static void sample_text_selections(struct session* s, bool notify) {
     }
 }
 
-CAMLprim value ocaml_bui_sample_text_selections(value handle, value notify) {
-    sample_text_selections(Session_val(handle), Bool_val(notify));
+CAMLprim value ocaml_bui_sample_input_state(value handle, value notify) {
+    sample_input_state(Session_val(handle), Bool_val(notify));
     return Val_unit;
 }
 
@@ -2385,7 +2454,7 @@ static struct session* waiting;
 
 static int pending(void) {
     report_window_size(waiting);
-    sample_text_selections(waiting, true);
+    sample_input_state(waiting, true);
     return waiting->count != 0 || waiting->event_oom || waiting->timer_error ||
            atomic_load_explicit(&waiting->posted, memory_order_acquire);
 }
@@ -2397,7 +2466,7 @@ CAMLprim value ocaml_bui_wait(value handle) {
         caml_enter_blocking_section();
         BK_window_pump();
         report_window_size(s);
-        sample_text_selections(s, true);
+        sample_input_state(s, true);
         caml_leave_blocking_section();
     } else if (!s->count && !s->event_oom) {
         caml_enter_blocking_section();

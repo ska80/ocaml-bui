@@ -117,8 +117,8 @@ code and bytecode. The exported package does not include uncommitted source chan
 The consumer source comes from [`test/installed_consumer.ml`](../test/installed_consumer.ml) in the
 selected commit. It exercises derived values, styled labels, histogram updates, disabled input,
 persistent popover edits, typed color-curve snapshots, tree toggles, keyed tree item lifetimes,
-typed key capture, multiline text selection, clipboard availability, and keyed list and grid items.
-The consumer builds outside the checkout and finds `bui` only in the installation prefix. Older
+typed key capture, multiline text selection, clipboard availability, keyed list and grid items, and
+model-controlled tree expansion. The consumer finds `bui` only in the installation prefix. Older
 revisions without this fixture use
 [`test/installed_consumer_legacy.ml`](../test/installed_consumer_legacy.ml) from the current
 checkout.  That fallback keeps the original button-only check. Both fixtures are ordinary OCaml
@@ -217,10 +217,11 @@ removes and recreates its key. It checks native-state retention, current callbac
 fresh state after removal. The keyed-list check reorders a list during a rename. It checks that the
 draft cannot submit and the next rename targets the retained key in its new row. The keyed-grid
 check activates a tile, moves it, then activates the current value for the same key. It also makes
-sure that Enter sends no activation after the grid is cleared. The native timer checks cover
-one-shot and repeating delivery, pause/resume, cancellation, rearming, and the 16-timer limit.  They
-check teardown after Quit or an update exception and timer delivery during resize and focus
-messages.
+sure that Enter sends no activation after the grid is cleared. The expansion check uses Shift+Right
+on an open branch. It reports the changed descendant even though the parent stays open. The native
+timer checks cover one-shot and repeating delivery, pause/resume, cancellation, rearming, and the
+16-timer limit. They check teardown after Quit or an update exception and timer delivery during
+resize and focus messages.
 
 The full suite starts a separate X11 client to read text from the BUI window and supply text back to
 it. This tests desktop clipboard transfer, not only BUI's in-process fallback. The tests cover UTF-8

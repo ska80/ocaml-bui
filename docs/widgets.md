@@ -51,7 +51,7 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | `keyed_list_view` | Model-controlled rows, labels, icons, and selection, with stable row keys | `list` |
 | `grid_view` | Fixed tiles, optional color or icon previews, a selected value, and handlers for selection and activation | `gridview` |
 | `keyed_grid_view` | Model-controlled tiles, labels, previews, and selection, with stable tile keys | `gridview` |
-| `tree_view` | Fixed tree items, typed text and toggle columns, model-controlled labels, selection, and handlers for rename and expansion | `tree` |
+| `tree_view` | Fixed tree items, typed text and toggle columns, model-controlled labels and expansion, and selection and rename handlers | `tree` |
 | `keyed_tree_view` | A model-dependent forest with stable item keys and the same columns and handlers as `tree_view` | `tree` |
 | `progress` | A fraction between `0.` and `1.` | `progress` |
 | `meter` | Reading, limits, optional thresholds, and optional optimum | `meter` |
@@ -679,14 +679,29 @@ on a selected branch. BUI keeps the items when a branch closes. Selection messag
 OCaml value, not its visible row number. F2 and double-click edit a label as in a list view. If you
 set `on_rename`, it receives the item value and new label.
 
-If you set `on_expansion_change`, it receives a branch's value and its new open state. It does not
-run at mount. For a recursive operation, BUI v0.6.0 reports only the branch you act on. If that
-branch stays open or stays closed, BUI sends no message, even when its descendants change.  Do not
-use these notifications to track the state of every branch.
+Without `expanded_of`, BUI controls expansion. If you set `on_expansion_change`, it receives a
+branch's value and new state. It does not run at mount. For a recursive operation, BUI v0.6.0
+reports only the branch you act on. If that branch stays open or stays closed, BUI sends no message,
+even when its descendants change.
 
 Use `None` in `selected` to clear the selection. Use `Some item` to select an item in the model.  A
 selection change from the model does not open a branch or scroll to the item. The tree can be
 empty. `~rows` requests its height in rows and defaults to eight.
+
+### Model-controlled expansion
+
+Pass `~expanded_of:(fun model item -> ...)` to keep the open state in the model. This option
+requires `~on_expansion_change`. The function reads each item at mount and after message batches,
+even when an ancestor is closed. If a model write changes a branch's expansion, it cancels an
+unfinished rename without submitting it. It sends no selection or expansion message.
+
+In this mode, Shift+Right and other recursive actions report the descendants that changed. Each
+changed branch reports its final state once per native turn or offscreen input call. Parents come
+before their children. Intermediate changes in the same turn are not reported. The expansion
+messages follow other native events and precede posted messages.
+
+To accept an edit, store the new state in the model. To reject it, keep the old state. Try the [live
+outliner example](examples.md#change-a-live-scene-tree).
 
 ### Text columns
 
@@ -724,17 +739,16 @@ returns `Tree.item` descriptions at mount and after message batches. It must be 
 unique across the entire forest, not only among siblings.  The native tree widget stays
 mounted. Retained keys reuse native items through insertion, removal, reordering, and reparenting.
 
-A retained key keeps its native expansion, uncontrolled label, row icon, and flags.  Descriptions
-supply initial labels, icons, and expansion for new keys only.  Use `~label_of`, text columns, and
-toggle projections for model-controlled data.  Callbacks receive the latest declared value for a
+Descriptions give new keys their initial labels, icons, and expansion state. Retained keys keep
+those values unless the model controls them. Use `~expanded_of`, `~label_of`, text columns, and
+toggle projections for model-controlled data. Callbacks receive the latest declared value for the
 key. If a key disappears and later returns, it gets fresh native state.
 
-Changing the hierarchy ends an active rename without submitting its draft. An unchanged hierarchy
-keeps the editor active.  Model-controlled label changes still cancel only the edited item's draft.
-A `Value.from_model` selection must be `None` or identify a live key in the new forest.  Update
-selection together with removal. Constant selection is initial-only: native selection survives for
-retained keys and clears silently when its key disappears.  A model selection does not open
-collapsed ancestors or scroll to its item.
+Changing the hierarchy ends an active rename without submitting its draft. If the hierarchy stays
+the same, the label and expansion rules still apply.  A `Value.from_model` selection must be `None`
+or identify a live key in the new forest.  Update selection together with removal. Constant
+selection is initial-only: native selection survives for retained keys and clears silently when its
+key disappears.  A model selection does not open collapsed ancestors or scroll to its item.
 
 ### Toggle columns
 

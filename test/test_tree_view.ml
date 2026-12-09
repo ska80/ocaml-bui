@@ -193,6 +193,117 @@ let test_validation () =
       Offscreen.click t ~x:42 ~y:32;
       assert (Offscreen.model t = (None, [])))
 
+module Controlled = struct
+  type control_message =
+    | Chosen of item
+    | Expanded of item * bool
+    | Renamed of item * string
+    | Set_open of item list
+
+  type model = {
+    expanded : item list;
+    selected : item option;
+    seen : control_message list;
+  }
+
+  let roots =
+    [
+      Tree.item ~label:"Root" Root
+        [
+          Tree.item ~label:"Red" ~expanded:false Red
+            [ Tree.item ~label:"Blue" Blue [] ];
+        ];
+      Tree.item ~label:"Outside" Outside [];
+    ]
+
+  let initial item = { expanded = [ Root ]; selected = Some item; seen = [] }
+
+  let view () =
+    W.tree_view ~rows:5 ~key ~roots
+      ~selected:(V.from_model (fun model -> model.selected))
+      ~expanded_of:(fun model item -> List.mem item model.expanded)
+      ~on_change:(fun item -> Chosen item)
+      ~on_rename:(fun item label -> Renamed (item, label))
+      ~on_expansion_change:(fun item state -> Expanded (item, state))
+      ()
+
+  let update ?(accept = true) model message =
+    let model =
+      match message with
+      | Chosen item -> { model with selected = Some item }
+      | Expanded (item, open_) when accept ->
+          let expanded = List.filter (( <> ) item) model.expanded in
+          {
+            model with
+            expanded = (if open_ then item :: expanded else expanded);
+          }
+      | Set_open expanded -> { model with expanded }
+      | Expanded _ | Renamed _ -> model
+    in
+    App.Continue { model with seen = message :: model.seen }
+
+  let hover t = Offscreen.move_pointer t ~x:40 ~y:12
+
+  let shift key = Offscreen.Chord (Shortcut.make ~shift:true key)
+
+  let seen t = (Offscreen.model t).seen
+
+  let test_recursive_snapshots () =
+    with_view (initial Root) (update ~accept:true) (view ()) (fun t ->
+        hover t;
+        (* The root starts open. Only its child changes, after the native selection. *)
+        Offscreen.keys t [ shift Right; Down ];
+        let opened = [ Expanded (Red, true); Chosen Red ] in
+        assert (seen t = opened);
+        Offscreen.keys t [ Up; shift Left; shift Right ];
+        assert (seen t = Chosen Root :: opened);
+        assert (App.Inbox.post (Offscreen.inbox t) (Set_open []));
+        Offscreen.keys t [ shift Left ];
+        assert (
+          seen t
+          = [
+              Set_open [];
+              Expanded (Red, false);
+              Expanded (Root, false);
+              Chosen Root;
+            ]
+            @ opened))
+
+  let test_rejection () =
+    with_view (initial Root) (update ~accept:false) (view ()) (fun t ->
+        hover t;
+        Offscreen.keys t [ shift Right ];
+        Offscreen.keys t [ shift Right ];
+        assert ((Offscreen.model t).expanded = [ Root ]);
+        assert (seen t = [ Expanded (Red, true); Expanded (Red, true) ]))
+
+  let test_model_writes_end_draft () =
+    with_view (initial Outside) (update ~accept:true) (view ()) (fun t ->
+        hover t;
+        Offscreen.keys t [ F2; Text "Draft" ];
+        let command = Set_open [ Root; Red ] in
+        assert (App.Inbox.post (Offscreen.inbox t) command);
+        Offscreen.flush t;
+        Offscreen.keys t [ Text "Ignored"; Enter ];
+        assert (seen t = [ command ]);
+        Offscreen.click t ~x:70 ~y:52;
+        assert (seen t = [ Chosen Blue; command ]))
+
+  let test_required_handler () =
+    expect_invalid (fun () ->
+        W.tree_view ~key ~roots ~selected:(V.const None)
+          ~expanded_of:(fun () _ -> false)
+          ~on_change:(fun _ -> ())
+          ());
+    expect_invalid (fun () ->
+        W.keyed_tree_view ~key
+          ~roots:(fun () -> roots)
+          ~selected:(V.const None)
+          ~expanded_of:(fun () _ -> false)
+          ~on_change:(fun _ -> ())
+          ())
+end
+
 let () =
   test_identity_across_collapse ();
   test_expansion_snapshots ();
@@ -201,4 +312,8 @@ let () =
   test_none_and_rejection ();
   test_remove_tree ();
   test_validation ();
+  Controlled.test_recursive_snapshots ();
+  Controlled.test_rejection ();
+  Controlled.test_model_writes_end_draft ();
+  Controlled.test_required_handler ();
   print_endline "BUI tree view tests passed"

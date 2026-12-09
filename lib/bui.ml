@@ -143,6 +143,12 @@ module Native = struct
   external set_tree_label : node -> int -> string -> unit
     = "ocaml_bui_set_tree_label"
 
+  external set_tree_expansion : node -> bool array -> unit
+    = "ocaml_bui_set_tree_expansion"
+
+  external watch_tree_expansion : session -> node -> int -> unit
+    = "ocaml_bui_watch_tree_expansion"
+
   external set_tree_values : node -> int -> string array -> unit
     = "ocaml_bui_set_tree_values"
 
@@ -191,8 +197,8 @@ module Native = struct
   external watch_text_selection : session -> node -> int -> unit
     = "ocaml_bui_watch_text_selection"
 
-  external sample_text_selections : session -> notify:bool -> unit
-    = "ocaml_bui_sample_text_selections"
+  external sample_input_state : session -> notify:bool -> unit
+    = "ocaml_bui_sample_input_state"
 
   external window_open : session -> bool = "ocaml_bui_window_open"
 
@@ -1757,7 +1763,7 @@ module Widget = struct
           on_activate)
 
   let tree_configuration ~rows ~columns ~toggles ~label_header ~label_of
-      ~on_rename =
+      ~on_rename ~expanded_of ~on_expansion_change =
     if rows < 1 || rows > max_dimension then
       invalid "Tree rows must be in 1 to 4096.";
     if List.length columns > 15 then
@@ -1767,6 +1773,10 @@ module Widget = struct
     let toggles = Array.of_list toggles in
     if Option.is_some label_of && Option.is_none on_rename then
       invalid "Model-controlled tree labels require an on_rename handler.";
+    if Option.is_some expanded_of && Option.is_none on_expansion_change then
+      invalid
+        "Model-controlled tree expansion requires an on_expansion_change \
+         handler.";
     let headers =
       match (label_header, columns) with
       | None, [] -> [||]
@@ -1805,12 +1815,18 @@ module Widget = struct
     let entries = Array.of_list (List.rev !entries) in
     (Array.map fst entries, Array.map snd entries, indexes)
 
+  let listen_tree_expansion m n ~controlled to_message =
+    if controlled then
+      let id = register_mounted m Native.Tree_expansion to_message in
+      Native.watch_tree_expansion m.runtime.native n id
+    else listen m n Native.Tree_expansion to_message
+
   let tree_view ?(enabled = Value.const true) ?(rows = 8) ?(columns = [])
-      ?(toggles = []) ?label_header ?label_of ?on_rename ?on_expansion_change
-      ~key ~roots ~selected ~on_change () =
+      ?(toggles = []) ?label_header ?label_of ?on_rename ?expanded_of
+      ?on_expansion_change ~key ~roots ~selected ~on_change () =
     let headers, columns, toggles =
       tree_configuration ~rows ~columns ~toggles ~label_header ~label_of
-        ~on_rename
+        ~on_rename ~expanded_of ~on_expansion_change
     in
     let items, descriptors, indexes = describe_tree key roots in
     let index = function
@@ -1885,6 +1901,14 @@ module Widget = struct
                   "Bui: The C kit returned an invalid tree toggle column.";
               edited_toggles.(i).(column) state;
               toggles.(column).Tree.Toggle.on_change items.(i) state);
+        Option.iter
+          (fun project ->
+            let refresh model =
+              Native.set_tree_expansion n (Array.map (project model) items)
+            in
+            refresh m.initial;
+            m.refresh <- refresh :: m.refresh)
+          expanded_of;
         let edited =
           bind ~equal m selected (fun item ->
               Native.select_tree_item n (index item))
@@ -1901,8 +1925,8 @@ module Widget = struct
           on_rename;
         Option.iter
           (fun change ->
-            listen m n Native.Tree_expansion (fun (i, expanded) ->
-                change items.(i) expanded))
+            listen_tree_expansion m n ~controlled:(Option.is_some expanded_of)
+              (fun (i, expanded) -> change items.(i) expanded))
           on_expansion_change)
 
   type 'item live_tree_row = {
@@ -1914,11 +1938,11 @@ module Widget = struct
   }
 
   let keyed_tree_view ?(enabled = Value.const true) ?(rows = 8) ?(columns = [])
-      ?(toggles = []) ?label_header ?label_of ?on_rename ?on_expansion_change
-      ~key ~roots ~selected ~on_change () =
+      ?(toggles = []) ?label_header ?label_of ?on_rename ?expanded_of
+      ?on_expansion_change ~key ~roots ~selected ~on_change () =
     let headers, columns, toggles =
       tree_configuration ~rows ~columns ~toggles ~label_header ~label_of
-        ~on_rename
+        ~on_rename ~expanded_of ~on_expansion_change
     in
     leaf "tree" (fun m n ->
         if Array.length headers > 0 then Native.tree_headers n headers;
@@ -1998,6 +2022,11 @@ module Widget = struct
                 (label, cells, flags))
               values
           in
+          let expansion =
+            Option.map
+              (fun project -> Array.map (project model) values)
+              expanded_of
+          in
           let previous =
             Array.map
               (fun key ->
@@ -2054,6 +2083,7 @@ module Widget = struct
                     row.tree_flags.(column) <- state))
                 flags)
             next;
+          Option.iter (Native.set_tree_expansion n) expansion;
           (match !selection_key with
           | Some key when not (Hashtbl.mem next_indexes key) ->
               selection_key := None
@@ -2081,8 +2111,8 @@ module Widget = struct
           on_rename;
         Option.iter
           (fun change ->
-            listen m n Native.Tree_expansion (fun (i, expanded) ->
-                change !live.(i).tree_value expanded))
+            listen_tree_expansion m n ~controlled:(Option.is_some expanded_of)
+              (fun (i, expanded) -> change !live.(i).tree_value expanded))
           on_expansion_change;
         if Array.length toggles > 0 then
           listen m n Native.Tree_toggle (fun (i, column, state) ->
@@ -2665,7 +2695,7 @@ let dispatch ?inbox state =
   let finish changed =
     if changed then (
       refresh_all state.model state.refresh;
-      Native.sample_text_selections state.session ~notify:false)
+      Native.sample_input_state state.session ~notify:false)
   in
   let rec drain_posted batch changed =
     if Queue.is_empty batch then finish changed
@@ -2869,7 +2899,7 @@ module Offscreen = struct
         prepare ();
         try
           send t.state.session;
-          Native.sample_text_selections t.state.session ~notify:true;
+          Native.sample_input_state t.state.session ~notify:true;
           dispatch ?inbox:t.inbox t.state
         with exn ->
           t.live <- false;

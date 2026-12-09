@@ -751,6 +751,56 @@ let test_keyed_grid_input helper =
     ~update ~on_ready view;
   assert !finished
 
+let test_controlled_tree_expansion helper =
+  let title = Printf.sprintf "BUI tree expansion test %d" (Unix.getpid ()) in
+  let saved = ref None and finished = ref false in
+  let post message = assert (Inbox.post (Option.get !saved) message) in
+  let on_ready inbox =
+    saved := Some inbox;
+    post `Begin
+  in
+  let expand () = send_window_event ~args:[ "Right"; "2" ] helper "key" title in
+  let update ((expanded, count) as model) = function
+    | `Begin ->
+        send_window_event ~args:[ "55"; "12" ] helper "click" title;
+        expand ();
+        App.Continue model
+    | `Expand ("child", true) when not expanded ->
+        if count = 0 then post `Reset else post `Check;
+        App.Continue (true, count + 1)
+    | `Reset ->
+        post `Again;
+        App.Continue (false, count)
+    | `Again ->
+        expand ();
+        App.Continue model
+    | `Check ->
+        assert (expanded && count = 2);
+        finished := true;
+        App.Quit
+    | _ -> failwith "Unexpected controlled tree expansion message"
+  in
+  let roots =
+    [
+      Tree.item ~label:"Root" "root"
+        [
+          Tree.item ~label:"Child" "child" [ Tree.item ~label:"Leaf" "leaf" [] ];
+        ];
+    ]
+  in
+  let view =
+    Widget.tree_view ~rows:4 ~key:Fun.id ~roots
+      ~selected:(Value.const (Some "root"))
+      ~expanded_of:(fun (expanded, _) item ->
+        item = "root" || (item = "child" && expanded))
+      ~on_change:(fun item -> `Select item)
+      ~on_expansion_change:(fun item state -> `Expand (item, state))
+      ()
+  in
+  App.run ~gpu:false ~title ~width:320 ~height:140 ~init:(false, 0) ~update
+    ~on_ready view;
+  assert !finished
+
 let test_native_timers () =
   let finished = ref false and ready = ref false in
   let enabled =
@@ -1321,6 +1371,7 @@ let () =
     test_keyed_tree_input helper;
     test_keyed_list_input helper;
     test_keyed_grid_input helper;
+    test_controlled_tree_expansion helper;
     test_native_timers ();
     test_key_capture_input helper;
     test_text_selection_input helper;

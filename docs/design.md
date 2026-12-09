@@ -265,6 +265,12 @@ stubs distinguish these events from branch expansion. The binding routes the eve
 typed handler after native input returns. Accepting the model value skips a native write.  Rejecting
 it restores the old flag without another message.
 
+Model-controlled expansion uses the same lookup. The stubs sample only opted-in trees after each
+native input turn. They compare branch state with the last observation, including descendants that
+BUI does not report. Snapshots enter the queue after other native events and before posted
+messages. Model writes update the baseline without a message. A write that changes a branch's
+expansion cancels an unfinished rename because BUI's editor uses its original visible row.
+
 `Widget.keyed_tree_view` reads its forest after message delivery. It validates keys, projected
 contents, and model selection before changing native links. Retained keys reuse their native items.
 Structural changes cancel a rename, detach old links, attach the new hierarchy, and preserve a
@@ -332,6 +338,6 @@ full C kit. The C stubs, native handles, and property names are not part of the 
   `Image.Unsupported_format "GIF"` for that format.
 - [Curve insertion](widgets.md#curves) near the visible curve can place a point at a different
   height in BUI v0.6.0. Drag the point to place it, or Ctrl+click away from the curve.
-- [Tree expansion notifications](widgets.md#tree-views) are partial for recursive operations.  BUI
-  reports only the branch that the user acts on, and only if its state changes. It does not report
-  changes to descendants.
+- Without [model-controlled expansion](widgets.md#model-controlled-expansion), tree notifications
+  are partial for recursive operations. BUI reports only the branch that the user acts on, and only
+  if its state changes. It does not report changes to descendants.

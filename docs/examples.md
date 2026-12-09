@@ -861,20 +861,23 @@ index.
 dune exec ./examples/live_outliner.exe
 ```
 
-The model stores object IDs, names, order, and selection. Its `roots` function builds the hierarchy
-from those values.  The binding reuses items whose keys remain and updates their native parent
-links.
+The model stores object IDs, names, order, selection, and whether Objects is open. Its `roots`
+function builds the hierarchy. The binding reuses items whose keys remain and updates their native
+parent links.
 
 ```ocaml
 Widget.keyed_tree_view ~key:Fun.id ~roots ~columns ~label_header:"Object"
   ~label_of:name ~selected:(Value.from_model (fun m -> m.selected))
   ~on_change:(fun id -> Select id)
-  ~on_rename:(fun id text -> Rename (id, text)) ()
+  ~on_rename:(fun id text -> Rename (id, text))
+  ~expanded_of:(fun m id -> id = "objects" && m.expanded)
+  ~on_expansion_change:(fun id open_ -> Expansion (id, open_)) ()
 ```
 
-Collapse Objects, then add an object. The branch stays collapsed until you open it again.  Removing
-the selected object also sets the model's selection to `None`.  Hierarchy changes end an unfinished
-rename. See [Keyed tree items](widgets.md#keyed-tree-items) for identity and selection rules.
+Click Close group, then add an object. The branch stays closed until you click Open group or its
+arrow. Both actions update the same model state. Removing the selected object clears the model
+selection. See [keyed tree items](widgets.md#keyed-tree-items) and [model-controlled
+expansion](widgets.md#model-controlled-expansion).
 
 ## Change tree flags
 

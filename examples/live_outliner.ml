@@ -6,12 +6,14 @@ type model = {
   order : string list;
   names : (string * string) list;
   selected : string option;
+  expanded : bool;
   next : int;
 }
 
 type message =
   | Select of string
   | Rename of string * string
+  | Expansion of string * bool
   | Add
   | Remove
   | Reverse
@@ -22,6 +24,7 @@ let initial =
     order = [ "item-1"; "item-2" ];
     names = [ ("objects", "Objects"); ("item-1", "Cube"); ("item-2", "Sphere") ];
     selected = None;
+    expanded = true;
     next = 3;
   }
 
@@ -38,6 +41,8 @@ let update model = function
   | Rename (id, text) ->
       App.Continue
         { model with names = (id, text) :: List.remove_assoc id model.names }
+  | Expansion ("objects", expanded) -> App.Continue { model with expanded }
+  | Expansion _ -> App.Continue model
   | Add ->
       let id = Printf.sprintf "item-%d" model.next in
       App.Continue
@@ -73,6 +78,8 @@ let view =
         ~selected:(V.from_model (fun m -> m.selected))
         ~on_change:(fun id -> Select id)
         ~on_rename:(fun id text -> Rename (id, text))
+        ~expanded_of:(fun m id -> id = "objects" && m.expanded)
+        ~on_expansion_change:(fun id open_ -> Expansion (id, open_))
         ();
       W.label
         (V.from_model (fun m ->
@@ -89,6 +96,10 @@ let view =
                    | None -> false))
             ();
           W.button ~text:"Reverse" ~on_click:Reverse ();
+          W.button ~text:"Open group" ~on_click:(Expansion ("objects", true)) ();
+          W.button ~text:"Close group"
+            ~on_click:(Expansion ("objects", false))
+            ();
           W.button ~text:"Close" ~on_click:Close ();
         ];
     ]

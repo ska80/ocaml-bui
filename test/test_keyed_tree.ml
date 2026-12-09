@@ -69,11 +69,11 @@ let update model = function
       in
       App.Continue { model with events = event :: model.events }
 
-let view ?(columns = []) ?(toggles = []) ?label_of ?selected () =
+let view ?(columns = []) ?(toggles = []) ?label_of ?expanded_of ?selected () =
   W.keyed_tree_view ~rows:6
     ~key:(fun item -> item.id)
     ~roots:(fun model -> model.forest)
-    ~columns ~toggles ?label_of
+    ~columns ~toggles ?label_of ?expanded_of
     ~selected:
       (Option.value selected ~default:(V.from_model (fun m -> m.selected)))
     ~on_change:(fun item -> `Event (Select item))
@@ -296,6 +296,49 @@ let test_constant_selection () =
       Offscreen.keys t [ F2; Text "Nothing"; Enter ];
       assert (last t = Rename (a, "Retained")))
 
+let test_controlled_expansion_lifetime () =
+  let branch stamp = node ~stamp "branch" [ node "leaf" [] ] in
+  let forest children = [ node "p" children ] in
+  let view =
+    W.keyed_column
+      ~keys:(fun m -> if m.visible then [ "tree" ] else [])
+      ~item:(fun _ -> view ~expanded_of:(fun _ item -> item.id = "p") ())
+      ()
+  in
+  with_view
+    (init (forest [ branch 0; node "b" [] ]) (Some p))
+    view
+    (fun t ->
+      let run () =
+        Offscreen.move_pointer t ~x:55 ~y:12;
+        Offscreen.keys t [ Chord (Shortcut.make ~shift:true Right) ]
+      in
+      let set_visible visible =
+        assert (App.Inbox.post (Offscreen.inbox t) (`Visible visible));
+        Offscreen.flush t
+      in
+      run ();
+      assert (last t = Expand (value "branch", true));
+      replace t (forest [ node "b" []; branch 1 ]) (Some p);
+      run ();
+      let before_removal =
+        [
+          Expand (value ~stamp:1 "branch", true); Expand (value "branch", true);
+        ]
+      in
+      assert ((Offscreen.model t).events = before_removal);
+      replace t [] None;
+      run ();
+      set_visible false;
+      run ();
+      assert ((Offscreen.model t).events = before_removal);
+      replace t (forest [ branch 2 ]) (Some p);
+      set_visible true;
+      run ();
+      assert (
+        (Offscreen.model t).events
+        = Expand (value ~stamp:2 "branch", true) :: before_removal))
+
 let () =
   test_reorder_reparent_and_return ();
   test_promote_descendants ();
@@ -309,4 +352,5 @@ let () =
   test_static_and_dynamic_trees ();
   test_controlled_labels ();
   test_constant_selection ();
+  test_controlled_expansion_lifetime ();
   print_endline "BUI keyed tree tests passed"

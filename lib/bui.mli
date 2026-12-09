@@ -908,6 +908,7 @@ module Widget : sig
     ?label_header:string ->
     ?label_of:('model -> 'item -> string) ->
     ?on_rename:('item -> string -> 'msg) ->
+    ?expanded_of:('model -> 'item -> bool) ->
     ?on_expansion_change:('item -> bool -> 'msg) ->
     key:('item -> string) ->
     roots:'item Tree.t list ->
@@ -915,27 +916,35 @@ module Widget : sig
     on_change:('item -> 'msg) ->
     unit ->
     ('model, 'msg) element
-  (** A tree with fixed items and native expansion. [key] must give each item a
-      distinct, stable string. The requested height is [rows] (1 to 4096,
-      default 8). [selected] can be [None] or match an item key. A model
-      selection does not expand a branch or scroll the view. Selection and
-      rename messages refer to the item, not its visible row.
-      [on_expansion_change] receives the branch and its new open state when BUI
-      reports a change. A recursive operation reports only the branch acted on,
-      and only if that branch's state changed. It does not send notifications
-      for descendants. [columns] adds up to 15 read-only text columns. Headers
-      are nonempty and distinct, including [label_header] (default ["Name"] when
-      columns exist). With no columns or explicit label header, the tree stays
-      headerless. [label_of] controls labels from the model and requires
-      [on_rename]. Accept a rename by updating that projection, or return the
-      old model to reject it. Programmatic label replacement cancels that item's
-      rename. Updating other labels or column values preserves the active
-      editor. [toggles] adds up to four icon columns at the right edge. Clicking
-      or dragging changes booleans without changing selection. Each change
-      retains its item, column, and boolean across later input. BUI v0.6.0 does
-      not reserve toggle width when drawing text-column headers, so combined
-      views can have misaligned headings. Item structure and row icons remain
-      fixed. Expansion remains native-controlled. *)
+  (** A native tree with fixed items. [key] must give each item a distinct,
+      stable string. The requested height is [rows] (1 to 4096, default 8).
+      [selected] can be [None] or match an item key. A model selection does not
+      expand a branch or scroll the view. Selection and rename messages refer to
+      the item, not its visible row.
+
+      Without [expanded_of], [on_expansion_change] reports native changes in
+      order. Recursive input reports only the branch acted on, and only if its
+      state changed. With [expanded_of], a pure model projection controls each
+      item's expansion at mount and after message batches. Supply
+      [on_expansion_change] to receive changes and accept or reject them. Each
+      changed branch, including a descendant, reports its final state once per
+      native turn or offscreen input call. These messages follow other native
+      events and put parents before their children. Model changes send no
+      messages. A model write that changes a branch's expansion cancels an
+      unfinished rename.
+
+      [columns] adds up to 15 read-only text columns. Headers are nonempty and
+      distinct, including [label_header] (default ["Name"] when columns exist).
+      With no columns or explicit label header, the tree stays headerless.
+      [label_of] controls labels from the model and requires [on_rename]. Accept
+      a rename by updating that projection, or return the old model to reject
+      it. Programmatic label replacement cancels that item's rename. Updating
+      other labels or column values preserves the active editor. [toggles] adds
+      up to four icon columns at the right edge. Clicking or dragging changes
+      booleans without changing selection. Each change retains its item, column,
+      and boolean across later input. BUI v0.6.0 does not reserve toggle width
+      when drawing text-column headers, so combined views can have misaligned
+      headings. Item structure and row icons remain fixed. *)
 
   val keyed_tree_view :
     ?enabled:('model, bool) Value.t ->
@@ -945,6 +954,7 @@ module Widget : sig
     ?label_header:string ->
     ?label_of:('model -> 'item -> string) ->
     ?on_rename:('item -> string -> 'msg) ->
+    ?expanded_of:('model -> 'item -> bool) ->
     ?on_expansion_change:('item -> bool -> 'msg) ->
     key:('item -> string) ->
     roots:('model -> 'item Tree.t list) ->
@@ -954,11 +964,12 @@ module Widget : sig
     ('model, 'msg) element
   (** Read a forest at mount and after message batches. Keys are unique across
       the forest and identify native items through insertion, reordering, and
-      reparenting. Retained keys keep native expansion, uncontrolled names,
-      flags, and row icons. Descriptions initialize new keys only. Use
-      [label_of], columns, and toggles for model-controlled contents. Structural
-      changes cancel an active rename without submitting it. Unchanged structure
-      preserves the editor. Removing a key discards its native state; returning
+      reparenting. Descriptions initialize new keys only. Retained keys keep
+      their row icons and any labels, flags, or expansion state that the model
+      does not control. [expanded_of] and [on_expansion_change] work as in
+      [tree_view]. Use [label_of], columns, and toggles for other
+      model-controlled contents. Structural changes cancel an active rename
+      without submitting it. Removing a key discards its native state; returning
       that key creates a new item. A model-selected key must exist in the new
       forest. Constant selection is initial-only; native selection survives for
       retained keys and clears on removal, without a message. Callbacks receive

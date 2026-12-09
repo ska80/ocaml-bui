@@ -244,6 +244,29 @@ let test_keyed_grid () =
       Offscreen.keys t [ Enter ];
       assert (snd (Offscreen.model t) = [ updated ]))
 
+let test_tree_expansion () =
+  let roots =
+    [
+      Tree.item ~label:"Root" 0
+        [ Tree.item ~label:"Branch" 1 [ Tree.item ~label:"Leaf" 2 [] ] ];
+    ]
+  in
+  let view =
+    W.tree_view ~key:string_of_int ~roots ~rows:3 ~selected:(V.const (Some 0))
+      ~expanded_of:(fun opened item -> item = 0 || (item = 1 && opened))
+      ~on_change:(fun _ -> failwith "Expansion selected another item")
+      ~on_expansion_change:(fun item open_ -> (item, open_))
+      ()
+  in
+  let update _ (item, open_) =
+    assert (item = 1 && open_);
+    App.Continue true
+  in
+  Offscreen.with_view ~width:200 ~height:100 ~init:false ~update view (fun t ->
+      Offscreen.move_pointer t ~x:45 ~y:12;
+      Offscreen.keys t [ Chord (Shortcut.make ~shift:true Right) ];
+      assert (Offscreen.model t))
+
 let () =
   assert (version () = "0.6.0");
   assert (Clipboard.get_text () = Error Clipboard.Unavailable);
@@ -257,4 +280,5 @@ let () =
   test_text_selection ();
   test_keyed_list ();
   test_keyed_grid ();
+  test_tree_expansion ();
   print_endline "Installed BUI consumer passed"
