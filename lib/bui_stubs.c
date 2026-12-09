@@ -67,8 +67,80 @@ struct tree_entry {
 
 struct tree_items {
     int               count;
+    bool              managed;
     struct tree_entry entries[];
 };
+
+/* Dynamic item refs have stable addresses and C-only reference counts. Native
+   selection and rename targets can retain an item after its model key leaves.
+   All widget/ref operations run on the UI thread. Other binding refs are ignored. */
+struct managed_tree_entry {
+    struct tree_entry entry;
+    size_t            references;
+};
+struct tree_ref_slot {
+    uintptr_t                  address;
+    struct managed_tree_entry* entry;
+};
+static struct tree_ref_slot* tree_refs;
+static size_t                tree_ref_count, tree_ref_capacity, tree_ref_live;
+
+static struct tree_ref_slot* tree_ref_slot(void* ref) {
+    const uintptr_t address = (uintptr_t)ref;
+    size_t          lo = 0, hi = tree_ref_count;
+    while (lo < hi) {
+        const size_t mid = lo + (hi - lo) / 2;
+        if (tree_refs[mid].address < address)
+            lo = mid + 1;
+        else
+            hi = mid;
+    }
+    return lo < tree_ref_count && tree_refs[lo].address == address ? &tree_refs[lo] : NULL;
+}
+
+static void retain_tree_ref(void* ref) {
+    struct tree_ref_slot* slot = tree_ref_slot(ref);
+    if (slot && slot->entry) ++slot->entry->references;
+}
+
+static void release_tree_ref(void* ref) {
+    struct tree_ref_slot* slot = tree_ref_slot(ref);
+    if (!slot || !slot->entry) return;
+    struct managed_tree_entry* entry = slot->entry;
+    if (--entry->references != 0) return;
+    slot->entry = NULL;
+    --tree_ref_live;
+    BK_tree_item_set_ref(entry->entry.item, NULL);
+    BK_tree_item_free(entry->entry.item);
+    free(entry);
+    if (tree_ref_live == 0) {
+        free(tree_refs);
+        tree_refs      = NULL;
+        tree_ref_count = tree_ref_capacity = 0;
+    }
+}
+
+static int compare_tree_refs(const void* a, const void* b) {
+    const uintptr_t left  = ((const struct tree_ref_slot*)a)->address;
+    const uintptr_t right = ((const struct tree_ref_slot*)b)->address;
+    return (left > right) - (left < right);
+}
+
+static bool reserve_tree_refs(size_t additional) {
+    size_t kept = 0;
+    for (size_t i = 0; i < tree_ref_count; ++i)
+        if (tree_refs[i].entry) tree_refs[kept++] = tree_refs[i];
+    tree_ref_count = kept;
+    if (additional > SIZE_MAX / sizeof(*tree_refs) - kept) return false;
+    const size_t needed = kept + additional;
+    if (needed > tree_ref_capacity) {
+        struct tree_ref_slot* next = realloc(tree_refs, needed * sizeof(*tree_refs));
+        if (!next) return false;
+        tree_refs         = next;
+        tree_ref_capacity = needed;
+    }
+    return true;
+}
 
 struct menu_actions {
     struct menu_actions* next;
@@ -233,7 +305,12 @@ static void clear_listeners(BKNode* node, struct menu_actions** menus) {
     struct listener* listener = BK_node_ref(node);
     if (listener) {
         if (listener->tree) {
-            clear_tree_refs(listener->tree);
+            if (listener->tree->managed) {
+                for (int i = 0; i < listener->tree->count; ++i)
+                    release_tree_ref(BK_tree_item_ref(listener->tree->entries[i].item));
+            } else {
+                clear_tree_refs(listener->tree);
+            }
             free(listener->tree);
         }
         if (listener->menu) {
@@ -954,8 +1031,9 @@ CAMLprim value ocaml_bui_tree_items(value node, value descriptions) {
         caml_raise_out_of_memory();
     }
 
-    int nroots  = 0;
-    tree->count = 0;
+    int nroots    = 0;
+    tree->count   = 0;
+    tree->managed = false;
     for (mlsize_t i = 0; i < count; ++i) {
         const value d    = Field(descriptions, i);
         BKTreeItem* item = BK_tree_item_new(String_val(Field(d, 0)), Int_val(Field(d, 3)));
@@ -1011,14 +1089,10 @@ static BKTreeItem* registered_tree_item(BKNode* node, value selection) {
     return listener->tree->entries[index].item;
 }
 
-CAMLprim value ocaml_bui_set_tree_label(value node, value selection, value text) {
-    BKNode*     n    = Node_val(node);
-    BKTreeItem* item = registered_tree_item(n, selection);
-    BKContext*  ctx  = BK_node_context(n);
-    if (ctx && BK_focus(ctx) == n && BK_get_num(n, "editing") != 0 &&
-        BK_tree_row(n, (int)BK_get_num(n, "rename_row")) == item) {
-        /* Cancel, rather than commit, an edit replaced by the model. End any
-           IME composition first so Escape reaches the tree's editor. */
+static void cancel_tree_rename(BKNode* n) {
+    BKContext* ctx = BK_node_context(n);
+    if (ctx && BK_focus(ctx) == n && BK_get_num(n, "editing") != 0) {
+        /* End composition first so Escape reaches the tree's editor. */
         if (BK_ime_composing(ctx)) {
             const BKImeEvent empty = {"", "", -1, -1, -1};
             BK_ime_event(ctx, BK_IME_COMPOSITION_END, &empty);
@@ -1026,7 +1100,139 @@ CAMLprim value ocaml_bui_set_tree_label(value node, value selection, value text)
         BK_key(ctx, "", "Escape", 0);
         BK_key_release(ctx, "Escape", 0);
     }
+}
+
+CAMLprim value ocaml_bui_set_tree_label(value node, value selection, value text) {
+    BKNode*     n    = Node_val(node);
+    BKTreeItem* item = registered_tree_item(n, selection);
+    BKContext*  ctx  = BK_node_context(n);
+    if (ctx && BK_focus(ctx) == n && BK_get_num(n, "editing") != 0 &&
+        BK_tree_row(n, (int)BK_get_num(n, "rename_row")) == item) {
+        cancel_tree_rename(n);
+    }
     BK_tree_item_set_label(item, String_val(text));
+    BK_node_invalidate(n);
+    return Val_unit;
+}
+
+CAMLprim value ocaml_bui_reconcile_tree(value node, value descriptions) {
+    BKNode*            n         = Node_val(node);
+    struct listener*   listener  = get_listener(n);
+    struct tree_items* old       = listener->tree;
+    const int          old_count = old ? old->count : 0;
+    const mlsize_t     count     = Wosize_val(descriptions);
+    if (old && !old->managed) caml_failwith("Bui: Cannot reconcile a fixed tree.");
+    if (count > INT_MAX || count > SIZE_MAX / sizeof(BKTreeItem*) ||
+        count > (SIZE_MAX - sizeof(struct tree_items)) / sizeof(struct tree_entry))
+        caml_invalid_argument("Bui: Too many tree items.");
+    struct tree_items*          next  = malloc(sizeof(*next) + count * sizeof(*next->entries));
+    BKTreeItem**                roots = malloc((count ? count : 1) * sizeof(*roots));
+    struct managed_tree_entry** fresh = calloc(count ? count : 1, sizeof(*fresh));
+    bool*                       kept  = old_count ? calloc((size_t)old_count, sizeof(*kept)) : NULL;
+    if (!next || !roots || !fresh || (old_count && !kept)) {
+        free(next);
+        free(roots);
+        free(fresh);
+        free(kept);
+        caml_raise_out_of_memory();
+    }
+    size_t added = 0;
+    for (mlsize_t i = 0; i < count; ++i) {
+        const value  d        = Field(descriptions, i);
+        const intnat previous = Long_val(Field(d, 0)), parent = Long_val(Field(d, 3));
+        if (previous < -1 || previous >= old_count || parent < -1 || parent >= (intnat)i ||
+            (previous >= 0 && kept[previous])) {
+            free(next);
+            free(roots);
+            free(fresh);
+            free(kept);
+            caml_failwith("Bui: Invalid tree reconciliation description.");
+        }
+        if (previous >= 0)
+            kept[previous] = true;
+        else
+            ++added;
+    }
+    if (!reserve_tree_refs(added)) {
+        free(next);
+        free(roots);
+        free(fresh);
+        free(kept);
+        caml_raise_out_of_memory();
+    }
+    BK_set_ref_hooks(retain_tree_ref, release_tree_ref);
+    next->count   = (int)count;
+    next->managed = true;
+    for (mlsize_t i = 0; i < count; ++i) {
+        const value d        = Field(descriptions, i);
+        const int   previous = Int_val(Field(d, 0));
+        if (previous >= 0) {
+            next->entries[i] = (struct tree_entry){old->entries[previous].item, (int)i};
+            continue;
+        }
+        struct managed_tree_entry* entry = malloc(sizeof(*entry));
+        BKTreeItem*                item =
+            entry ? BK_tree_item_new(String_val(Field(d, 1)), Int_val(Field(d, 4))) : NULL;
+        if (!entry || !item) {
+            free(entry);
+            for (mlsize_t j = 0; j < i; ++j)
+                if (fresh[j]) {
+                    BK_tree_item_set_ref(fresh[j]->entry.item, NULL);
+                    BK_tree_item_free(fresh[j]->entry.item);
+                    free(fresh[j]);
+                }
+            free(next);
+            free(roots);
+            free(fresh);
+            free(kept);
+            caml_raise_out_of_memory();
+        }
+        entry->entry      = (struct tree_entry){item, (int)i};
+        entry->references = 1; /* the binding's table owns one reference */
+        fresh[i]          = entry;
+        next->entries[i]  = entry->entry;
+        BK_tree_item_set_ref(item, &entry->entry);
+        BK_tree_item_set(item, "expanded", Bool_val(Field(d, 2)));
+    }
+    for (mlsize_t i = 0; i < count; ++i)
+        if (fresh[i]) {
+            tree_refs[tree_ref_count++] =
+                (struct tree_ref_slot){(uintptr_t)&fresh[i]->entry, fresh[i]};
+            ++tree_ref_live;
+        }
+    if (added) qsort(tree_refs, tree_ref_count, sizeof(*tree_refs), compare_tree_refs);
+    BKTreeItem* selected      = BK_tree_selected(n);
+    bool        selected_kept = false;
+    cancel_tree_rename(n);
+    /* Detach all links before building the new hierarchy. Retained item
+       objects keep expansion, labels, values and flags. */
+    BK_tree_set_roots(n, roots, 0);
+    for (int i = 0; i < old_count; ++i)
+        BK_tree_item_clear(old->entries[i].item);
+    int root_count = 0;
+    for (mlsize_t i = 0; i < count; ++i) {
+        BKTreeItem* item                                    = next->entries[i].item;
+        ((struct tree_entry*)BK_tree_item_ref(item))->index = (int)i;
+        if (item == selected) selected_kept = true;
+        const int parent = Int_val(Field(Field(descriptions, i), 3));
+        if (parent < 0)
+            roots[root_count++] = item;
+        else
+            BK_tree_item_add(next->entries[parent].item, item);
+    }
+    listener->tree = next;
+    BK_tree_set_roots(n, roots, root_count);
+    if (selected_kept) BK_tree_select(n, selected);
+    for (int i = 0; i < old_count; ++i)
+        if (!kept[i]) {
+            struct tree_entry* ref = BK_tree_item_ref(old->entries[i].item);
+            ref->index = -1; /* retired native targets must not generate model messages */
+            release_tree_ref(ref);
+        }
+    free(old);
+    free(roots);
+    free(fresh);
+    free(kept);
     BK_node_invalidate(n);
     return Val_unit;
 }
@@ -1251,6 +1457,14 @@ static intnat registered_call_id(const intnat* ids, size_t count, const void* re
     return ids[offset / sizeof(*ids)];
 }
 
+static const struct tree_entry* live_tree_entry(const struct listener* listener, const void* ref) {
+    const struct tree_entry* entry = ref;
+    if (!entry || !listener->tree || entry->index < 0 || entry->index >= listener->tree->count ||
+        listener->tree->entries[entry->index].item != entry->item)
+        return NULL;
+    return entry;
+}
+
 /* Runs inside the C kit. It must not touch the OCaml runtime. */
 static void emit(void* data, BKNode* node, int kind, void* ref, double a, double b) {
     struct session* s = data;
@@ -1333,8 +1547,9 @@ static void emit(void* data, BKNode* node, int kind, void* ref, double a, double
         if (!l->tree || !ref) {
             return;
         }
-        const struct tree_entry* entry = ref;
-        event.row                      = entry->index;
+        const struct tree_entry* entry = live_tree_entry(l, ref);
+        if (!entry) return;
+        event.row = entry->index;
         if (a == -1 && l->ids[ON_TREE_EXPANSION] >= 0) {
             event.tag              = EVENT_EXPANDED;
             event.id               = l->ids[ON_TREE_EXPANSION];
@@ -1360,8 +1575,9 @@ static void emit(void* data, BKNode* node, int kind, void* ref, double a, double
         event.tag = EVENT_RENAME;
         event.id  = l->ids[ON_ROW_RENAME];
         if (l->tree) {
-            BKTreeItem*              item  = BK_tree_row(node, row);
-            const struct tree_entry* entry = item ? BK_tree_item_ref(item) : NULL;
+            BKTreeItem*              item = BK_tree_row(node, row);
+            const struct tree_entry* entry =
+                live_tree_entry(l, item ? BK_tree_item_ref(item) : NULL);
             if (!entry) {
                 return;
             }
@@ -1399,7 +1615,7 @@ static void emit(void* data, BKNode* node, int kind, void* ref, double a, double
         event.id  = l->ids[ON_RADIO_PICK];
     } else if (l->ids[ON_TREE_SELECT] >= 0) {
         BKTreeItem*              item  = BK_tree_selected(node);
-        const struct tree_entry* entry = item ? BK_tree_item_ref(item) : NULL;
+        const struct tree_entry* entry = live_tree_entry(l, item ? BK_tree_item_ref(item) : NULL);
         if (!entry) {
             return;
         }

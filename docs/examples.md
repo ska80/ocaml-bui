@@ -755,6 +755,32 @@ edited item's label cancels that draft.
 views](widgets.md#tree-views) for column limits, controlled labels, and partial recursive
 notifications.
 
+## Change a live scene tree
+
+Run [`examples/live_outliner.ml`](../examples/live_outliner.ml) to add, remove, and reverse objects
+in a persistent native tree.  Rename an object, then reverse the order. The name stays with its key.
+Select an object and choose Remove to drop it. Add creates a fresh key instead of reusing a list
+index.
+
+```sh
+dune exec ./examples/live_outliner.exe
+```
+
+The model stores object IDs, names, order, and selection. Its `roots` function builds the hierarchy
+from those values.  The binding reuses items whose keys remain and updates their native parent
+links.
+
+```ocaml
+Widget.keyed_tree_view ~key:Fun.id ~roots ~columns ~label_header:"Object"
+  ~label_of:name ~selected:(Value.from_model (fun m -> m.selected))
+  ~on_change:(fun id -> Select id)
+  ~on_rename:(fun id text -> Rename (id, text)) ()
+```
+
+Collapse Objects, then add an object. The branch stays collapsed until you open it again.  Removing
+the selected object also sets the model's selection to `None`.  Hierarchy changes end an unfinished
+rename. See [Keyed tree items](widgets.md#keyed-tree-items) for identity and selection rules.
+
 ## Change tree flags
 
 Run [`examples/tree_flags.ml`](../examples/tree_flags.ml) to change hidden and locked flags with

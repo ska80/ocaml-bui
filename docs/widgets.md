@@ -49,6 +49,7 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | `list_view` | Fixed rows with optional icons, a selected value, handlers for selection and rename, and an optional row count | `list` |
 | `grid_view` | Fixed tiles, optional color or icon previews, a selected value, and handlers for selection and activation | `gridview` |
 | `tree_view` | Fixed tree items, typed text and toggle columns, model-controlled labels, selection, and handlers for rename and expansion | `tree` |
+| `keyed_tree_view` | A model-dependent forest with stable item keys and the same columns and handlers as `tree_view` | `tree` |
 | `progress` | A fraction between `0.` and `1.` | `progress` |
 | `meter` | Reading, limits, optional thresholds, and optional optimum | `meter` |
 
@@ -615,7 +616,26 @@ active.
 
 If you omit `~label_of`, labels keep native renames as before, even when extra cells update.  These
 options do not change tree structure, icons, or expansion control. Adding and removing native tree
-items remains separate work.
+items is supported by `Widget.keyed_tree_view`.
+
+### Keyed tree items
+
+Use `Widget.keyed_tree_view ~roots:(fun model -> ...)` when the hierarchy can change.  The function
+returns `Tree.item` descriptions at mount and after message batches. It must be pure.  Keys must be
+unique across the entire forest, not only among siblings.  The native tree widget stays
+mounted. Retained keys reuse native items through insertion, removal, reordering, and reparenting.
+
+A retained key keeps its native expansion, uncontrolled label, row icon, and flags.  Descriptions
+supply initial labels, icons, and expansion for new keys only.  Use `~label_of`, text columns, and
+toggle projections for model-controlled data.  Callbacks receive the latest declared value for a
+key. If a key disappears and later returns, it gets fresh native state.
+
+Changing the hierarchy ends an active rename without submitting its draft. An unchanged hierarchy
+keeps the editor active.  Model-controlled label changes still cancel only the edited item's draft.
+A `Value.from_model` selection must be `None` or identify a live key in the new forest.  Update
+selection together with removal. Constant selection is initial-only: native selection survives for
+retained keys and clears silently when its key disappears.  A model selection does not open
+collapsed ancestors or scroll to its item.
 
 ### Toggle columns
 

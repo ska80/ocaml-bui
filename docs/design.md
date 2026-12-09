@@ -174,21 +174,30 @@ selected color-curve channel cannot change the channel in an event that is alrea
 A grid selection or activation records the tile index at the time of input. If several keys change
 or activate the selection in one native batch, each message keeps its own tile value.
 
-A tree event for selection, rename, or expansion records the fixed item index, not its visible
-row. An expansion event also records the open state at the time of input. Later input in the same
-batch cannot change the item or state that a message describes. The binding clears its references
-from the items first, then the native tree frees them.
+A tree event for selection, rename, or expansion records an item lookup index, not its visible row.
+That lookup stays fixed throughout message delivery. An expansion event also records the open state
+at input time.  Later input in the same batch cannot change the item or state that a message
+describes.  Fixed trees clear their item references before native teardown.  Keyed trees use stable,
+C-only reference-counted entries. Native selection and rename targets can keep a removed item alive
+until BUI releases it. The records hold no OCaml values.
 
-Tree columns and optional model-controlled labels use those same fixed item indices.  Their
-projections run at mount and after message batches, including for collapsed items.  The binding
-writes only changed text and does not rebuild the tree. A native rename records its new label before
-the model refresh, so the model can accept or reject it. Replacing the label of an item being
-renamed cancels that draft. Other label and cell updates leave the editor intact.
+Tree columns and optional model-controlled labels use the same item lookup.  Their projections run
+at mount and after message batches, including for collapsed items.  The binding writes only changed
+text and does not rebuild the tree. A native rename records its new label before the model refresh,
+so the model can accept or reject it. Replacing the label of an item being renamed cancels that
+draft. Other label and cell updates leave the editor intact.
 
-A tree toggle event records the fixed item index, column index, and boolean at input time.  The
+A tree toggle event records the item lookup index, column index, and boolean at input time.  The
 stubs distinguish these events from branch expansion. The binding routes the event to the column's
 typed handler after native input returns. Accepting the model value skips a native write.  Rejecting
 it restores the old flag without another message.
+
+`Widget.keyed_tree_view` reads its forest after message delivery. It validates keys, projected
+contents, and model selection before changing native links. Retained keys reuse their native items.
+Structural changes cancel a rename, detach old links, attach the new hierarchy, and preserve a
+surviving native selection. Item lookup tables change only after the native event queue is drained.
+Removed items release the binding's ownership reference. BUI's remaining references control their
+final lifetime. No application callback runs during this native reconciliation.
 
 If native input changes tabs, the C stubs clear focus in the old page before they queue the
 selection. A key that arrives in the same native batch cannot edit the hidden page.
@@ -243,8 +252,9 @@ full C kit. The C stubs, native handles, and property names are not part of the 
 - BUI can fall back to software rendering if a window requests a GPU. `Offscreen` always draws on
   the CPU.
 - Multiple windows, arbitrary widget replacement, and accessibility extensions are outside 1.0.
-  Each session has one root. Keyed layouts can add, remove, or move children. Other containers keep
-  their declared structure. A scroll view clips its child and keeps it mounted.
+  Each session has one root. Keyed layouts can add, remove, or move children. Keyed tree views can
+  reconcile their item hierarchy without replacing the widget. Other containers keep their declared
+  structure. A scroll view clips its child and keeps it mounted.
 - GIF decoding is disabled with BUI v0.6.0. The [image decoder](widgets.md#images) reports
   `Image.Unsupported_format "GIF"` for that format.
 - [Curve insertion](widgets.md#curves) near the visible curve can place a point at a different

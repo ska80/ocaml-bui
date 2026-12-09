@@ -124,6 +124,10 @@ module Native = struct
   external tree_items : node -> (string * bool * int * int) array -> unit
     = "ocaml_bui_tree_items"
 
+  external reconcile_tree :
+    node -> (int * string * bool * int * int) array -> unit
+    = "ocaml_bui_reconcile_tree"
+
   external select_tree_item : node -> int -> unit = "ocaml_bui_select_tree_item"
 
   external tree_headers : node -> string array -> unit
@@ -1418,9 +1422,8 @@ module Widget = struct
                 activate (choice_at ~name choices i)))
           on_activate)
 
-  let tree_view ?(enabled = Value.const true) ?(rows = 8) ?(columns = [])
-      ?(toggles = []) ?label_header ?label_of ?on_rename ?on_expansion_change
-      ~key ~roots ~selected ~on_change () =
+  let tree_configuration ~rows ~columns ~toggles ~label_header ~label_of
+      ~on_rename =
     if rows < 1 || rows > max_dimension then
       invalid "Tree rows must be in 1 to 4096.";
     if List.length columns > 15 then
@@ -1449,7 +1452,9 @@ module Widget = struct
             titles;
           Array.of_list titles
     in
-    let columns = Array.of_list columns in
+    (headers, Array.of_list columns, toggles)
+
+  let describe_tree key roots =
     let indexes = Hashtbl.create 16 in
     let entries = ref [] in
     let rec visit parent Tree.{ value; label; expanded; icon; children } =
@@ -1464,7 +1469,16 @@ module Widget = struct
     in
     List.iter (visit (-1)) roots;
     let entries = Array.of_list (List.rev !entries) in
-    let items = Array.map fst entries and descriptors = Array.map snd entries in
+    (Array.map fst entries, Array.map snd entries, indexes)
+
+  let tree_view ?(enabled = Value.const true) ?(rows = 8) ?(columns = [])
+      ?(toggles = []) ?label_header ?label_of ?on_rename ?on_expansion_change
+      ~key ~roots ~selected ~on_change () =
+    let headers, columns, toggles =
+      tree_configuration ~rows ~columns ~toggles ~label_header ~label_of
+        ~on_rename
+    in
+    let items, descriptors, indexes = describe_tree key roots in
     let index = function
       | None -> -1
       | Some item -> (
@@ -1556,6 +1570,194 @@ module Widget = struct
             listen m n Native.Tree_expansion (fun (i, expanded) ->
                 change items.(i) expanded))
           on_expansion_change)
+
+  type 'item live_tree_row = {
+    tree_key : string;
+    mutable tree_value : 'item;
+    mutable tree_label : string;
+    mutable tree_cells : string array;
+    tree_flags : bool array;
+  }
+
+  let keyed_tree_view ?(enabled = Value.const true) ?(rows = 8) ?(columns = [])
+      ?(toggles = []) ?label_header ?label_of ?on_rename ?on_expansion_change
+      ~key ~roots ~selected ~on_change () =
+    let headers, columns, toggles =
+      tree_configuration ~rows ~columns ~toggles ~label_header ~label_of
+        ~on_rename
+    in
+    leaf "tree" (fun m n ->
+        if Array.length headers > 0 then Native.tree_headers n headers;
+        if Array.length toggles > 0 then
+          Native.set_icons n
+            (Array.init
+               (Array.length toggles * 2)
+               (fun i ->
+                 let toggle = toggles.(i / 2) in
+                 Icon.name
+                   (if i mod 2 = 0 then toggle.Tree.Toggle.off_icon
+                    else toggle.on_icon)));
+        Native.set_number n "rows" (float_of_int rows);
+        property m enabled (set_bool n "enabled");
+        let live = ref [||] and shape = ref [||] in
+        let indexes = ref (Hashtbl.create 0) in
+        let selection_key = ref None and started = ref false in
+        let refresh model =
+          let values, descriptions, next_indexes =
+            describe_tree key (roots model)
+          in
+          let keys = Array.map key values in
+          let next_shape =
+            Array.mapi
+              (fun i (_, _, parent, _) -> (keys.(i), parent))
+              descriptions
+          in
+          let target =
+            match selected with
+            | Value.Const value when not !started -> Some value
+            | Value.Const _ -> None
+            | Value.From_model project -> Some (project model)
+          in
+          let target =
+            Option.map
+              (fun value ->
+                let item_key = Option.map key value in
+                let index =
+                  match item_key with
+                  | None -> -1
+                  | Some key -> (
+                      match Hashtbl.find_opt next_indexes key with
+                      | Some i -> i
+                      | None ->
+                          invalid "Tree selection must match a live item key.")
+                in
+                (item_key, index))
+              target
+          in
+          (* Evaluate and validate all user projections before native mutation. *)
+          let projected =
+            Array.map
+              (fun item ->
+                let label =
+                  Option.map
+                    (fun project ->
+                      let text = project model item in
+                      text_line text;
+                      if text = "" then
+                        invalid "Tree item labels must not be empty.";
+                      text)
+                    label_of
+                in
+                let cells =
+                  Array.map
+                    (fun column ->
+                      let text = column.Tree.Column.text model item in
+                      text_line text;
+                      text)
+                    columns
+                in
+                let flags =
+                  Array.map
+                    (fun toggle -> toggle.Tree.Toggle.value model item)
+                    toggles
+                in
+                (label, cells, flags))
+              values
+          in
+          let previous =
+            Array.map
+              (fun key ->
+                Option.value (Hashtbl.find_opt !indexes key) ~default:(-1))
+              keys
+          in
+          let next =
+            Array.mapi
+              (fun i item ->
+                if previous.(i) >= 0 then !live.(previous.(i))
+                else
+                  let initial_label, _, _, _ = descriptions.(i) in
+                  let label, _, _ = projected.(i) in
+                  {
+                    tree_key = keys.(i);
+                    tree_value = item;
+                    tree_label = Option.value label ~default:initial_label;
+                    tree_cells = [||];
+                    tree_flags = Array.make (Array.length toggles) false;
+                  })
+              values
+          in
+          let structural = (not !started) || !shape <> next_shape in
+          if structural then
+            Native.reconcile_tree n
+              (Array.mapi
+                 (fun i (label, expanded, parent, icon) ->
+                   ( previous.(i),
+                     (if previous.(i) < 0 then next.(i).tree_label else label),
+                     expanded,
+                     parent,
+                     icon ))
+                 descriptions);
+          Array.iteri (fun i row -> row.tree_value <- values.(i)) next;
+          live := next;
+          indexes := next_indexes;
+          shape := next_shape;
+          Array.iteri
+            (fun i row ->
+              let label, cells, flags = projected.(i) in
+              Option.iter
+                (fun text ->
+                  if text <> row.tree_label then (
+                    Native.set_tree_label n i text;
+                    row.tree_label <- text))
+                label;
+              if cells <> row.tree_cells then (
+                Native.set_tree_values n i cells;
+                row.tree_cells <- cells);
+              Array.iteri
+                (fun column state ->
+                  if state <> row.tree_flags.(column) then (
+                    Native.set_tree_toggle n i column state;
+                    row.tree_flags.(column) <- state))
+                flags)
+            next;
+          (match !selection_key with
+          | Some key when not (Hashtbl.mem next_indexes key) ->
+              selection_key := None
+          | _ -> ());
+          Option.iter
+            (fun (item_key, index) ->
+              if structural || item_key <> !selection_key then
+                Native.select_tree_item n index;
+              selection_key := item_key)
+            target;
+          started := true
+        in
+        refresh m.initial;
+        m.refresh <- refresh :: m.refresh;
+        listen m n Native.Tree_select (fun i ->
+            let row = !live.(i) in
+            selection_key := Some row.tree_key;
+            on_change row.tree_value);
+        Option.iter
+          (fun rename ->
+            listen m n Native.Row_rename (fun (i, label) ->
+                let row = !live.(i) in
+                row.tree_label <- label;
+                rename row.tree_value label))
+          on_rename;
+        Option.iter
+          (fun change ->
+            listen m n Native.Tree_expansion (fun (i, expanded) ->
+                change !live.(i).tree_value expanded))
+          on_expansion_change;
+        if Array.length toggles > 0 then
+          listen m n Native.Tree_toggle (fun (i, column, state) ->
+              if column < 0 || column >= Array.length toggles then
+                failwith
+                  "Bui: The C kit returned an invalid tree toggle column.";
+              let row = !live.(i) in
+              row.tree_flags.(column) <- state;
+              toggles.(column).Tree.Toggle.on_change row.tree_value state))
 
   let tab_set kind ?icons ~equal ~pages ~selected ~on_change () =
     let name = "Tab set" in

@@ -557,6 +557,82 @@ let test_tree_toggle_input helper =
     ~on_ready view;
   assert !finished
 
+let test_keyed_tree_input helper =
+  let title = Printf.sprintf "BUI keyed tree test %d" (Unix.getpid ()) in
+  let saved = ref None and finished = ref false in
+  let post message = assert (Inbox.post (Option.get !saved) message) in
+  let on_ready inbox =
+    saved := Some inbox;
+    post `Begin
+  in
+  let key symbol = send_window_event ~args:[ symbol; "0" ] helper "key" title in
+  let update ((order, selected, seen) as model) = function
+    | `Begin ->
+        send_window_event ~args:[ "40"; "10" ] helper "click" title;
+        key "F2";
+        key "x";
+        key "Return";
+        App.Continue model
+    | `Select id -> App.Continue (order, Some id, seen)
+    | `Rename (id, text) ->
+        assert (id = "a");
+        (match seen with
+        | [] ->
+            assert (text = "x");
+            post `Reorder
+        | [ "x" ] ->
+            assert (text = "xy");
+            post `Remove
+        | [ "xy"; "x" ] ->
+            assert (text = "Az");
+            post `Check
+        | _ -> assert false);
+        App.Continue (order, selected, text :: seen)
+    | `Reorder ->
+        post `Append;
+        App.Continue ([ "b"; "a"; "c" ], selected, seen)
+    | `Append ->
+        key "F2";
+        key "End";
+        key "y";
+        key "Return";
+        App.Continue model
+    | `Remove ->
+        post `Return;
+        App.Continue ([ "b"; "c" ], None, seen)
+    | `Return ->
+        post `Fresh;
+        App.Continue ([ "a"; "b"; "c" ], Some "a", seen)
+    | `Fresh ->
+        key "F2";
+        key "End";
+        key "z";
+        key "Return";
+        App.Continue model
+    | `Check ->
+        assert (seen = [ "Az"; "xy"; "x" ]);
+        finished := true;
+        App.Quit
+  in
+  let view =
+    Widget.column
+      [
+        Widget.keyed_tree_view ~rows:4 ~key:Fun.id
+          ~roots:(fun (order, _, _) ->
+            List.map
+              (fun id -> Tree.item ~label:(String.uppercase_ascii id) id [])
+              order)
+          ~selected:(Value.from_model (fun (_, selected, _) -> selected))
+          ~on_change:(fun id -> `Select id)
+          ~on_rename:(fun id text -> `Rename (id, text))
+          ();
+      ]
+  in
+  App.run ~gpu:false ~title ~width:320 ~height:140
+    ~init:([ "a"; "b" ], Some "a", [])
+    ~update ~on_ready view;
+  assert !finished
+
 let test_shortcut_keys helper =
   let title = Printf.sprintf "BUI shortcut keys test %d" (Unix.getpid ()) in
   let cases =
@@ -817,6 +893,7 @@ let () =
     test_color_curve_input helper;
     test_tree_columns_input helper;
     test_tree_toggle_input helper;
+    test_keyed_tree_input helper;
     test_shortcut_keys helper;
     test_popover_input helper
   in

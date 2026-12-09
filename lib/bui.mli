@@ -759,6 +759,34 @@ module Widget : sig
       views can have misaligned headings. Item structure and row icons remain
       fixed. Expansion remains native-controlled. *)
 
+  val keyed_tree_view :
+    ?enabled:('model, bool) Value.t ->
+    ?rows:int ->
+    ?columns:('model, 'item) Tree.Column.t list ->
+    ?toggles:('model, 'item, 'msg) Tree.Toggle.t list ->
+    ?label_header:string ->
+    ?label_of:('model -> 'item -> string) ->
+    ?on_rename:('item -> string -> 'msg) ->
+    ?on_expansion_change:('item -> bool -> 'msg) ->
+    key:('item -> string) ->
+    roots:('model -> 'item Tree.t list) ->
+    selected:('model, 'item option) Value.t ->
+    on_change:('item -> 'msg) ->
+    unit ->
+    ('model, 'msg) element
+  (** Read a forest at mount and after message batches. Keys are unique across
+      the forest and identify native items through insertion, reordering, and
+      reparenting. Retained keys keep native expansion, uncontrolled names,
+      flags, and row icons. Descriptions initialize new keys only. Use
+      [label_of], columns, and toggles for model-controlled contents. Structural
+      changes cancel an active rename without submitting it. Unchanged structure
+      preserves the editor. Removing a key discards its native state; returning
+      that key creates a new item. A model-selected key must exist in the new
+      forest. Constant selection is initial-only; native selection survives for
+      retained keys and clears on removal, without a message. Callbacks receive
+      the latest declared value for their key. Root and projection functions
+      must be pure. *)
+
   val tabs :
     equal:('page -> 'page -> bool) ->
     pages:('page * string * ('model, 'msg) element) list ->

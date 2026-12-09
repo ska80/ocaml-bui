@@ -113,10 +113,45 @@ let test_tree_toggle () =
       Offscreen.click t ~x:187 ~y:10;
       assert (not (Offscreen.model t)))
 
+let test_keyed_tree () =
+  let view =
+    W.keyed_tree_view ~rows:4 ~key:Fun.id
+      ~roots:(fun (order, _) ->
+        List.map
+          (fun id -> Tree.item ~label:(String.uppercase_ascii id) id [])
+          order)
+      ~selected:(V.const (Some "a"))
+      ~on_change:(fun _ -> `Noop)
+      ~on_rename:(fun id text -> `Rename (id, text))
+      ()
+  in
+  let update (order, seen) = function
+    | `Order order -> App.Continue (order, seen)
+    | `Rename event -> App.Continue (order, event :: seen)
+    | `Noop -> App.Continue (order, seen)
+  in
+  Offscreen.with_view ~width:200 ~height:100
+    ~init:([ "a"; "b" ], [])
+    ~update (W.column [ view ])
+    (fun t ->
+      assert (App.Inbox.post (Offscreen.inbox t) (`Order [ "b"; "a"; "c" ]));
+      Offscreen.flush t;
+      Offscreen.move_pointer t ~x:30 ~y:10;
+      Offscreen.keys t [ F2; Text "Installed"; Enter ];
+      assert (snd (Offscreen.model t) = [ ("a", "Installed") ]);
+      assert (App.Inbox.post (Offscreen.inbox t) (`Order []));
+      Offscreen.flush t;
+      assert (App.Inbox.post (Offscreen.inbox t) (`Order [ "a" ]));
+      Offscreen.flush t;
+      Offscreen.click t ~x:30 ~y:10;
+      Offscreen.keys t [ F2; End; Text "!"; Enter ];
+      assert (snd (Offscreen.model t) = [ ("a", "A!"); ("a", "Installed") ]))
+
 let () =
   assert (version () = "0.6.0");
   test_values_and_native_properties ();
   test_popover ();
   test_color_curves ();
   test_tree_toggle ();
+  test_keyed_tree ();
   print_endline "Installed BUI consumer passed"

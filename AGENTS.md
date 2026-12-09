@@ -1,5 +1,7 @@
 # Implementation rules
 
+Do not commit without approval. Leave changes unstaged for the owner to review and stage.
+
 - Use [the specification](docs/design.md) and keep BUI pinned to v0.6.0.
 - Use [the build guide](docs/build.md) to build the C kit before building OCaml code.
 - Use the Dune executable on `PATH`. Manage the project toolchain and dependencies with `dune.lock`,
