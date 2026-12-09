@@ -17,9 +17,9 @@ parameters for its widget. See [`bui.mli`](../lib/bui.mli) for the full signatur
 | `tabs` | A fixed list of pages, a selected value, an equality function, and a change handler | `tabs` |
 | `side_tabs` | Like `tabs`, with an icon for each page | `sidetabs` |
 | `panel` | A title, a function that reads the open state, a toggle message, and one body | `column`, `button`, `box` |
-| `label` | A string `Value.t`, optional alignment, text color, bold state, and icon | `label` |
+| `label` | A string `Value.t`, optional alignment, text color, bold state, text scale, and icon | `label` |
 | `separator` | No parameters apart from `()` | `separator` |
-| `button` | Text, a message to send on click, an optional icon, and optional enabled state | `button` |
+| `button` | Text, a click message, optional text scale, icon, and enabled state | `button` |
 | `menu_button` | Text, a fixed list of menu entries, and an optional icon | `menubutton` |
 | `popover` | Button text, one persistent body, and optional icon and enabled state | `popover` |
 | `menu_bar` | Titled menus and optional status text | `menubar`, `menubutton` |
@@ -132,6 +132,17 @@ difference.  For example, a column gives its labels the available width.
 In BUI v0.6.0, an icon with nonempty text supports left or centered group alignment.  `Widget.Right`
 with an icon behaves like `Widget.Left`. A label with only an icon stays centered for all three
 values.
+
+## Text scale
+
+Pass `~text_scale` to `Widget.label` or `Widget.button` to multiply the theme's text size for that
+widget. Use `Value.const 1.` for the default size. Use `Value.from_model` to change the size while
+the app runs. The factor must be finite and in 0.5 to 4. Invalid values raise `Invalid_argument`.
+
+BUI measures and draws the scaled widget. A button uses its new bounds for clicks, but a scale
+change does not send a click. The scale does not change other widgets or the global font. The
+binding does not expose it on editable fields because BUI v0.6.0 measures their pointer position
+with the unscaled font. See the [label example](examples.md#align-label-text).
 
 ## Tooltips
 

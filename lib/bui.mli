@@ -571,6 +571,7 @@ module Widget : sig
     ?icon:Icon.t ->
     ?color:('model, Color.t) Value.t ->
     ?bold:('model, bool) Value.t ->
+    ?text_scale:('model, float) Value.t ->
     ?alignment:('model, text_alignment) Value.t ->
     ('model, string) Value.t ->
     ('model, 'msg) element
@@ -582,18 +583,24 @@ module Widget : sig
       text color. An explicit color controls text only, not the icon, and
       remains explicit across theme changes. BUI rounds its channels to 8 bits.
       [bold] defaults to false and can follow the model. BUI v0.6.0 does not
-      draw bold text on labels with icons. *)
+      draw bold text on labels with icons. [text_scale] multiplies the theme's
+      text size for this label only. It defaults to [1.] and must be finite and
+      in [0.5] to [4.]. Invalid values raise [Invalid_argument] at mount or
+      model refresh. BUI measures and draws the scaled label. *)
 
   val separator : unit -> ('model, 'msg) element
 
   val button :
     ?enabled:('model, bool) Value.t ->
     ?icon:Icon.t ->
+    ?text_scale:('model, float) Value.t ->
     text:string ->
     on_click:'msg ->
     unit ->
     ('model, 'msg) element
-  (** Show a button with text and an optional fixed icon. *)
+  (** Show a button with text and an optional fixed icon. [text_scale] follows
+      the same rules as for [label]. BUI updates the button's bounds for input.
+      A change to the scale does not send a click message. *)
 
   val menu_button :
     ?icon:Icon.t ->

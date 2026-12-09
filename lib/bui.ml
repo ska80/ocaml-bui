@@ -1160,7 +1160,15 @@ module Widget = struct
 
   type text_alignment = Left | Center | Right
 
-  let label ?icon ?color ?bold ?(alignment = Value.const Left) text =
+  let bind_text_scale m n =
+    Option.iter (fun scale ->
+        property m scale (fun factor ->
+            if not (Float.is_finite factor && 0.5 <= factor && factor <= 4.)
+            then invalid "Text scale must be finite and in 0.5 to 4.";
+            Native.set_number n "font_scale" factor))
+
+  let label ?icon ?color ?bold ?text_scale ?(alignment = Value.const Left) text
+      =
     leaf "label" (fun m n ->
         Icon.install n icon;
         Option.iter
@@ -1168,6 +1176,7 @@ module Widget = struct
             property ~equal:Color.equal m color (Native.set_label_color n))
           color;
         Option.iter (fun bold -> property m bold (set_bool n "bold")) bold;
+        bind_text_scale m n text_scale;
         property m alignment (fun alignment ->
             Native.set_text n "text_align"
               (match alignment with
@@ -1178,11 +1187,13 @@ module Widget = struct
 
   let separator () = leaf "separator" (fun _ _ -> ())
 
-  let button ?(enabled = Value.const true) ?icon ~text ~on_click () =
+  let button ?(enabled = Value.const true) ?icon ?text_scale ~text ~on_click ()
+      =
     utf8_text text;
     leaf "button" (fun m n ->
         Icon.install n icon;
         Native.set_text n "text" text;
+        bind_text_scale m n text_scale;
         property m enabled (set_bool n "enabled");
         listen m n Native.Click (fun () -> on_click))
 

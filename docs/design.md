@@ -236,6 +236,11 @@ without replacing widgets or clearing keyboard focus.
 BUI stores the theme for the whole process. The binding restores the previous theme when the session
 ends, even if application code raises an exception.
 
+Labels and buttons can multiply the theme's text size per widget. The binding sets BUI's native
+scale at mount and after model updates. BUI changes measurement, drawing, and button bounds without
+remounting widgets. This uses no global font setting. The binding does not scale editable fields because the
+pinned kit does not scale their pointer-to-caret measurements.
+
 ## Rendering and input costs
 
 BUI handles layout, rendering, and window events in C. It draws only regions that need it. The

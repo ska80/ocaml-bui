@@ -17,10 +17,11 @@ let test_values_and_native_properties () =
       [
         W.label
           ~bold:(V.map (fun n -> n > 0) count)
+          ~text_scale:(V.map (fun n -> if n = 0 then 1. else 1.25) count)
           ~alignment:(V.map (fun n -> if n = 0 then W.Left else W.Right) count)
           ~color:(V.map (fun n -> if n = 0 then blue else red) count)
           caption;
-        W.button ~text:"Increment"
+        W.button ~text:"Increment" ~text_scale:(V.const 1.25)
           ~enabled:(V.map (fun n -> n < 3) count)
           ~on_click:() ();
         W.histogram (V.map (fun n -> if n mod 2 = 0 then mono else rgb) count);
